@@ -207,6 +207,11 @@ w_cwi_mw|Cavity wall + blown mineral wool|wall|Cavity insulation|brick_f:102,mwb
 w_cwi_eps|Cavity wall + bonded EPS beads|wall|Cavity insulation|brick_f:102,epsb:60,block_med:100,pl_gyp:13|q50=8|Free-draining retrofit cavity fill.
 w_new_full|New cavity wall, 150 mm full fill|wall|New masonry walls|brick_f:102,mw32:150,aac600:100,gyp:12.5|q50=5|Meets current UK new-build values.
 w_new_part|New cavity wall, partial fill PIR|wall|New masonry walls|brick_f:102,air:50~5,pir_f:100,aac600:100,gyp:12.5|q50=5|50 mm clear cavity kept for drainage.
+w_wp_part|Cavity wall, partial fill PIR, angle wind posts|wall|New cavity walls with wind posts|brick_f:102,air:50~5,pir_f:100,block_med:100,gyp:12.5|q50=5,wp=angle,ws=3|Stainless angle posts built into the block and passing through the insulation.
+w_wp_part_th|Cavity wall, partial fill PIR, thermal wind posts|wall|New cavity walls with wind posts|brick_f:102,air:50~5,pir_f:100,block_med:100,gyp:12.5|q50=5,wp=therm,ws=3|The same wall with slotted, insulated posts that lose much less heat.
+w_wp_chan|Cavity wall, partial fill PIR, channel wind posts|wall|New cavity walls with wind posts|brick_f:102,air:50~5,pir_f:100,block_med:100,gyp:12.5|q50=5,wp=channel,ws=3|Channel posts that stand in the cavity and leave the blockwork whole.
+w_wp_full|Cavity wall, full fill wool, angle wind posts|wall|New cavity walls with wind posts|brick_f:102,mw32:150,block_med:100,gyp:12.5|q50=5,wp=angle,ws=3|Wool cut tightly around the posts. Gaps beside a post raise the heat loss.
+w_wp_hall|School or sports hall, fair-faced block, wind posts|wall|New cavity walls with wind posts|brick_f:102,mw32:150,block_dense:140|q50=5,wp=angle,ws=2.5|Tall, unplastered blockwork panels with closely spaced posts.
 w_new_aac|Rendered aircrete, single leaf|wall|New masonry walls|pl_cl:15,aac350:365,pl_gyp:10|q50=3|Monolithic wall common in central Europe.
 w_new_clay|Rendered clay block, single leaf|wall|New masonry walls|pl_cl:20,brick_perf12:365,pl_gyp:15|q50=3|Monolithic insulating clay block wall.
 w_new_cs|Calcium silicate brick + EPS render system|wall|New masonry walls|pl_thin:8,eps31:160,adh:5,brick_cs:175,pl_gyp:10|q50=2|German-style external insulation wall.
@@ -348,6 +353,18 @@ const BRK = {
   unk: ['Not known, use the BR 443 default', 0, 'Adds 0.30 W/m²K to the U-value, as BR 443 asks when no calculation exists. This is severe on purpose.'],
   own: ['Own value from the supplier', .03, 'Use a 3D calculation to BS EN ISO 10211 for your wall and insulation thickness.']
 };
+// Masonry wind posts: name, linear thermal transmittance psi W/mK (null = worked out for the wall in two dimensions), shape, hint.
+// BR 443 (2019) clause 4.8.4: U = U0 + psi L / A, psi 0.18 when not calculated. Thermal posts: Ancon TWP2 brochure, 0.04 to 0.06.
+const POST = {
+  none: ['No wind posts', 0, '', 'Posts stiffen long or tall masonry panels. Your structural engineer decides if they are needed.'],
+  angle: ['Angle, one leg built into the inner leaf', null, 'angle', 'The common type. A 6 mm angle passes through the insulation into the blockwork.'],
+  channel: ['Channel, standing in the cavity', null, 'channel', 'A 4 mm channel in the cavity. The blockwork is not cut.'],
+  therm: ['Thermal post, slotted and insulated', .06, 'angle', 'Uses 0.06 W/mK, the top of the maker’s published range. Insulation must fit tightly.'],
+  spine: ['Flat plate inside the inner leaf only', 0, '', 'Does not pass through the insulation, so BR 443 adds nothing to the U-value.'],
+  br443: ['Not known, use the BR 443 value', .18, 'angle', 'BR 443 allows 0.18 W/mK when no calculation exists.'],
+  own: ['Own value from the supplier', null, 'angle', 'Use a 2D calculation to BS EN ISO 10211 for your wall and insulation thickness.']
+};
+const PSTEEL = { ss: ['Stainless steel', 17], galv: ['Galvanised carbon steel', 50] };
 const JUNC = [['Plain wall only, no weak spot', 0], ['Behind a wardrobe or sofa on an outside wall', -1], ['Well-designed new junction', .85], ['UK design target for homes', .75], ['Corner of an uninsulated cavity wall', .62], ['Unlined window reveal in an insulated solid wall', .55], ['Concrete lintel or balcony slab passing through', .5], ['Corner of an uninsulated solid wall', .45]];
 const FIN = { std: ['Emulsion paint', .1, 1], open: ['Mineral or clay paint', .02, 2], paper: ['Wallpaper', .15, 0], vinyl: ['Vinyl wallpaper', 2, 0], gloss: ['Gloss or oil paint', 3, 1], tiles: ['Ceramic tiles', 2, 3], bare: ['No coating', 0, 3] };
 const COAT = { none: ['Bare or as built', 1, 0], paint: ['Masonry paint', .15, .1], cream: ['Water-repellent cream', .1, .02], wood: ['Exterior wood paint or stain', .015, .5] };

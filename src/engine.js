@@ -268,6 +268,40 @@ function bracketDrop(layers, z, chi, n, Rout) {
   let flow = 0, top = 0; for (let i = 0; i < nr; i++) { const t = q[id(i, nz - 1)], ts = t / hi / (zs[nz - 1].d / 2 / K(i, nz - 1) + 1 / hi); if (i === 0) top = ts; flow += Math.PI * (r[i + 1] ** 2 - r[i] ** 2) * hi * ts; }
   return top * chi / flow;
 }
+// Wind posts in cavity walls (BR 443 clause 4.8.4: U = U0 + psi L / A, and L / A = 1 / spacing). They count only where they
+// cross the cavity insulation, so the wall needs a masonry outer leaf, insulation in the cavity and a masonry inner leaf.
+function postZone(layers) {
+  const z = bracketZone(layers); if (!z) return null; const leaf = L => L.m.min && !L.m.ins && L.d >= 60;
+  let i = z.b + 1; while (layers[i] && layers[i].m.mem) i++; return layers[i] && leaf(layers[i]) && layers.slice(0, z.a).some(leaf) ? { ...z, leaf: i } : null;
+}
+function mesh2(pts, big) { // grid lines at every given position, finer cells between them, stretched cells at the far ends if big
+  const p = [...new Set(pts.map(v => +v.toFixed(6)))].sort((a, b) => a - b), o = [p[0]]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], w = p[i] - a, end = i === 1 && big ? 1 : i === p.length - 1 && big ? 2 : 0; if (end) { const n = 12, q = 1.35, s = (Math.pow(q, n) - 1) / (q - 1), g = []; let c = 0; for (let j = 0; j < n; j++) { c += w / s * Math.pow(q, j); g.push(c); } (end === 2 ? g : g.map(v => w - v).reverse().slice(1).concat(w)).forEach(v => o.push(a + v)); } else { const n = Math.max(4, Math.min(10, Math.ceil(w / .01))); for (let j = 1; j <= n; j++) o.push(a + w * j / n); } } return o;
+}
+function solve2(xs, ys, K, Rse, Rsi) { // steady field with 0 outside (first y) and 1 inside (last y), no flow through the sides
+  const nx = xs.length - 1, ny = ys.length - 1, N = nx * ny, w = ny;
+  const kk = Array.from({ length: nx }, (_, i) => Array.from({ length: ny }, (_, j) => K(i, j))), dx = i => xs[i + 1] - xs[i], dy = j => ys[j + 1] - ys[j], A = Array.from({ length: N }, () => new Float64Array(w + 1)), q = new Float64Array(N); // upper half band, symmetric
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = i * ny + j;
+    if (j < ny - 1) { const g = dx(i) / (dy(j) / 2 / kk[i][j] + dy(j + 1) / 2 / kk[i][j + 1]); A[c][0] += g; A[c + 1][0] += g; A[c][1] -= g; }
+    if (i < nx - 1) { const g = dy(j) / (dx(i) / 2 / kk[i][j] + dx(i + 1) / 2 / kk[i + 1][j]); A[c][0] += g; A[c + ny][0] += g; A[c][w] -= g; }
+    if (j === 0) A[c][0] += dx(i) / (dy(0) / 2 / kk[i][0] + Rse); if (j === ny - 1) { const g = dx(i) / (dy(j) / 2 / kk[i][j] + Rsi); A[c][0] += g; q[c] += g; } }
+  for (let c = 0; c < N; c++) for (let m = 1; m <= w && c + m < N; m++) { const f = A[c][m] / A[c][0]; if (!f) continue; for (let n = m; n <= w; n++) A[c + m][n - m] -= f * A[c][n]; q[c + m] -= f * q[c]; }
+  for (let c = N - 1; c >= 0; c--) { for (let m = 1; m <= w && c + m < N; m++) q[c] -= A[c][m] * q[c + m]; q[c] /= A[c][0]; }
+  let flow = 0, fmin = 1; for (let i = 0; i < nx; i++) { const g = 1 / (dy(ny - 1) / 2 / kk[i][ny - 1] + Rsi), h = g * (1 - q[i * ny + ny - 1]); flow += h * dx(i); fmin = Math.min(fmin, 1 - h * Rsi); }
+  return { flow, fmin, T: q, nx, ny };
+}
+const steel2 = {}; // results already worked out, by geometry
+// Two-dimensional steady conduction through a plan section of the wall with the post in it. Finite volumes on a grid whose
+// lines follow every steel face. shape: angle (one leg in the inner leaf, flange in the cavity) or channel (cavity only).
+function postCalc(layers, z, shape, k, Rse, Rsi) {
+  const L = layers.slice(z.v + 1).filter(x => !x.m.mem), key = JSON.stringify([L.map(x => [x.d, x.m.k]), shape, k, Rse, Rsi, z]); if (steel2[key]) return steel2[key];
+  const t = shape === 'angle' ? .006 : .004, fl = .06, X = .6, zl = [0]; L.forEach(x => zl.push(zl[zl.length - 1] + x.d / 1000));
+  const at = l => layers.slice(z.v + 1, l).filter(x => !x.m.mem).length, za = zl[at(z.a)], zb = zl[at(z.leaf)], full = z.v < 0 && !layers.slice(0, z.a).reverse().find(x => !x.m.mem)?.m.air, zo = za + (full ? Math.min(.01, (zb - za) / 3) : 0), ze = shape === 'angle' ? zl[at(z.leaf) + 1] - .01 : zb;
+  const steel = [[-t / 2, t / 2, zo, ze], [-t / 2, fl - t / 2, zo, zo + t]]; if (shape !== 'angle') steel.push([-t / 2, fl - t / 2, zb - t, zb]);
+  const xs = mesh2([-X, -t / 2, t / 2, fl - t / 2, X], true), ys = mesh2([...zl, zo, zo + t, ze, ...(shape === 'angle' ? [] : [zb - t])]);
+  const K = (i, j) => { const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; if (steel.some(s => x > s[0] && x < s[1] && y > s[2] && y < s[3])) return k; let l = 0; while (l < L.length - 1 && y > zl[l + 1]) l++; return L[l].m.k; };
+  const { flow, fmin } = solve2(xs, ys, K, Rse, Rsi);
+  const U = 1 / (Rse + Rsi + L.reduce((s, x) => s + x.d / 1000 / x.m.k, 0)); return steel2[key] = { psi: flow - U * 2 * X, fmin };
+}
 function steady(des) { // resistances and U-value, ISO 6946
   const { layers, vent } = setupLayers(des), Rsi = RSI[des.flow] , Rse = vent >= 0 ? Rsi : des.ext === 'ground' ? 0 : des.ext === 'void' ? Rsi : .04;
   const L = layers.slice(vent + 1).map(l => ({ l, R: l.m.mem ? 0 : l.d / 1000 / l.m.k, sd: l.m.mem ? memSd(l.m.sd, .45) : l.m.air ? .01 : l.d / 1000 * l.m.mu }));
@@ -277,6 +311,8 @@ function steady(des) { // resistances and U-value, ISO 6946
   if (fr > 0 && k >= 0) { const d = L[k].l.d / 1000, Rt = d / .13, Ra = R - L[k].R + Rsi + Rse, up = 1 / (fr / (Ra + Rt) + (1 - fr) / (Ra + L[k].R)), lo = Ra + 1 / (fr / Rt + (1 - fr) / L[k].R); U = 2 / (up + lo); }
   const fsi = 1 - .25 / (R + .25 + Rse), out = { L, R, Uid, U, U0: U, dU: 0, Rsi, Rse, vent, fsi, fbr: null }, z = des.bk && des.bk.n > 0 && des.bk.chi > 0 ? bracketZone(layers) : null;
   if (z) { out.dU = des.bk.n * des.bk.chi; out.U = U + out.dU; let Ro = Rse; for (let i = z.v + 1; i <= z.b; i++) if (!layers[i].m.mem) Ro += layers[i].d / 1000 / layers[i].m.k; const drop = bracketDrop(layers, z, des.bk.chi, des.bk.n, Ro); if (drop != null) out.fbr = Math.max(0, fsi - drop); }
+  out.dUp = 0; out.fwp = null; const w = des.wp && des.wp.s > 0 ? postZone(layers) : null;
+  if (w) { const p = des.wp, c = postCalc(layers, w, p.shape || 'angle', p.k || 17, Rse, Rsi), h = postCalc(layers, w, p.shape || 'angle', p.k || 17, Rse, .25); out.psi = p.psi ?? c.psi; out.dUp = out.psi / p.s; out.U += out.dUp; out.fwp = fsi - (fsi - h.fmin) * Math.max(0, out.psi / c.psi); }
   return out;
 }
 function glaser(des, clim) { // ISO 13788 monthly method. clim: {T[12], p[12], Ti[12], pi[12]}
@@ -388,7 +424,7 @@ function assess(des, onProgress) {
   const clim = { T: gT, p: des.ext === 'ground' ? gT.map(t => .99 * psat(t)) : mp.map((p, m) => Math.min(p, psat(gT[m]))), Ti: io.map(x => x[0]), pi: io.map(x => x[1]), Tair: mT };
   const gl = glaser(des, clim);
   const lastY = a => a.slice(-365), avg = a => a.reduce((s, x) => s + x, 0) / a.length, drift = yr > 1 ? avg(lastY(tot)) - avg(tot.slice(-730, -365)) : null;
-  return { start, years: yr, fails: X.fails(), balErr, n, pts: pts.map(({ s, a, b, ...p }) => p), wl, tot, film, cells: cells.map(c => ({ x: c.x, dx: c.dx, L: c.L })), span: X.G.span, len: X.G.len, vent, av, ins, wood: wood.map(({ _d, ...q }) => q), indo, out, ft: ft.n, drift, clim, gl, U: gl.U, U0: gl.U0, dU: gl.dU, fbr: gl.fbr, driv: driv / yr, q: fluxQ / N, cls: layers.map(L => L.m.sens) };
+  return { start, years: yr, fails: X.fails(), balErr, n, pts: pts.map(({ s, a, b, ...p }) => p), wl, tot, film, cells: cells.map(c => ({ x: c.x, dx: c.dx, L: c.L })), span: X.G.span, len: X.G.len, vent, av, ins, wood: wood.map(({ _d, ...q }) => q), indo, out, ft: ft.n, drift, clim, gl, U: gl.U, U0: gl.U0, dU: gl.dU, fbr: gl.fbr, dUp: gl.dUp, fwp: gl.fwp, psi: gl.psi, driv: driv / yr, q: fluxQ / N, cls: layers.map(L => L.m.sens) };
 }
 // ---------- EN 15026 Annex B benchmark: 20 m slab at 20 C and 50 % meets 30 C and 95 % ----------
 const BENCH = { w: { 7: [[.01, 52.4], [.02, 43.4], [.03, 42.9], [.04, 42.9], [.05, 42.9], [.06, 42.9], [.08, 42.9], [.1, 42.9]], 30: [[.01, 83.1], [.02, 53.3], [.03, 45.7], [.04, 43.6], [.05, 43], [.06, 42.9], [.08, 42.9], [.1, 42.9]], 365: [[.01, 119.7], [.02, 106.6], [.03, 90.8], [.04, 75.7], [.05, 64.9], [.06, 57.8], [.08, 50], [.1, 46.3]] }, T: { 7: [[.5, 26.64], [1, 23.84], [1.5, 21.91], [2, 20.82], [2.5, 20.3], [3, 20.09], [4, 20.01], [5, 20]], 30: [[.5, 28.35], [1, 26.75], [1.5, 25.29], [2, 24.01], [2.5, 22.93], [3, 22.07], [4, 20.92], [5, 20.35]], 365: [[.5, 29.54], [1, 29.06], [1.5, 28.58], [2, 28.11], [2.5, 27.64], [3, 27.19], [4, 26.3], [5, 25.47]] } };
@@ -403,6 +439,6 @@ function benchmark() {
   for (let d = 1; d <= 365; d++) { for (let h = 0; h < 24; h++) X.step(B, 3600, 0); if (BENCH.w[d]) { for (const [x, r] of BENCH.w[d]) { const v = at(x, X.w); out.push({ q: 'w', d, x, r, v, ok: Math.abs(v - r) <= .0251 * r }); } for (const [x, r] of BENCH.T[d]) { const v = at(x, i => X.T[i]); out.push({ q: 'T', d, x, r, v, ok: Math.abs(v - r) <= .0101 * r }); } } }
   return out;
 }
-return { benchmark, kcl, psat, tdew, makeWeather, planeSun, parseEPW, monthly, indoor, prep, grid, transient, steady, bracketZone, glaser, assess, VTT, rhCrit, mouldStep, memSd, airR, DIM, MON0, RSI, clamp, D0 };
+return { benchmark, kcl, psat, tdew, makeWeather, planeSun, parseEPW, monthly, indoor, prep, grid, transient, steady, bracketZone, postZone, mesh2, solve2, glaser, assess, VTT, rhCrit, mouldStep, memSd, airR, DIM, MON0, RSI, clamp, D0 };
 })();
 if (typeof module !== 'undefined') module.exports = HX;

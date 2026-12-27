@@ -7,9 +7,10 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 ## What it does
 
 - Guided setup in seven steps, with prompts and sensible defaults.
-- 116 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
+- 121 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5).
+- Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
 - Saved analyses, JSON export and import, daily CSV results and a calculation report.
 
 Everything runs in your browser. Saved analyses stay on your device unless you export them. The page font is loaded from Google Fonts.
@@ -18,6 +19,7 @@ Everything runs in your browser. Saved analyses stay on your device unless you e
 
 - It works in one dimension, through the plain area of the element. Corners, joist ends and window reveals need a 2D or 3D study.
 - Bracket heat loss values are typical published figures. Use the supplier's 3D calculation (BS EN ISO 10211) for your wall. The cold spot behind a bracket is an estimate, and is not given for insulated frames.
+- Wind posts are modelled as a 6 mm angle or a 4 mm channel with 60 mm flanges, with insulation fitted tightly against them. In a filled cavity the flange stops 10 mm short of the outer leaf. Gaps beside a post raise the heat loss.
 - It was written from public summaries of BS EN 15026:2023, not the full standard. Check it against the standard before relying on it for compliance.
 - Preset weather is generated from climate averages, and material values are typical. Use a local weather file and manufacturers' data for final design.
 
@@ -38,7 +40,7 @@ There are no build dependencies. The app is `index.html`, which `build.sh` makes
 ./build.sh
 node tests/engine.js          # benchmark and weather checks
 node tests/constructions.js   # runs every construction, or only the ids you name
-node tests/ui.js              # browser test, needs Playwright. Add "brackets" for the bracket checks only
+node tests/ui.js              # browser test, needs Playwright. Add general, brackets or posts to run one part
 ```
 
 ## Publishing

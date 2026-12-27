@@ -38,6 +38,19 @@ const CHECKS = {
 
     await show(page, 'build');
     assert.match(await page.innerText('label[for=bk]'), /helping hand/i);
+    await page.click('text=Add a layer on the outside');
+    await page.fill('#pq', 'helping hands');
+    assert.equal(await cards('#pl'), 1);
+    await page.fill('#pq', '');
+    await page.screenshot({ path: path.join(__dirname, 'shots/find_layer.png') });
+    await page.click('[data-a=tobk]');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'bk');
+    const box = await page.locator('#bk').boundingBox();
+    assert.ok(box.y > 70 && box.y + box.height < 844, 'bracket settings are not in view');
+    await page.screenshot({ path: path.join(__dirname, 'shots/find_layer2.png') });
+    await page.click('.nm >> nth=0'); // changing a layer's material offers materials only
+    assert.equal(await page.locator('[data-a=tobk]').count(), 0);
+    await page.click('[data-a=closepick]');
     await page.click('[data-a=hhwalls]');
     assert.equal(await cards('#pl'), 12);
     await page.screenshot({ path: path.join(__dirname, 'shots/find_picker.png') });

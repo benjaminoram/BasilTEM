@@ -11,6 +11,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
+- A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
 - Saved analyses, JSON export and import, daily CSV results and a calculation report.
 
 Everything runs in your browser. Saved analyses stay on your device unless you export them. The page font is loaded from Google Fonts.
@@ -35,7 +36,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 | `src/app/view/` | What the pages, dialogs and charts look like |
 | `src/app/controller/` | What buttons and fields do, background calculations and downloads |
 | `src/app.css`, `head.html`, `body.html`, `logo.svg` | Styles and the frame of the page |
-| `src/weather.js` | Weather background of the header and navigation |
+| `src/weather.js` | Weather background of the header and navigation. A tap on Basil pauses it |
 | `VERSION` | Release number, date and checksum of `src/`. `build.sh` writes it |
 | `icons/`, `manifest.webmanifest` | Browser tab and home screen icons |
 | `tools/` | Scripts that built the climate data. Kept for reference |

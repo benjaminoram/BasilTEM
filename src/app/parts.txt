@@ -21,6 +21,7 @@ view/saved.js
 view/report.js
 view/picker.js
 view/setup.js
+view/caution.js
 view/shell.js
 controller/jobs.js
 controller/export.js

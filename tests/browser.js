@@ -28,14 +28,14 @@ async function settled(page) {
 const screenshot = (page, name, options) =>
   page.screenshot({ path: path.join(__dirname, 'shots', name + '.png'), ...options });
 
-// Each check gets open(options), which starts the app as a new visitor. Errors in the page fail the check.
+// Each check gets open(options), which starts the app as a new visitor and accepts the caution notice, unless keepCaution is set. Errors in the page fail the check.
 async function runBrowserChecks(checks, only) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }).catch(() => chromium.launch()),
     names = Object.keys(checks);
   const isolated = name => async () => {
     const contexts = [],
       errors = [];
-    const open = async (options = DESKTOP) => {
+    const open = async ({ keepCaution, ...options } = DESKTOP) => {
       const context = await browser.newContext(options);
       contexts.push(context);
       await context.route('**/*googleapis*/**', route => route.abort()); // the font
@@ -43,6 +43,7 @@ async function runBrowserChecks(checks, only) {
       page.on('pageerror', error => errors.push(error.stack.slice(0, 300)));
       page.on('console', m => m.type() === 'error' && !/ERR_FAILED/.test(m.text()) && errors.push(m.text()));
       await page.goto(APP);
+      if (!keepCaution) await page.click('#accept-caution');
       await settled(page);
       return page;
     };

@@ -4,12 +4,47 @@
 </div>
 <header>
   <div class="wrap">
-    <h1><img src="LOGO_DATA" alt="" width="44" height="44" />BasilWET</h1>
+    <div class="brand">
+      <button id="sky" data-action="toggleSky"><img src="LOGO_DATA" alt="" width="44" height="44" /></button>
+      <h1>BasilWET</h1>
+    </div>
     <button class="pri" data-action="openSetup">Guided setup</button>
-    <button id="undo" data-action="undo">Undo</button>
-    <button id="redo" data-action="redo">Redo</button>
-    <button data-action="save">Save</button>
-    <button id="sky" data-action="toggleSky"></button>
+    <div class="current">
+      <p id="current-name"></p>
+      <div class="icons">
+        <button id="undo" data-action="undo" title="Undo" aria-label="Undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14.5 4 9.5l5-5M4 9.5h10.5a5.5 5.5 0 0 1 0 11H11" />
+          </svg>
+        </button>
+        <button id="redo" data-action="redo" title="Redo" aria-label="Redo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 14.5 5-5-5-5M20 9.5H9.5a5.5 5.5 0 0 0 0 11H13" />
+          </svg>
+        </button>
+        <button id="save" data-action="save" title="Save" aria-label="Save">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 3.5h11.5l4 4V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5zM7.5 3.5v5H15v-5M7 20.5v-7h10v7"
+            />
+          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11" /></svg>
+        </button>
+        <button
+          id="show-caution"
+          data-action="showCaution"
+          title="Accuracy and competence notice"
+          aria-label="Accuracy and competence notice"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M10.7 4.2 2.7 18a1.5 1.5 0 0 0 1.3 2.25h16A1.5 1.5 0 0 0 21.3 18l-8-13.8a1.5 1.5 0 0 0-2.6 0zM12 9.5v4.5M12 17.2v.05"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
   </div>
 </header>
 <nav aria-label="Pages"><div class="wrap" id="nav"></div></nav>
@@ -25,6 +60,34 @@
   </div>
 </div>
 <main id="main"></main>
+<dialog id="caution" aria-labelledby="caution-title" aria-describedby="caution-text">
+  <div class="mid">
+    <h2 id="caution-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M10.7 4.2 2.7 18a1.5 1.5 0 0 0 1.3 2.25h16A1.5 1.5 0 0 0 21.3 18l-8-13.8a1.5 1.5 0 0 0-2.6 0zM12 9.5v4.5M12 17.2v.05"
+        />
+      </svg>
+      Before you rely on these results
+    </h2>
+    <div id="caution-text">
+      <p>BasilWET gives estimates to support a professional judgement. It does not replace one.</p>
+      <h3>Accuracy</h3>
+      <p>
+        It simulates heat and moisture in one direction through the construction. Junctions, workmanship, leaks and
+        local conditions can make a real building behave differently. Preset materials and climates are typical values,
+        so check them against your product data and site.
+      </p>
+      <h3>Who should use it</h3>
+      <p>
+        You need enough knowledge of building physics and construction to choose suitable inputs and to question the
+        results. If you don’t have that, ask a suitably qualified person to check the analysis before any design or
+        building work relies on it.
+      </p>
+    </div>
+  </div>
+  <div class="bot"><button class="pri" id="accept-caution" data-action="acceptCaution">I understand</button></div>
+</dialog>
 <dialog id="setup" aria-label="Guided setup"></dialog>
 <dialog id="picker" aria-label="Choose from the library"></dialog>
 <div class="busy" id="busy" role="status"></div>

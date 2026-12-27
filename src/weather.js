@@ -75,7 +75,7 @@ const SKY = (() => {
     g.fillStyle = G;
     g.fillRect(0, 0, W, H);
     const small = W < 640,
-      sx = W * (small ? 0.62 : 0.46),
+      sx = W * (small ? 0.57 : 0.46),
       sy = small ? 32 : H * 0.3,
       r = small ? 15 : Math.min(26, H * 0.19); // clear of the title and buttons
     if (s.sun > 0.01) {

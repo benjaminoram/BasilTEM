@@ -71,6 +71,16 @@ $('setup').addEventListener('cancel', event => {
   event.preventDefault();
   closeSetup();
 });
+// Until the caution notice is accepted, nothing but its button closes it.
+$('caution').addEventListener('cancel', event => {
+  if (!cautionAccepted()) event.preventDefault();
+});
+$('caution').addEventListener('close', () => {
+  if (!cautionAccepted()) openCaution(); // some browsers close a dialog at the second Escape whatever the page says
+});
+$('caution').addEventListener('click', ({ target }) => {
+  if (target === $('caution') && cautionAccepted()) $('caution').close();
+});
 $('welcome').addEventListener('click', ({ target }) => {
   if (target.closest('button')) $('welcome').hidden = true;
 });
@@ -122,6 +132,8 @@ function start(kept) {
     store.set('seen', 1);
     $('welcome').hidden = false;
   }
+  $('show-caution').hidden = !store.get('cautionAccepted', 0);
+  if (!cautionAccepted()) openCaution();
   window.claude?.hot?.snapshot?.(() => ({ design: state.design }));
 
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;

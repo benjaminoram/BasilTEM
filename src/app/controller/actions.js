@@ -32,6 +32,7 @@ function putMaterial(design, { layer, insertAt }, id) {
 function save() {
   if (!isCurrent()) return notify('Wait for the calculation to finish, then save');
   const saved = saveRecords([currentRecord()]);
+  if (saved) showSavedTick();
   notify(saved ? 'Saved in this browser' : 'This browser blocked saving. Use Export instead');
   if (state.page === 'saved') render();
 }
@@ -116,6 +117,18 @@ const ACTIONS = {
     SKY.run(!SKY.on);
     store.set('sky', SKY.on ? 1 : 0);
     drawSkyButton();
+    notify(SKY.on ? 'Weather playing' : 'Weather paused. Tap Basil to play', 2000);
+  },
+  showCaution: openCaution,
+  acceptCaution() {
+    const isFirst = !cautionAccepted(),
+      from = $('caution').getBoundingClientRect();
+    $('show-caution').hidden = false;
+    store.set('cautionAccepted', 1);
+    $('caution').close();
+    if (!isFirst) return;
+    scrollTo(0, 0);
+    flyToIcon(from);
   },
 
   // results

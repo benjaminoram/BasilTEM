@@ -16,6 +16,7 @@ function render() {
     .map(([key, { name }]) => `<a href="#${key}"${key === state.page ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('');
   $('main').innerHTML = PAGES[state.page].draw();
+  $('current-name').textContent = $('current-name').title = state.design.name;
   $('undo').disabled = !state.past.length;
   $('redo').disabled = !state.future.length;
   const again = fieldId && $(fieldId);
@@ -38,10 +39,14 @@ function notify(text, milliseconds = 2500) {
   showBusy(text);
   setTimeout(() => $('busy').textContent === text && showBusy(), milliseconds);
 }
+// Basil in the header pauses and plays the weather. He fades while it is paused.
 function drawSkyButton() {
-  const label = SKY.on ? 'Pause the weather background' : 'Play the weather background',
-    path = SKY.on ? 'M5 3h3.5v14H5zM11.5 3H15v14h-3.5z' : 'M5 3l12 7-12 7z';
-  $('sky').innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+  const label = SKY.on ? 'Pause the weather background' : 'Play the weather background';
+  $('sky').classList.toggle('paused', !SKY.on);
   $('sky').title = label;
   $('sky').setAttribute('aria-label', label);
+}
+function showSavedTick() {
+  $('save').classList.add('done');
+  setTimeout(() => $('save').classList.remove('done'), 1500);
 }

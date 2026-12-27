@@ -32,7 +32,7 @@ async function next(page, steps = 1) {
 }
 // Saves, imports the saved text again and returns the design
 async function roundTrip(page) {
-  await page.click('header >> text=Save');
+  await page.click('#save');
   const [record] = await stored(page, 'saved');
   await show(page, 'saved');
   await page.fill('#import-text', JSON.stringify(record));
@@ -292,7 +292,7 @@ const CHECKS = {
       made = await current(page);
     assert.match(name, /insulated inside/);
     assert.deepEqual([made.conditions.climate, made.conditions.room], ['Glasgow', 'household']);
-    await page.click('header >> text=Save');
+    await page.click('#save');
     await show(page, 'saved');
     assert.ok((await page.innerText('table')).includes(name));
 
@@ -332,6 +332,7 @@ const CHECKS = {
     }, record);
     await page.reload();
     await settled(page);
+    await page.click('#accept-caution');
     assert.equal(await isOpen(page), false, 'the welcome note is shown again');
     assert.equal(await page.innerText('.head h2 >> nth=0'), record.name);
     await show(page, 'saved');
@@ -352,6 +353,48 @@ const CHECKS = {
   'sky and version on a desktop, dark': open => skyAndVersion(open, { ...DESKTOP, colorScheme: 'dark' }),
   'sky and version on a phone, light': open => skyAndVersion(open, { ...PHONE, colorScheme: 'light' }),
   'sky and version on a phone, dark': open => skyAndVersion(open, PHONE),
+  async 'the caution notice stays until it is accepted, then moves to the header'(open) {
+    for (const device of [DESKTOP, PHONE]) {
+      const page = await open({ ...device, keepCaution: true }),
+        { width } = device.viewport,
+        shown = () => page.evaluate(() => document.querySelector('#caution').open),
+        icon = page.locator('#show-caution');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+      assert.ok((await shown()) && !(await icon.isVisible()), 'Escape closes the first notice');
+      await page.reload();
+      assert.ok(await shown(), 'the notice is gone before it was accepted');
+      await screenshot(page, `caution-${width}`);
+      await page.click('text=I understand');
+      assert.ok(!(await shown()) && (await icon.isVisible()));
+      await page.reload();
+      assert.ok(!(await shown()) && (await icon.isVisible()), 'the notice opens again after it was accepted');
+      await settled(page);
+      await screenshot(page, `header-${width}`, { clip: { x: 0, y: 0, width, height: 190 } });
+      await icon.click();
+      assert.equal(await page.innerText('#accept-caution'), 'Close');
+      await page.keyboard.press('Escape');
+      assert.equal(await shown(), false);
+    }
+  },
+  async 'the header names the analysis and its icons undo, redo and save'(open) {
+    const page = await open({ ...PHONE, viewport: { width: 340, height: 640 } }),
+      name = () => page.innerText('#current-name'),
+      first = await name();
+    await show(page, 'build');
+    await type(page, '#name', 'A name that is much too long for the header of a small phone');
+    await settled(page);
+    assert.match(await name(), /^A name that is/);
+    await assertFits(page, 'header');
+    await page.click('#undo');
+    assert.equal(await name(), first);
+    await page.click('#redo');
+    await settled(page);
+    await page.click('#save');
+    assert.ok(await page.evaluate(() => document.querySelector('#save').classList.contains('done')), 'no tick');
+    assert.match((await stored(page, 'saved'))[0].name, /^A name that is/);
+  },
   async 'weather changes gradually and can be paused'(open) {
     const page = await open(),
       { scenes, jump } = await page.evaluate(watchWeather),

@@ -1,5 +1,6 @@
 // ---------- what this browser remembers ----------
-// current: the design in use. saved: list of analyses. seen: the welcome note was shown. sky: weather background on or off
+// current: the design in use. saved: list of analyses. seen: the welcome note was shown. sky: weather background on or off.
+// cautionAccepted: the caution notice was accepted
 const STORE = 'basilwet.',
   FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.
 const store = {

@@ -1,4 +1,4 @@
-# DratMech hygrothermal analysis
+# BasilWET hygrothermal analysis
 
 A single-page web app that simulates heat, moisture and mould growth hour by hour through walls, roofs and floors. It follows the method of BS EN 15026:2023.
 

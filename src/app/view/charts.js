@@ -96,134 +96,6 @@ function lineChart(id, { startMonth, series, low, high, unit = '', digits = 1, l
   };
 }
 
-// Section through the construction on one day: temperature and dew point above, relative humidity below
-function drawSection() {
-  const box = $('section-drawing');
-  if (!box || !state.analysis) return;
-  const { design, result } = state.analysis,
-    day = result.film[state.filmDay] || result.film[0],
-    W = box.clientWidth,
-    axisWidth = 44,
-    right = W - 10,
-    air = Math.max(34, W * 0.07), // width of the air on each side
-    from = axisWidth + air,
-    to = right - air,
-    spans = layerSpans(design, to - from).map(([a, b]) => [a + from, b + from]);
-
-  // heights
-  const upper = 24,
-    upperHeight = 210,
-    lower = upper + upperHeight + 34,
-    lowerHeight = 130,
-    H = lower + lowerHeight + 22;
-  const temperatures = result.film.flatMap(f => [...f.T, f.Te, f.Ti]),
-    coldest = Math.floor(temperatures.reduce((a, b) => Math.min(a, b)) / 5) * 5,
-    warmest = Math.ceil(temperatures.reduce((a, b) => Math.max(a, b)) / 5) * 5,
-    yT = t => upper + upperHeight - ((Math.max(t, coldest) - coldest) / (warmest - coldest)) * upperHeight,
-    yF = f => lower + lowerHeight - clamp(f, 0, 1) * lowerHeight;
-
-  // lines: outdoor air, every cell, room air
-  const cellX = ({ x, layer }) => {
-    const [start, end] = result.spans[layer],
-      [a, b] = spans[layer];
-    return a + ((x - start) / (end - start)) * (b - a);
-  };
-  const xs = result.cells.map(cellX),
-    dewPoint = (t, f) => HX.dewPoint(Math.max(30, f * HX.psat(t))),
-    across = (outside, cells, room, y) =>
-      linePath([
-        [axisWidth, y(outside)],
-        [from - 8, y(outside)],
-        ...cells.map((v, i) => [xs[i], y(v)]),
-        [to + 8, y(room)],
-        [to + air, y(room)],
-      ]),
-    temperature = across(day.Te, day.T, day.Ti, yT),
-    dew = across(
-      dewPoint(day.Te, day.pe),
-      day.T.map((t, i) => dewPoint(t, day.f[i])),
-      dewPoint(day.Ti, day.pi),
-      yT,
-    ),
-    humidity = across(day.pe, day.f, day.pi, yF);
-  const halo = path =>
-      `<path d="${path}" fill="none" stroke="var(--bg)" stroke-width="7" stroke-opacity=".75" stroke-linejoin="round"/>`,
-    line = (path, colour) =>
-      `<path d="${path}" fill="none" stroke="var(--${colour})" stroke-width="3" stroke-linejoin="round"/>`;
-
-  const layersAt = (y, height) =>
-    design.layers.map((l, i) => {
-      const m = material(l.id, design),
-        [a, b] = spans[i],
-        hatch = groupStyle(m)[2],
-        area = `x="${a}" y="${y}" width="${b - a}" height="${height}"`;
-      if (m.mem) return membraneLine(a, y - 6, y + height + 6, '8 4');
-      return `<rect ${area} style="fill:${materialColour(m)}"/>${hatch ? `<rect ${area} fill="url(#hatch-${hatch})"/>` : ''}<path d="M${b} ${y}V${y + height}M${a} ${y}V${y + height}" stroke="var(--ink)" stroke-opacity=".45"/>`;
-    });
-  const numbers = spans
-    .filter((_, i) => !material(design.layers[i].id, design).mem)
-    .map(([a, b], i) => svgText((a + b) / 2, upper - 8, i + 1, 'text-anchor="middle" font-weight="700"'));
-  const bridges = BRIDGES.filter(bridge => effectOf(bridge, result)).map(bridge => {
-    const [height, reach] = { bracket: [0.82, 16], post: [0.86, 26] }[bridge.id];
-    return drawBridge(bridge, design, { spans, y: upper + upperHeight * height, reach, width: 4 });
-  });
-
-  const faint = 'stroke="var(--ink)" stroke-opacity=".13"',
-    level = (y, text) =>
-      gridLine(y, axisWidth, right, faint) + svgText(axisWidth - 6, y + 4, text, 'class="m" text-anchor="end"'),
-    levels = [];
-  for (let t = coldest; t <= warmest; t += warmest - coldest > 30 ? 10 : 5) levels.push(level(yT(t), t));
-  for (const f of [0, 0.5, 1]) levels.push(level(yF(f), f * 100));
-  const limit =
-    gridLine(yF(0.8), axisWidth, right, 'stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4"') +
-    svgText(axisWidth - 6, yF(0.8) + 4, '80', 'text-anchor="end" font-weight="700"');
-
-  box.innerHTML = svg(
-    W,
-    H,
-    'Section through the construction with temperature, dew point and relative humidity',
-    [
-      HATCH_PATTERNS,
-      ...layersAt(upper, upperHeight),
-      ...layersAt(lower, lowerHeight),
-      ...bridges,
-      ...numbers,
-      svgText(0, upper - 8, '°C'),
-      ...levels,
-      limit,
-      svgText(0, lower - 10, 'Relative humidity, %'),
-      halo(temperature) + halo(dew) + line(dew, 'd') + line(temperature, 't'),
-      halo(humidity) + line(humidity, 'd'),
-      svgText(axisWidth, H - 4, 'Outside', 'class="m"'),
-      svgText(right, H - 4, 'Room', 'class="m" text-anchor="end"'),
-      '<path class="cursor" stroke="var(--ink)" stroke-dasharray="3 3"/>',
-    ].join(''),
-    'style="color:var(--ink)"',
-  );
-  $('film-day-label').textContent = dateOfDay(result.startMonth, day.day);
-  $('film-day').value = state.filmDay;
-
-  const cursor = box.querySelector('.cursor');
-  box.onpointermove = event => {
-    const { x } = pointerIn(box, event);
-    cursor.setAttribute('d', `M${x} ${upper}V${lower + lowerHeight}`);
-    let place = ['Outside', day.Te, day.pe];
-    if (x > to + 4) place = ['Room air', day.Ti, day.pi];
-    else if (x >= from - 4) {
-      const distance = xs.map(cell => Math.abs(cell - x)),
-        nearest = distance.indexOf(Math.min(...distance)),
-        { layer } = result.cells[nearest];
-      place = [material(design.layers[layer].id, design).name, day.T[nearest], day.f[nearest]];
-    }
-    const [name, t, f] = place;
-    showTip(
-      event,
-      `<b>${escapeHtml(name)}</b><br>${formatNumber(t, 1)} °C, ${formatNumber(Math.min(f, 1) * 100)}% humidity<br>Dew point ${formatNumber(dewPoint(t, f), 1)} °C`,
-    );
-  };
-  box.onpointerleave = hideTip;
-}
-
 // Each day of the final year by temperature and humidity, against the limit above which mould can grow
 function growthConditionsChart() {
   const box = $('chart-growth');
@@ -424,8 +296,12 @@ const shownPositions = () =>
     .filter(({ position, index }) => !position.info || index === state.position)
     .slice(0, SERIES_COLOURS.length);
 
+// Nothing can be drawn while the page has no width, as when it is hidden. A change of width draws the charts again.
+const canDraw = () => !!state.analysis && $('main').clientWidth > 0;
 function drawCharts() {
-  if (state.page !== 'results' || !state.analysis) return;
+  if (!canDraw()) return;
+  if (state.page === 'build') drawSection();
+  if (state.page !== 'results') return;
   const { design, result } = state.analysis,
     { startMonth, timber, totalWater } = result,
     shown = shownPositions(),

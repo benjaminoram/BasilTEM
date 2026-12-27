@@ -54,19 +54,17 @@ function layerList(design) {
   });
   return `<ol class="lay">${items.join('')}</ol>`;
 }
-function sectionPanel({ design, result }) {
+function sectionPanel({ design }) {
   return `<section>
     ${heading(escapeHtml(design.name), escapeHtml(placeSummary(design)))}
     <div class="pic">
       <div>
-        <div class="key">${swatch('t', 'Temperature')}${swatch('d', 'Dew point (upper) and humidity (lower)')}</div>
-        <div id="section-drawing"></div>
-        <div class="time">${button(state.playing ? 'Pause' : 'Play year', 'togglePlay', { id: 'play' })}<input type="range" id="film-day" min="0" max="${result.film.length - 1}" value="${state.filmDay}" aria-label="Day of the year"><b id="film-day-label"></b></div>
+        ${sectionFigure(state.analysis)}
       </div>
       <div>
         <h3>Outside to room</h3>
         ${layerList(design)}
-        <p class="note" style="margin-top:10px">Where the dew point line touches the temperature line, water condenses. Above 80% humidity for weeks on end, mould can start.</p>
+        <p class="note" style="margin-top:10px">Where the dew point line touches the temperature line, water condenses. Red dots mark it. Above 80% humidity for weeks on end, mould can start.</p>
       </div>
     </div>
   </section>`;

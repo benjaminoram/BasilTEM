@@ -75,7 +75,7 @@ function sectionRows({ section: { rows } }, design) {
 }
 function drawStudMap() {
   const box = $('stud-map');
-  if (!box || !state.analysis?.result.studs) return;
+  if (!box || !canDraw() || !state.analysis.result.studs) return;
   const { design, result } = state.analysis,
     { studs } = result,
     { widths, stud } = studs.section,

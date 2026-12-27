@@ -73,7 +73,7 @@ function togglePlay() {
     state.playing = 0;
   } else
     state.playing = setInterval(() => {
-      if (state.page !== 'results' || !state.analysis) return togglePlay();
+      if (!['results', 'build'].includes(state.page) || !state.analysis) return togglePlay();
       state.filmDay = (state.filmDay + 1) % state.analysis.result.film.length;
       drawDay();
     }, PLAY_INTERVAL);

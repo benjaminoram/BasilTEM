@@ -15,6 +15,7 @@ view/bridges.js
 view/drawing.js
 view/charts.js
 view/studs.js
+view/section.js
 view/library.js
 view/results.js
 view/build-up.js

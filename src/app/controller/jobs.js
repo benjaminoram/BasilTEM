@@ -99,7 +99,9 @@ async function calculateStuds(input, isLatest) {
     console.warn(error);
   }
   showBusy();
-  render();
+  // pages with fields are not drawn again, because the user may be typing by now
+  if (['results', 'report'].includes(state.page)) render();
+  else drawCharts();
 }
 
 // ---------- suggested changes ----------

@@ -9,7 +9,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Guided setup in seven steps, with prompts and sensible defaults.
 - 121 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
-- Studs, rafters and joists, in timber or steel: a two-dimensional simulation of heat and moisture across one of them, with mould, condensation and timber moisture along its edges. Steel studs also get their U-value from a two-dimensional calculation.
+- Studs, rafters and joists, in timber or steel: a two-dimensional simulation of heat and moisture across one of them, with mould, condensation and timber moisture along its edges. The section drawing shows the studs, with temperature and dew point between them and beside one. Steel studs also get their U-value from a two-dimensional calculation.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.

@@ -149,6 +149,11 @@ async function studs(open, device) {
   await show(page, 'build');
   await assertFits(page, 'build-up page');
   await screenshot(page, `studs-build-up-${device}`, { fullPage: true });
+  const drawing = () => page.locator('#section-drawing').textContent();
+  assert.match(await drawing(), /600 mm.*Between the studs, °C.*Beside a stud, °C/);
+  const day = await page.innerText('#film-day-label');
+  await page.locator('#film-day').fill('24');
+  assert.notEqual(await page.innerText('#film-day-label'), day);
   const U = async () => +(await page.innerText('.form p b'));
   const timber = await U();
   await page.selectOption('#stud-material', 'steel');
@@ -162,6 +167,20 @@ async function studs(open, device) {
   await page.waitForFunction(() => !/Checking|Calculating/.test(document.querySelector('#busy').textContent), null, {
     timeout: 120000,
   });
+  assert.match(await drawing(), /400 mm.*Beside a steel stud, °C/);
+  // text that is being typed when the studs are done is kept
+  await type(page, '#stud-spacing', '401');
+  await page.waitForFunction(() =>
+    /still being calculated/.test(document.querySelector('#section-drawing').textContent),
+  );
+  await page.locator('#stud-spacing').fill('400');
+  await page.waitForFunction(() => /Beside a/.test(document.querySelector('#section-drawing').textContent), null, {
+    timeout: 120000,
+  });
+  assert.equal(await page.inputValue('#stud-spacing'), '400');
+  await page.press('#stud-spacing', 'Tab');
+  await page.waitForTimeout(600);
+  await page.waitForFunction(() => document.querySelector('#busy').style.display === 'none', null, { timeout: 120000 });
   await show(page, 'report');
   await screenshot(page, `studs-report-${device}`, { fullPage: true });
   assert.match(await page.innerText('.rep'), /Light steel C-section, 50 mm wide of 1.6 mm steel, 400 mm apart/);

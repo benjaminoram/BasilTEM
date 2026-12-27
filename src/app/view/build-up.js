@@ -72,6 +72,15 @@ function heatLossText(design, wall) {
 const bracketWallsButton = () =>
   `<div class="f">${button('Choose a wall with helping hand brackets', 'pickBracketWall')}<small>Lists ready-made rainscreen walls. Choosing one replaces the layers above. You can undo it.</small></div>`;
 
+// The drawing shows the last calculated design, and follows the edits as soon as they are calculated
+function sectionOfDesign() {
+  const { analysis } = state;
+  if (!analysis) return '';
+  return `<section>
+    ${heading('Temperature and dew point', 'Where the dew point line touches the temperature line, water condenses. Red dots mark it.')}
+    ${sectionFigure(analysis)}
+  </section>`;
+}
 function buildUpPage() {
   const { design } = state,
     fields = settingFields(design),
@@ -88,6 +97,7 @@ function buildUpPage() {
       <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
     </section>
+    ${sectionOfDesign()}
     <section>
       ${heading(hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets')}
       <div class="form">

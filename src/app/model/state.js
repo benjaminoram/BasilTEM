@@ -31,10 +31,11 @@ const state = {
   position: 0, // index of the assessed position shown in the charts
   chosenPosition: null, // the position that the user chose, to find it again after a recalculation
   askedToDelete: null, // id of the saved set whose delete button was pressed once
+  comparison: { chart: 'mould', running: false, progress: '' }, // of the page that compares materials, see compare.js
   library: { section: 'constructions', query: '' },
   mouldCalculator: { temperature: 16, humidity: 88, mouldClass: 1 },
   setup: null, // draft of the guided setup while it is open, see setup.js
-  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt, action }
+  picker: null, // open library dialog: { kind: 'construction', 'material' or 'option', query, layer or insertAt, action, chosen }
   afterLeaving: null, // what to do once the user has decided about the unsaved changes of the open set
 };
 const UNDO_STEPS = 60;

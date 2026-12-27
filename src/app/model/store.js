@@ -1,6 +1,6 @@
 // ---------- what this browser remembers ----------
 // set: the open set of build-ups. sets: list of saved sets. seen: the welcome note was shown. sky: weather background on or off.
-// folded: the folded palettes. cautionAccepted: the caution notice was accepted
+// comparisons: materials compared for one layer, by id of the build-up. folded: the folded palettes. cautionAccepted: the caution notice was accepted
 // current and saved: single designs, used until version 13. They are read once and left in place.
 const STORE = 'basilwet.',
   FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.

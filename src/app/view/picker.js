@@ -1,10 +1,11 @@
 // ---------- dialog to choose a construction or material ----------
-function materialCard(m) {
+function materialText(m) {
   let text = `λ ${m.k}, μ ${vapourText(m.mu)}, ${m.rho} kg/m³`;
   if (m.air) text = 'Sealed or ventilated gap';
   if (m.mem) text = (typeof m.sd === 'number' ? `sd ${m.sd} m` : 'variable sd') + (m.note ? `. ${m.note}` : '');
-  return card({ action: 'setMaterial', value: m.id, title: m.name, text });
+  return text;
 }
+const materialCard = m => card({ action: 'setMaterial', value: m.id, title: m.name, text: materialText(m) });
 // Brackets are not a layer, but people look for them in the list of layers to add. The entry leads to their settings.
 const BRACKET_WORDS = 'Helping hand brackets cladding rainscreen aluminium stainless steel';
 function bracketEntry(query) {
@@ -26,7 +27,7 @@ function otherLayers(design, index) {
       ? ''
       : `<button data-action="swapLayers" data-value="${i}"><span class="sw" style="background:${materialColour(m)}"></span>${i + 1}. ${escapeHtml(shortName(id, design))}</button>`;
   });
-  return `<h3 class="grp" style="margin-top:0">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
+  return `<p>${button('Compare several materials for this layer', 'compareFrom', { value: index })}</p><h3 class="grp">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
 }
 function materialPickerTitle() {
   const { layer } = state.picker;
@@ -48,18 +49,36 @@ const PICKER_LISTS = {
       return bracketEntry(query) + cardGroups(found, m => m.cat, materialCard);
     },
   },
+  // several materials for the comparison, those like the current one first
+  option: {
+    title: () => 'Choose materials to compare',
+    placeholder: 'wool, cork, membrane',
+    list(query) {
+      const { design } = state,
+        { now } = comparisonOf(design),
+        group = material(now.id, design).cat,
+        found = allMaterials(design).filter(m => m.id !== now.id && hasWords(`${m.name} ${m.cat}`, query)),
+        sorted = [...found.filter(m => m.cat === group), ...found.filter(m => m.cat !== group)];
+      return cardGroups(
+        sorted,
+        m => m.cat,
+        m => card({ action: 'toggleOption', value: m.id, title: m.name, text: materialText(m), pressed: state.picker.chosen.includes(m.id) }), // prettier-ignore
+      );
+    },
+  },
 };
 const dialogTop = (title, close) => `<div class="top"><h2>${title}</h2>${close}</div>`;
 const closePickerButton = () => button('Close', 'closePicker');
 const pickerList = () => listOf('picker', PICKER_LISTS[state.picker.kind].list(state.picker.query));
 function drawPicker() {
-  const { kind, query, layer } = state.picker,
+  const { kind, query, layer, chosen } = state.picker,
     { design } = state,
     { title, placeholder, constructions } = PICKER_LISTS[kind],
-    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '',
-    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '';
+    own = kind !== 'construction' ? button('Add your own material', 'newMaterial', { link: true }) : '',
+    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '',
+    add = chosen ? `<div class="bot">${button(chosen.length ? `Add ${chosen.length} to the comparison` : 'Tap the materials to compare', 'addPicked', { primary: true, disabled: !chosen.length })}</div>` : ''; // prettier-ignore
   $('picker').innerHTML = `${dialogTop(title(), closePickerButton())}
-  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
+  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>${add}`;
 }
 
 // ---------- form for a new material ----------

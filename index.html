@@ -1817,14 +1817,146 @@ button.entry-name[aria-current] {
     background: none;
   }
 }
+
+/* comparing materials for one layer */
+.swap button {
+  text-align: left;
+}
+.swap button[aria-pressed='true'] {
+  border-color: var(--pick);
+  background: color-mix(in srgb, var(--pick) 16%, var(--bg));
+  box-shadow: 0 0 0 1px var(--pick);
+}
+.swap small {
+  color: var(--mut);
+  font-weight: 400;
+}
+.option {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 108px 150px;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.option .sw {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.option .nm {
+  font-weight: 600;
+}
+.option .nm em,
+.option .nm small,
+.version-name small {
+  display: block;
+  color: var(--mut);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+}
+.option .ops {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.versions {
+  margin-top: 4px;
+}
+.versions td {
+  vertical-align: middle;
+}
+.versions button {
+  white-space: nowrap;
+}
+.versions td:first-child {
+  border-left: 5px solid var(--series);
+  padding-left: 10px;
+}
+.versions .row {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.version-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.version-name .ic {
+  flex: none;
+}
+.tag {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid var(--pick);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .option {
+    grid-template-columns: 34px minmax(0, 1fr) 100px;
+  }
+  .option .ops {
+    grid-column: 2/4;
+    justify-content: flex-start;
+  }
+  .versions thead {
+    display: none;
+  }
+  .versions tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+    gap: 6px 8px;
+    margin-bottom: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--series);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .versions td,
+  .versions td:first-child {
+    border: 0;
+    padding: 0;
+  }
+  .versions td:first-child,
+  .versions td:last-child {
+    grid-column: 1/-1;
+  }
+  .versions td.n {
+    font-size: 17px;
+    font-weight: 650;
+    text-align: left;
+  }
+  .versions td.n::before {
+    content: attr(data-label);
+    display: block;
+    min-height: 3.9em;
+    color: var(--mut);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+  .versions .empty td.n {
+    display: none;
+  }
+  .versions .row {
+    justify-content: flex-start;
+  }
+}
 </style></head><body>
 <header>
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDMxIiByPSI5MiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik01OTggMzM5IEEgOTIgOTIgMCAwIDEgNTk4IDUyMyBBIDEzMCAxMzAgMCAwIDAgNTk4IDMzOSBaIiBmaWxsPSIjN2NjM2UyIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvd1l6Z3pOakkyWVMwMVkyVmxMVFJtWkdNdE9HSmpaQzAwTnpsbU1UWXpaVGd6WmpFQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFLYlRVMDlZQ0Fjb1BONXlkUGxlYStrQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaE56Um1OMkV6TUMwME5ESTVMVFJtT1RrdFlUZGtNUzB6T1Rsa04yWTJaVEkxTnpsc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vMjJkb3N1NURtU3RscTE1dEpQbUdGZ0FBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZ2RBWUhuQUQydGlRVkYwdHNWeXZKVS9HR21xWi93T1g5OCt2T2JhZmZleVNrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFKZUozODlpZTBZb2Eyc1lIYXJJMXFBQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUszUXUyVkZHcGd0aXdFSTduUGkrOUtxT1BqZ2dlQ21LQUZGZEdhWU16THpaRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1Yxc1pteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pCak9ETTJNalpoTFRWalpXVXROR1prWXkwNFltTmtMVFEzT1dZeE5qTmxPRE5tTVM5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21SaE1HRTJZbUUzTFdKaE9HTXRORFJoTUMwNU5HSTBMVFprWmpjNE1UTmtPV0l5TkhKamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0IwQmdlY0FQYTJKQlVYUzJ4WEs4bFQ4WWFhcG4vQTVmM3o2ODV0cDk5N0pLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2c0TWpLUy9IcHBORXVSZEJXRGZ0NjNBR3NhQ1ZLWVJ0aE9XTlYvcklxdXcyaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZzczYmREUFkreDFqUDVEU0RSM0F2Z1F3U1dIczZydVVSeHNjY2wxQkM3OVowWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFNSXAzbkM0dUNEN3dBeVBXeWVOcTVyaHBPaVlCVmxzY20rOGZDYlh2QktBamZMZVFKMGFRaHFHY1hKMmkxcVN4aDF5Vi8yWG9iRWNlZGE2eXFPWmVFTT08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilWET</h1>
-      <div id="ver" title="BasilWET version 16, updated 27 Dec 2026">
-        <b>v<span id="version-number">16</span></b
+      <div id="ver" title="BasilWET version 17, updated 27 Dec 2026">
+        <b>v<span id="version-number">17</span></b
         ><span class="vd"> updated 27 Dec 2026</span>
       </div>
     </div>
@@ -7499,7 +7631,7 @@ function warningSigns(design) {
 }
 // ---------- what this browser remembers ----------
 // set: the open set of build-ups. sets: list of saved sets. seen: the welcome note was shown. sky: weather background on or off.
-// folded: the folded palettes. cautionAccepted: the caution notice was accepted
+// comparisons: materials compared for one layer, by id of the build-up. folded: the folded palettes. cautionAccepted: the caution notice was accepted
 // current and saved: single designs, used until version 13. They are read once and left in place.
 const STORE = 'basilwet.',
   FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.
@@ -7563,10 +7695,11 @@ const state = {
   position: 0, // index of the assessed position shown in the charts
   chosenPosition: null, // the position that the user chose, to find it again after a recalculation
   askedToDelete: null, // id of the saved set whose delete button was pressed once
+  comparison: { chart: 'mould', running: false, progress: '' }, // of the page that compares materials, see compare.js
   library: { section: 'constructions', query: '' },
   mouldCalculator: { temperature: 16, humidity: 88, mouldClass: 1 },
   setup: null, // draft of the guided setup while it is open, see setup.js
-  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt, action }
+  picker: null, // open library dialog: { kind: 'construction', 'material' or 'option', query, layer or insertAt, action, chosen }
   afterLeaving: null, // what to do once the user has decided about the unsaved changes of the open set
 };
 const UNDO_STEPS = 60;
@@ -7711,6 +7844,13 @@ function addBuildUp(design) {
     set.buildUps.push({ design: withOwnId(design, set.buildUps), result: null });
     set.current = set.buildUps.length - 1;
   });
+}
+// Adds a build-up at the end and stays with the current one
+function appendBuildUp(design, result) {
+  rememberForUndo();
+  state.set.buildUps.push({ design, result });
+  state.set.unsaved = true;
+  showChange({ labelsOnly: true });
 }
 // A new build-up in the same place and room as the current one
 function addConstruction(constructionId) {
@@ -7919,6 +8059,157 @@ function setAround(design) {
   set.unsaved = JSON.stringify(set.buildUps[set.current].design) !== JSON.stringify(design);
   if (set.unsaved) set.buildUps[set.current] = { design, result: null };
   return set;
+}
+// ---------- comparing materials for one layer ----------
+// Several versions of the design in use, each with something else in one layer.
+// A comparison: { layer, now, options }
+//   layer     position of the layer that is swapped
+//   now       what the design has there: { id, d, airChanges }
+//   options   others like it to try in its place
+const NO_LAYER = 'none'; // id of the option that leaves the layer out
+const MAX_OPTIONS = 7; // with the current one, as many as there are colours for the chart
+const MAX_COMPARISONS = 20; // kept in the browser, one for each build-up
+const THICKNESS_STEP = 5; // mm, to which matched thicknesses are rounded up
+const hasThickness = m => !m.mem;
+
+const optionOf = ({ id, d, airChanges }) => ({ id, d, ...(airChanges ? { airChanges } : {}) });
+const sameOption = (a, b) => a.id === b.id && a.d === b.d && (a.airChanges || 0) === (b.airChanges || 0);
+
+function cleanOption(option, design) {
+  if (option?.id === NO_LAYER) return { id: NO_LAYER, d: 0 };
+  if (!Object.hasOwn(MATERIALS, option?.id) && !Object.hasOwn(design.materials, option?.id)) return null;
+  const m = material(option.id, design),
+    d = m.mem ? 0 : toNumber(option.d, typicalThickness(m), ...LAYER_LIMITS.d);
+  return optionOf({ id: option.id, d, airChanges: m.air ? toNumber(option.airChanges, 0, ...LAYER_LIMITS.airChanges) : 0 }); // prettier-ignore
+}
+// The insulation is what people swap most
+const usualLayer = design => {
+  const insulation = mainInsulation(design);
+  if (insulation >= 0) return insulation;
+  const thickness = design.layers.map(l => l.d);
+  return Math.max(0, thickness.indexOf(Math.max(...thickness)));
+};
+const newComparison = (design, layer = usualLayer(design)) => ({
+  layer,
+  now: optionOf(design.layers[layer]),
+  options: [],
+});
+// The comparison of a design as it is now. Its layers may have changed since the comparison was stored.
+function comparisonOf(design) {
+  const kept = store.get('comparisons', {})[design.id];
+  if (!Array.isArray(kept?.options)) return newComparison(design);
+  const { layers } = design,
+    before = cleanOption(kept.now, design),
+    options = kept.options.map(o => cleanOption(o, design)).filter(Boolean).slice(0, MAX_OPTIONS), // prettier-ignore
+    now = layers[kept.layer] && optionOf(layers[kept.layer]),
+    used = now ? options.findIndex(o => sameOption(o, now)) : -1;
+  // an option is in the design now, or was taken out again by an undo: it changes places with what was there
+  if (used >= 0 && before && !sameOption(before, now)) options[used] = before;
+  if (used >= 0 || now?.id === kept.now?.id) return { layer: kept.layer, now, options };
+  const layer = layers.findIndex(l => l.id === kept.now?.id); // the layer has moved
+  return layer < 0 ? newComparison(design) : { layer, now: optionOf(layers[layer]), options };
+}
+function storeComparison(design, comparison) {
+  const others = Object.entries(store.get('comparisons', {})).filter(([id]) => id !== design.id);
+  store.set('comparisons', Object.fromEntries([...others, [design.id, comparison]].slice(-MAX_COMPARISONS)));
+}
+function changeComparison(design, change) {
+  const comparison = comparisonOf(design);
+  storeComparison(design, change(comparison) ?? comparison);
+}
+
+// ---------- options ----------
+// The design with an option in the layer
+function withOption(design, layer, option) {
+  const version = clone(design);
+  if (option.id === NO_LAYER) {
+    version.layers.splice(layer, 1);
+    return version;
+  }
+  setLayerMaterial(version, layer, option.id);
+  const changed = version.layers[layer];
+  changed.d = option.d;
+  if (option.airChanges) changed.airChanges = option.airChanges;
+  else delete changed.airChanges;
+  return version;
+}
+// A material as an option, as thick as the current layer unless it is of another kind
+function materialOption(design, layer, id) {
+  const version = clone(design);
+  setLayerMaterial(version, layer, id);
+  return optionOf(version.layers[layer]);
+}
+const isNewOption = (option, { now, options }) => ![now, ...options].some(o => sameOption(o, option));
+function addOptions(comparison, design, ids) {
+  for (const id of ids) {
+    const option = id === NO_LAYER ? { id, d: 0 } : materialOption(design, comparison.layer, id);
+    if (comparison.options.length < MAX_OPTIONS && isNewOption(option, comparison)) comparison.options.push(option);
+  }
+}
+// The same material once more, a quarter thicker, for the user to set
+function repeatOption(comparison, index) {
+  const { options, now } = comparison,
+    option = { ...(index < 0 ? now : options[index]) };
+  do option.d = Math.ceil((option.d * 1.25) / THICKNESS_STEP) * THICKNESS_STEP;
+  while (!isNewOption(option, comparison) && option.d < LAYER_LIMITS.d[1]);
+  if (options.length < MAX_OPTIONS) options.splice(index + 1, 0, option);
+}
+const canMatch = m => hasThickness(m) && !m.air;
+// Makes every option as thick as the current layer, or thick enough to insulate as well as it does
+function matchThickness({ now, options }, design, by) {
+  const resistance = now.d / material(now.id, design).k;
+  for (const option of options) {
+    const m = option.id === NO_LAYER ? null : material(option.id, design);
+    if (!m || !canMatch(m)) continue;
+    const d = by === 'resistance' ? Math.ceil((resistance * m.k) / THICKNESS_STEP - 1e-6) * THICKNESS_STEP : now.d;
+    option.d = clamp(d, ...LAYER_LIMITS.d);
+  }
+}
+// Starting points for people who do not know what to try, by the group of the material in the layer
+const USUAL_OPTIONS = {
+  Insulation: ['mw35', 'wf_flex', 'cel', 'pir_f', 'eps31'],
+  Boards: ['gyp', 'gyp_fib', 'osb', 'mdf_v', 'cbpb'],
+  'Plaster and render': ['pl_gyp', 'pl_lime', 'pl_cem', 'pl_clay'],
+  Masonry: ['brick_med', 'block_dense', 'block_med', 'aac600', 'brick_perf'],
+  'Membranes and coatings': [NO_LAYER, 'vcl_hv', 'vcl_pe', 'brm'],
+};
+const usualOptions = (design, layer) =>
+  (USUAL_OPTIONS[material(design.layers[layer].id, design).cat] || []).filter(id => id !== design.layers[layer].id);
+
+// ---------- versions and their results ----------
+// The current design and each option as designs to calculate: [{ option, index, design, key }]. index -1: as it is now
+function versionsOf(design) {
+  if (!design.layers.length) return [];
+  const { layer, now, options } = comparisonOf(design);
+  return [now, ...options].map((option, i) => {
+    const version = withOption(design, layer, option);
+    return { option, index: i - 1, design: version, key: calculationKey(version) };
+  });
+}
+// Equal for designs with equal results
+const calculationKey = design =>
+  JSON.stringify({ ...design, id: 0, preset: 0, ...Object.fromEntries(LABELS.map(label => [label, 0])) });
+
+// Calculated versions by key: { analysis, studs: null, 'waiting' or 'failed' } or { error }. Those out of use are dropped.
+let calculated = { weatherFile: null, results: new Map() };
+function resultOf({ key }) {
+  if (calculated.weatherFile !== state.weatherFile) calculated = { weatherFile: state.weatherFile, results: new Map() };
+  return calculated.results.get(key);
+}
+function dropUnusedResults(versions) {
+  const used = new Set(versions.map(v => v.key));
+  for (const key of calculated.results.keys()) if (!used.has(key)) calculated.results.delete(key);
+}
+const canCalculate = design => !design.layers.every(l => material(l.id, design).mem);
+
+// Versions with results first, the lowest risk at the top. A tie goes to the lower U-value.
+function rankVersions(versions) {
+  const ranked = versions.map(version => {
+    const analysis = resultOf(version)?.analysis,
+      score = analysis ? Math.round(analysis.judgement.score * 20) : Infinity; // smaller differences mean nothing
+    return { version, score, U: analysis?.result.U ?? 0 };
+  });
+  return ranked.sort((a, b) => (a.score === b.score ? a.U - b.U : a.score < b.score ? -1 : 1)).map(r => r.version);
 }
 // ---------- parts of the page ----------
 const $ = id => document.getElementById(id);
@@ -8486,6 +8777,7 @@ const shownPositions = () =>
 const LEAST_WIDTH = 200; // px. Narrower only for a moment, while a browser changes the size of its window
 const canDraw = () => !!state.analysis && $('main').clientWidth >= LEAST_WIDTH;
 function drawCharts() {
+  if (state.page === 'compare') drawComparisonChart();
   if (!canDraw()) return;
   if (state.page === 'build') drawSection();
   if (state.page !== 'results') return;
@@ -9830,6 +10122,176 @@ function setsPage() {
     </section>
   </div>`;
 }
+// ---------- page that compares materials for one layer ----------
+function optionName({ id, d, airChanges }, design) {
+  if (id === NO_LAYER) return 'Without this layer';
+  const m = material(id, design);
+  return `${m.name}${m.mem ? '' : `, ${formatNumber(d, d % 1 ? 1 : 0)} mm`}${airChanges ? ', ventilated' : ''}`;
+}
+const optionSample = ({ id }, design) =>
+  `<span class="sw"${id === NO_LAYER ? '' : ` style="background:${materialColour(material(id, design))}"`}></span>`;
+
+function layerChoice(design, chosen) {
+  const layers = design.layers.map(({ id, d }, i) => {
+    const m = material(id, design),
+      size = m.mem ? '' : ` <small>${formatNumber(d, d % 1 ? 1 : 0)} mm</small>`;
+    return `<button data-action="compareLayer" data-value="${i}" aria-pressed="${i === chosen}"><span class="sw" style="background:${materialColour(m)}"></span><span>${i + 1}. ${escapeHtml(shortName(id, design))}${size}</span></button>`;
+  });
+  return `<div class="side">Outside</div><div class="row swap">${layers.join('')}</div><div class="side">Room</div>`;
+}
+function optionRow(option, index, design, isFull) {
+  const m = option.id === NO_LAYER ? null : material(option.id, design),
+    isCurrent = index < 0,
+    name = escapeHtml(m ? m.name : 'Without this layer');
+  let facts = 'The layers beside it touch each other';
+  if (m) facts = m.mem ? `sd ${escapeHtml(sdText(m))}` : m.air ? 'Air layer' : `λ ${m.k} W/mK, μ ${vapourText(m.mu)}`;
+  let thickness = '';
+  if (m && hasThickness(m))
+    thickness = isCurrent
+      ? `<span>${formatNumber(option.d, option.d % 1 ? 1 : 0)} mm</span>`
+      : withUnit(
+          `<input type="number" inputmode="decimal" id="option-${index}-thickness" min="${LAYER_LIMITS.d[0]}" max="${LAYER_LIMITS.d[1]}" step="any" value="${option.d}" data-option="${index}" aria-label="Thickness of ${name}">`,
+          'mm',
+        );
+  const repeat = m && hasThickness(m) ? button('+ Thickness', 'repeatOption', { value: index, label: `Try ${m.name} at another thickness`, disabled: isFull }) : '', // prettier-ignore
+    remove = isCurrent ? '' : button('✕', 'removeOption', { value: index, label: `Remove ${m ? m.name : 'Without this layer'}` }); // prettier-ignore
+  return `<div class="option">${optionSample(option, design)}<div class="nm">${isCurrent ? '<em>In the build-up now</em>' : ''}${name}<small>${facts}</small></div><div class="thk">${thickness}</div><div class="ops">${repeat}${remove}</div></div>`;
+}
+function optionsPanel(design) {
+  const { layer, now: current, options } = comparisonOf(design),
+    isFull = options.length >= MAX_OPTIONS,
+    now = material(current.id, design),
+    usual = usualOptions(design, layer),
+    rows = [current, ...options].map((o, i) => optionRow(o, i - 1, design, isFull)),
+    canLeaveOut = design.layers.length > 1 && !options.some(o => o.id === NO_LAYER),
+    matching =
+      options.length && canMatch(now)
+        ? `<div class="row"><span class="note">Set every thickness:</span>${button('Same as now', 'matchThickness', { value: 'thickness' })}${button('To insulate as well as now', 'matchThickness', { value: 'resistance' })}</div>`
+        : '';
+  return `<h3 class="grp">Layer to swap</h3>${layerChoice(design, layer)}
+    <h3 class="grp">What to try in its place</h3>
+    ${rows.join('')}
+    <div class="row" style="margin-top:12px">${button('Choose materials', 'pickOptions', { primary: !options.length, disabled: isFull })}${usual.length && !options.length ? button('Add the usual ones', 'addUsualOptions') : ''}${canLeaveOut ? button('Leave the layer out', 'addOption', { value: NO_LAYER, disabled: isFull }) : ''}</div>
+    ${matching && `<div style="margin-top:10px">${matching}</div>`}
+    ${isFull ? `<p class="note" style="margin-top:10px">${MAX_OPTIONS} is the most that can be compared at once. Remove one to add another.</p>` : ''}`;
+}
+
+// ---------- results ----------
+// [heading, text of the figure for { analysis }]. A column in which no version has a figure is left out
+const VERSION_FIGURES = [
+  ['Mould index', ({ judgement }) => formatNumber(judgement.mouldIndex, 1)],
+  ['U-value, W/m²K', ({ result }) => formatNumber(result.U, 2)],
+  ['Dew-point water, g/m²', ({ result }) => formatNumber(result.monthly.peak * 1000)],
+  ['Wettest timber', ({ judgement: { timberMoisture: t } }) => (t == null ? '' : formatNumber(t) + '%')],
+  ['Total, mm', ({ design }) => formatNumber(totalThickness(design))],
+];
+const totalThickness = design => design.layers.reduce((sum, l) => sum + (material(l.id, design).mem ? 0 : l.d), 0);
+const colourOf = version => SERIES_COLOURS[version.index + 1];
+
+function versionRow(version, { best, warmest, design, figures }) {
+  const { option, index } = version,
+    outcome = resultOf(version),
+    { analysis, studs, error } = outcome || {},
+    isCurrent = index < 0,
+    tags = [isCurrent && 'Now', version === best && 'Lowest risk', version === warmest && 'Lowest heat loss']
+      .filter(Boolean)
+      .map(text => `<span class="tag">${text}</span>`)
+      .join('');
+  let state = error ? 'The calculation stopped: ' + error : 'Not calculated yet';
+  if (analysis) state = analysis.judgement.headline;
+  if (studs === 'waiting') state += `. Still to check along the ${studName(version.design)}s`;
+  if (studs === 'failed') state += `. The check along the ${studName(version.design)}s stopped`;
+  const title = `<div class="version-name">${analysis ? icon(analysis.judgement.status) : '<span class="ic none">–</span>'}<span><b>${escapeHtml(optionName(option, design))}</b> ${tags}<small>${escapeHtml(state)}</small></span></div>`,
+    cells = figures.map(
+      ([label, textOf]) => `<td class="n" data-label="${label}">${analysis ? textOf(analysis) || '–' : ''}</td>`,
+    ),
+    buttons = isCurrent
+      ? ''
+      : button('Use this', 'useOption', { value: index, label: `Use ${optionName(option, design)}` }) +
+        button('Add to set', 'addOptionToSet', {
+          value: index,
+          label: `Add a build-up with ${optionName(option, design)}`,
+        });
+  return `<tr class="${analysis ? '' : 'empty'}" style="--series:var(--${colourOf(version)})"><td>${title}</td>${cells.join('')}<td><div class="row">${buttons}</div></td></tr>`;
+}
+const COMPARISON_CHARTS = {
+  mould: { name: 'Mould', text: 'Mould index at the worst place in each version, day by day.' },
+  humidity: { name: 'Humidity', text: 'Highest humidity at any assessed place in each version, final year.' },
+};
+function comparisonChart(finished) {
+  const chosen = state.comparison.chart,
+    tabs = Object.entries(COMPARISON_CHARTS).map(([key, { name }]) =>
+      button(name, 'showComparisonChart', { value: key, pressed: key === chosen }),
+    ),
+    key = finished.map(v => [colourOf(v), escapeHtml(optionName(v.option, state.design))]);
+  return `<h3 class="grp">Over time</h3><div class="row swap">${tabs.join('')}</div><p class="chart-note" style="margin-top:8px">${COMPARISON_CHARTS[chosen].text}</p>${chartKey(key)}<div id="chart-comparison"></div>`;
+}
+function comparisonResults() {
+  const { design } = state,
+    versions = versionsOf(design),
+    { running, progress } = state.comparison;
+  if (versions.length < 2)
+    return '<p class="note">Add at least one material above. Each version then gets the full simulation with the climate, room and other layers of this build-up.</p>';
+  const finished = versions.filter(v => resultOf(v)?.analysis),
+    missing = versions.filter(v => !resultOf(v)),
+    ranked = rankVersions(versions),
+    figures = VERSION_FIGURES.filter(([, textOf]) => finished.some(v => textOf(resultOf(v).analysis))),
+    isSettled = !missing.length && versions.every(v => resultOf(v).studs !== 'waiting'),
+    Us = finished.map(v => resultOf(v).analysis.result.U),
+    warmest = isSettled && finished.find(v => resultOf(v).analysis.result.U === Math.min(...Us)),
+    best = isSettled && finished.length > 1 && ranked[0],
+    run = running
+      ? `<div class="row">${button('Stop', 'stopComparison')}<span>${escapeHtml(progress)}</span></div>`
+      : missing.length || !isSettled
+        ? button(finished.length ? 'Calculate the rest' : `Compare ${versions.length} versions`, 'runComparison', {
+            primary: true,
+          })
+        : '';
+  return `${run}
+    ${finished.length ? `<table class="versions">${tableHead(['Version', ...figures.map(([label]) => '#' + label), ''])}<tbody>${ranked.map(v => versionRow(v, { best, warmest, design, figures })).join('')}</tbody></table>${comparisonChart(finished)}` : ''}`;
+}
+function comparePage() {
+  const { design } = state;
+  if (!design.layers.length)
+    return `<div class="wrap"><section>${heading('Compare materials for one layer')}<p>Add a layer on the Build-up page first.</p></section></div>`;
+  return `<div class="wrap">
+    <section>
+      ${heading('Compare materials for one layer', 'Swap one layer for several others and test each version. Your build-up only changes if you choose “Use this”.')}
+      ${optionsPanel(design)}
+    </section>
+    <section>
+      ${heading('Results', placeSummary(design))}
+      <div id="comparison">${comparisonResults()}</div>
+    </section>
+  </div>`;
+}
+// Highest value at any assessed place, for each day
+function highestOf(result, property) {
+  const places = result.positions.filter(p => !p.info).map(p => p[property]);
+  return Array.from(places[0], (_, day) => Math.max(...places.map(daily => daily[day])));
+}
+function drawComparisonChart() {
+  if (!$('chart-comparison')) return;
+  const finished = versionsOf(state.design).filter(v => resultOf(v)?.analysis),
+    isMould = state.comparison.chart === 'mould',
+    results = finished.map(v => resultOf(v).analysis.result),
+    shortest = Math.min(...results.map(r => r.positions[0].M.length)), // some take more years to settle
+    data = results.map(r => (isMould ? highestOf(r, 'M').slice(0, shortest) : finalYear(highestOf(r, 'RH')))),
+    highest = data.flat().reduce((a, b) => Math.max(a, b), 0);
+  lineChart('chart-comparison', {
+    startMonth: results[0].startMonth,
+    label: COMPARISON_CHARTS[state.comparison.chart].text,
+    ...(isMould
+      ? { low: 0, high: Math.min(6, Math.ceil(Math.max(3.4, highest + 0.3))), limit: { value: GROWTH_VISIBLE, text: 'Visible growth' } } // prettier-ignore
+      : { low: 40, high: 100, unit: '%', digits: 0 }),
+    series: finished.map((v, i) => ({
+      name: optionName(v.option, state.design),
+      colour: colourOf(v),
+      data: data[i],
+      width: v.index < 0 ? 3.5 : 2,
+    })),
+  });
+}
 // ---------- report page ----------
 const REPORT_STATUS = { ok: 'Pass', warn: 'Caution', fail: 'Fail', info: 'Note' };
 const factTable = rows =>
@@ -10068,12 +10530,13 @@ function reportPage() {
   </div>`;
 }
 // ---------- dialog to choose a construction or material ----------
-function materialCard(m) {
+function materialText(m) {
   let text = `λ ${m.k}, μ ${vapourText(m.mu)}, ${m.rho} kg/m³`;
   if (m.air) text = 'Sealed or ventilated gap';
   if (m.mem) text = (typeof m.sd === 'number' ? `sd ${m.sd} m` : 'variable sd') + (m.note ? `. ${m.note}` : '');
-  return card({ action: 'setMaterial', value: m.id, title: m.name, text });
+  return text;
 }
+const materialCard = m => card({ action: 'setMaterial', value: m.id, title: m.name, text: materialText(m) });
 // Brackets are not a layer, but people look for them in the list of layers to add. The entry leads to their settings.
 const BRACKET_WORDS = 'Helping hand brackets cladding rainscreen aluminium stainless steel';
 function bracketEntry(query) {
@@ -10095,7 +10558,7 @@ function otherLayers(design, index) {
       ? ''
       : `<button data-action="swapLayers" data-value="${i}"><span class="sw" style="background:${materialColour(m)}"></span>${i + 1}. ${escapeHtml(shortName(id, design))}</button>`;
   });
-  return `<h3 class="grp" style="margin-top:0">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
+  return `<p>${button('Compare several materials for this layer', 'compareFrom', { value: index })}</p><h3 class="grp">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
 }
 function materialPickerTitle() {
   const { layer } = state.picker;
@@ -10117,18 +10580,36 @@ const PICKER_LISTS = {
       return bracketEntry(query) + cardGroups(found, m => m.cat, materialCard);
     },
   },
+  // several materials for the comparison, those like the current one first
+  option: {
+    title: () => 'Choose materials to compare',
+    placeholder: 'wool, cork, membrane',
+    list(query) {
+      const { design } = state,
+        { now } = comparisonOf(design),
+        group = material(now.id, design).cat,
+        found = allMaterials(design).filter(m => m.id !== now.id && hasWords(`${m.name} ${m.cat}`, query)),
+        sorted = [...found.filter(m => m.cat === group), ...found.filter(m => m.cat !== group)];
+      return cardGroups(
+        sorted,
+        m => m.cat,
+        m => card({ action: 'toggleOption', value: m.id, title: m.name, text: materialText(m), pressed: state.picker.chosen.includes(m.id) }), // prettier-ignore
+      );
+    },
+  },
 };
 const dialogTop = (title, close) => `<div class="top"><h2>${title}</h2>${close}</div>`;
 const closePickerButton = () => button('Close', 'closePicker');
 const pickerList = () => listOf('picker', PICKER_LISTS[state.picker.kind].list(state.picker.query));
 function drawPicker() {
-  const { kind, query, layer } = state.picker,
+  const { kind, query, layer, chosen } = state.picker,
     { design } = state,
     { title, placeholder, constructions } = PICKER_LISTS[kind],
-    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '',
-    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '';
+    own = kind !== 'construction' ? button('Add your own material', 'newMaterial', { link: true }) : '',
+    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '',
+    add = chosen ? `<div class="bot">${button(chosen.length ? `Add ${chosen.length} to the comparison` : 'Tap the materials to compare', 'addPicked', { primary: true, disabled: !chosen.length })}</div>` : ''; // prettier-ignore
   $('picker').innerHTML = `${dialogTop(title(), closePickerButton())}
-  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
+  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>${add}`;
 }
 
 // ---------- form for a new material ----------
@@ -10419,6 +10900,7 @@ function flyToIcon(from) {
 const PAGES = {
   results: { name: 'Results', draw: resultsPage },
   build: { name: 'Build-up', draw: buildUpPage },
+  compare: { name: 'Compare', draw: comparePage },
   conditions: { name: 'Conditions', draw: conditionsPage },
   library: { name: 'Library', draw: libraryPage },
   saved: { name: 'Sets', draw: setsPage },
@@ -10484,7 +10966,7 @@ function workerMain() {
   onmessage = ({ data: { kind, inputs } }) => {
     try {
       const share = (done, i) => postMessage({ progress: (i + done) / inputs.length }),
-        run = kind === 'studs' ? HX.assessStuds : HX.assess,
+        run = kind.endsWith('studs') ? HX.assessStuds : HX.assess,
         results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => run(input, p => share(p, i)));
       postMessage({ results });
     } catch (error) {
@@ -10498,18 +10980,21 @@ function newWorker() {
   );
   return new Worker(workerUrl);
 }
-// kind: 'main' or 'studs' for the design in use, which replace the calculation before them, 'benchmark', or 'side'
-function runJob(kind, inputs = [], onProgress = () => {}) {
+const isStudJob = kind => kind.endsWith('studs');
+// kind: 'main' or 'studs' for the design in use, which replace the calculation before them, 'benchmark', 'side' or
+// 'side studs'. onStart gets the function that ends the calculation
+function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
   let worker;
   try {
     worker = newWorker();
   } catch {
     // no workers here, such as in some previews: calculate in the page
-    const run = kind === 'studs' ? HX.assessStuds : HX.assess;
+    const run = isStudJob(kind) ? HX.assessStuds : HX.assess;
     return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i))));
   }
   return new Promise((resolve, reject) => {
     const stop = () => worker.terminate();
+    onStart(stop);
     if (kind === 'main' || kind === 'studs') {
       stopMain();
       stopMain = stop;
@@ -10815,6 +11300,173 @@ document.addEventListener(
   },
   true,
 );
+// ---------- comparing materials for one layer ----------
+const MAX_WORKERS = 3; // calculations side by side. More would run a phone out of memory
+const workerCount = () => clamp((navigator.hardwareConcurrency || 2) - 1, 1, MAX_WORKERS);
+let comparisonNumber = 0; // a newer number ends the run before it
+let comparedBuildUp = null; // id of the build-up whose comparison was started last
+const comparisonStops = new Set(); // end the calculations that are running
+
+function showComparison() {
+  if (state.page !== 'compare' || !$('comparison')) return;
+  dropTip();
+  $('comparison').innerHTML = comparisonResults();
+  drawComparisonChart();
+}
+function stopComparison() {
+  comparisonNumber++;
+  comparisonStops.forEach(stop => stop());
+  comparisonStops.clear();
+  state.comparison.running = false;
+}
+// The next thing to calculate for the comparison as it is now: the plain area of every version first, then along the studs
+function nextTask(design, busy) {
+  const versions = versionsOf(design).filter(v => !busy.has(v.key)),
+    plain = versions.find(v => !resultOf(v));
+  if (plain) return { ...plain, kind: 'plain' };
+  const studs = versions.find(v => resultOf(v).studs === 'waiting');
+  return studs && { ...studs, kind: 'studs' };
+}
+// The results of the design in use are there already in most cases
+function takeCurrentResult(versions) {
+  const [current] = versions,
+    { analysis, stale, studs } = state;
+  if (stale || studs || !analysis || resultOf(current) || calculationKey(analysis.design) !== current.key) return;
+  calculated.results.set(current.key, { analysis, studs: null });
+}
+const runComparisonJob = (kind, input, onProgress) =>
+  runJob(kind, [input], onProgress, stop => comparisonStops.add(stop));
+async function calculateVersion({ design, key, kind }, results, onProgress) {
+  try {
+    if (kind === 'plain') {
+      if (!canCalculate(design)) throw Error('it needs a layer that is not a membrane');
+      const input = engineInput(design, state.weatherFile),
+        [result] = await runComparisonJob('side', input, onProgress);
+      results.set(key, { analysis: analysisOf(design, input, result), studs: input.studs ? 'waiting' : null });
+    } else {
+      const { input, result } = results.get(key).analysis,
+        [studs] = await runComparisonJob('side studs', { ...input, years: result.years }, onProgress);
+      results.set(key, { analysis: analysisOf(design, input, withStuds(result, studs)), studs: null });
+    }
+  } catch (error) {
+    if (kind === 'plain') results.set(key, { error: error.message });
+    else results.get(key).studs = 'failed';
+  }
+}
+async function runComparison() {
+  stopComparison();
+  const number = ++comparisonNumber,
+    { id } = state.design,
+    busy = new Map(), // share done of what is being calculated, by key
+    isWanted = () => number === comparisonNumber && state.design.id === id;
+  comparedBuildUp = id;
+  Object.assign(state.comparison, { running: true, progress: 'Starting…' });
+  takeCurrentResult(versionsOf(state.design));
+  dropUnusedResults(versionsOf(state.design));
+  const { results } = calculated;
+
+  function showProgress() {
+    if (!isWanted()) return;
+    const versions = versionsOf(state.design),
+      outcomes = versions.map(resultOf),
+      plainDone = outcomes.filter(Boolean).length,
+      share = [...busy.values()].reduce((a, b) => a + b, 0),
+      withStudChecks = outcomes.filter(o => o?.analysis?.input.studs),
+      studsDone = withStudChecks.filter(o => o.studs !== 'waiting').length;
+    state.comparison.progress =
+      plainDone < versions.length
+        ? `Calculating ${versions.length} versions, ${percent((plainDone + share) / versions.length)}`
+        : `Checking along the studs, ${percent((studsDone + share) / withStudChecks.length)}`;
+    const line = $('comparison')?.querySelector('.row span');
+    if (line) line.textContent = state.comparison.progress;
+  }
+  async function work() {
+    for (let task; isWanted() && (task = nextTask(state.design, busy));) {
+      const { key } = task;
+      busy.set(key, 0);
+      showProgress();
+      await calculateVersion(task, results, share => {
+        busy.set(key, share);
+        showProgress();
+      });
+      busy.delete(key);
+      if (isWanted()) showComparison();
+    }
+  }
+  showComparison();
+  await Promise.all(Array.from({ length: workerCount() }, work));
+  if (number !== comparisonNumber) return;
+  state.comparison.running = false;
+  showComparison();
+}
+
+const editComparison = change => {
+  changeComparison(state.design, change);
+  render();
+};
+const COMPARE_ACTIONS = {
+  compareLayer: index => editComparison(() => newComparison(state.design, +index)),
+  compareFrom(index) {
+    closePicker();
+    const { design } = state;
+    if (comparisonOf(design).layer !== +index) changeComparison(design, () => newComparison(design, +index));
+    showPage('compare');
+    scrollTo(0, 0);
+  },
+  pickOptions: () => openPicker({ kind: 'option', chosen: [] }),
+  toggleOption(id) {
+    const { chosen } = state.picker,
+      { scrollTop } = $('picker').querySelector('.mid'),
+      room = MAX_OPTIONS - comparisonOf(state.design).options.length;
+    if (chosen.includes(id)) chosen.splice(chosen.indexOf(id), 1);
+    else if (chosen.length < room) chosen.push(id);
+    else notify(`Up to ${MAX_OPTIONS} can be compared at once`);
+    drawPicker();
+    $('picker').querySelector('.mid').scrollTop = scrollTop;
+  },
+  addPicked() {
+    closePicker();
+    editComparison(comparison => addOptions(comparison, state.design, state.picker.chosen));
+  },
+  addOption: id => editComparison(comparison => addOptions(comparison, state.design, [id])),
+  addUsualOptions: () =>
+    editComparison(comparison => addOptions(comparison, state.design, usualOptions(state.design, comparison.layer))),
+  repeatOption(index) {
+    editComparison(comparison => repeatOption(comparison, +index));
+    $(`option-${+index + 1}-thickness`)?.select();
+  },
+  removeOption: index => editComparison(({ options }) => void options.splice(+index, 1)),
+  matchThickness: by => editComparison(comparison => matchThickness(comparison, state.design, by)),
+  runComparison,
+  stopComparison() {
+    stopComparison();
+    showComparison();
+  },
+  showComparisonChart(key) {
+    state.comparison.chart = key;
+    showComparison();
+  },
+  useOption(index) {
+    const { design } = state,
+      { layer, options } = comparisonOf(design);
+    replaceDesign(withOption(design, layer, options[index]), { now: true });
+    notify('The build-up now uses this. Undo brings the other back');
+  },
+  addOptionToSet(index) {
+    const { design } = state,
+      { layer, options } = comparisonOf(design),
+      name = `${design.name}, ${lowerFirst(optionName(options[index], design))}`,
+      version = { ...withOption(design, layer, options[index]), id: newId(), shortName: nextShortName(), name: name.slice(0, SETTINGS.name.maxLength) }, // prettier-ignore
+      outcome = resultOf(versionsOf(design)[+index + 1]);
+    appendBuildUp(version, outcome?.analysis && !outcome.studs ? resultSummary(outcome.analysis) : null);
+    notify('Added to the set. The menu at the top opens it');
+  },
+};
+function setOptionThickness(index, value) {
+  editComparison(({ options }) => {
+    options[index].d = toNumber(value, options[index].d, ...LAYER_LIMITS.d);
+  });
+}
 // ---------- what the buttons do ----------
 function showPage(name) {
   state.page = Object.hasOwn(PAGES, name) ? name : 'results';
@@ -10988,6 +11640,7 @@ const ACTIONS = {
 
   // results
   ...PALETTE_ACTIONS,
+  ...COMPARE_ACTIONS,
   togglePlay,
   selectPosition(index) {
     const y = scrollY;
@@ -11042,6 +11695,7 @@ const ACTIONS = {
       design.materials[own.id] = own;
       putMaterial(design, state.picker, own.id);
     });
+    if (state.picker.kind === 'option') COMPARE_ACTIONS.addOption(own.id);
   },
   showLibrary(section) {
     state.library.section = section;
@@ -11170,6 +11824,7 @@ document.addEventListener('change', ({ target }) => {
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
   else if (setting && inDialog) inSetup(draft => changeSetting(draft.design, setting, target.value));
   else if (LABELS.includes(setting)) changeLabel(setting, target.value);
+  else if (target.dataset.option) setOptionThickness(+target.dataset.option, target.value);
   else if (target.id === 'set-name') renameSet(target.value);
   else if (setting) commit(design => changeSetting(design, setting, target.value));
   else if (layer) {
@@ -11262,6 +11917,7 @@ new MutationObserver(drawCharts).observe(document.documentElement, {
 
 // ---------- start ----------
 onChange.push(({ now, labelsOnly }) => {
+  if (state.comparison.running && comparedBuildUp !== state.design.id) stopComparison();
   if (!labelsOnly && !state.stale) cancelCalculation(); // the results are there already
   render();
   if (state.stale && !labelsOnly) scheduleCalculation(now ? 0 : undefined);

@@ -171,6 +171,7 @@ const ACTIONS = {
 
   // results
   ...PALETTE_ACTIONS,
+  ...COMPARE_ACTIONS,
   togglePlay,
   selectPosition(index) {
     const y = scrollY;
@@ -225,6 +226,7 @@ const ACTIONS = {
       design.materials[own.id] = own;
       putMaterial(design, state.picker, own.id);
     });
+    if (state.picker.kind === 'option') COMPARE_ACTIONS.addOption(own.id);
   },
   showLibrary(section) {
     state.library.section = section;

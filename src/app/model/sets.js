@@ -63,6 +63,13 @@ function addBuildUp(design) {
     set.current = set.buildUps.length - 1;
   });
 }
+// Adds a build-up at the end and stays with the current one
+function appendBuildUp(design, result) {
+  rememberForUndo();
+  state.set.buildUps.push({ design, result });
+  state.set.unsaved = true;
+  showChange({ labelsOnly: true });
+}
 // A new build-up in the same place and room as the current one
 function addConstruction(constructionId) {
   const design = { ...clone(state.design), id: newId(), location: '', shortName: nextShortName() };

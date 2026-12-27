@@ -316,6 +316,7 @@ const shownPositions = () =>
 const LEAST_WIDTH = 200; // px. Narrower only for a moment, while a browser changes the size of its window
 const canDraw = () => !!state.analysis && $('main').clientWidth >= LEAST_WIDTH;
 function drawCharts() {
+  if (state.page === 'compare') drawComparisonChart();
   if (!canDraw()) return;
   if (state.page === 'build') drawSection();
   if (state.page !== 'results') return;

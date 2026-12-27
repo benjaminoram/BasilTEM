@@ -241,6 +241,43 @@ const CHECKS = {
     }
     assert.deepEqual(design, before);
   },
+  'versions of one layer'() {
+    const design = newDesign('w_iwi_mwn'),
+      before = app.clone(design),
+      edit = change => app.changeComparison(design, change),
+      wool = app.comparisonOf(design).layer;
+    assert.ok(MATERIALS[design.layers[wool].id].ins, 'the insulation is offered first');
+    edit(c => app.addOptions(c, design, ['pir_f', 'pir_f', design.layers[wool].id, 'vcl_hv', app.NO_LAYER]));
+    let { options } = app.comparisonOf(design);
+    assert.deepEqual(options, [{ id: 'pir_f', d: 75 }, { id: 'vcl_hv', d: 0 }, { id: 'none', d: 0 }]); // prettier-ignore
+    edit(c => app.repeatOption(c, 0));
+    edit(c => app.matchThickness(c, design, 'resistance'));
+    options = app.comparisonOf(design).options;
+    assert.deepEqual([options[0].d, options[1].d], [50, 50]); // 75 mm / 0.035 x 0.022, rounded up to 5 mm
+    edit(c => void c.options.splice(1, 1));
+    for (const { design: version, index } of app.versionsOf(design)) {
+      assert.deepEqual(cleanDesign(app.clone(version)), version);
+      assert.equal(version.layers.length, design.layers.length - (index === 2 ? 1 : 0));
+      const others = d => d.layers.filter(({ id }) => ![...options.map(o => o.id), 'mw35'].includes(id));
+      assert.deepEqual(others(version), others(design));
+    }
+    assert.deepEqual(design, before);
+    edit(c => app.addOptions(c, design, Object.keys(MATERIALS)));
+    assert.equal(app.comparisonOf(design).options.length, app.MAX_OPTIONS);
+  },
+  'a comparison follows the design'() {
+    const design = newDesign('w_cav_block'),
+      layer = 2;
+    app.changeComparison(design, () => ({ layer, now: { id: design.layers[layer].id, d: design.layers[layer].d }, options: [{ id: 'aac600', d: 100 }] })); // prettier-ignore
+    const used = app.withOption(design, layer, { id: 'aac600', d: 100 });
+    assert.deepEqual(app.comparisonOf(used).options, [{ id: 'block_med', d: 100 }]); // changes places
+    assert.deepEqual(app.comparisonOf(design).options, [{ id: 'aac600', d: 100 }]); // after an undo
+    const moved = app.clone(design);
+    app.swapLayers(moved, 2, 3);
+    assert.equal(app.comparisonOf(moved).layer, 3);
+    const gone = app.withOption(design, layer, { id: app.NO_LAYER, d: 0 });
+    assert.deepEqual(app.comparisonOf(gone).options, []);
+  },
   'every suggested change is a valid design'() {
     for (const id of ['w_iwi_wf', 'w_solid13', 'w_wp_part', 'w_hh_conc', 'l_cold', 'l_chim', 'c_pool']) {
       const design = newDesign(id),

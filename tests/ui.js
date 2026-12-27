@@ -267,6 +267,79 @@ async function studs(open, device) {
   assert.ok(await page.isVisible('#setup >> text=400 mm apart'));
 }
 
+// Materials for one layer side by side, with the same figures as when each is the build-up in use
+const compared = page =>
+  page
+    .waitForSelector('#comparison .versions, #comparison p')
+    .then(() => page.waitForSelector('[data-action=stopComparison]', { state: 'detached', timeout: 240000 }));
+const figuresOf = (page, name) =>
+  page.evaluate(wanted => {
+    const row = [...document.querySelectorAll('.versions tbody tr')].find(tr => tr.querySelector('b').textContent.startsWith(wanted)); // prettier-ignore
+    return Object.fromEntries([...row.querySelectorAll('td.n')].map(td => [td.dataset.label, td.textContent]));
+  }, name);
+async function compareMaterials(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'build');
+  await page.click('.ops [data-action=pickMaterial][data-value="3"]');
+  await press(page, 'compareFrom', '3');
+  assert.equal(await page.getAttribute('[data-action=compareLayer][data-value="3"]', 'aria-pressed'), 'true');
+  await press(page, 'pickOptions');
+  await page.fill('#picker-search', 'pir');
+  await press(page, 'toggleOption', 'pir_f');
+  await page.fill('#picker-search', 'calcium');
+  await press(page, 'toggleOption', 'casi');
+  await screenshot(page, `compare-picker-${device}`);
+  await press(page, 'addPicked');
+  await press(page, 'repeatOption', '1');
+  await type(page, '#option-2-thickness', '30');
+  await press(page, 'addOption', 'none');
+  await press(page, 'runComparison');
+  await compared(page);
+  assert.equal(await page.locator('.versions tbody tr').count(), 5);
+  await assertFits(page, 'compare page');
+  await screenshot(page, `compare-${device}`, { fullPage: true });
+  await press(page, 'showComparisonChart', 'humidity');
+  assert.ok(await page.isVisible('#chart-comparison svg'));
+
+  // one more option needs only its own calculation
+  await type(page, '#option-2-thickness', '40');
+  assert.equal(await page.innerText('[data-action=runComparison]'), 'Calculate the rest');
+  await press(page, 'runComparison');
+  await compared(page);
+  const row = await figuresOf(page, 'PIR board');
+  await press(page, 'addOptionToSet', '0');
+  assert.equal((await stored(page, 'set')).buildUps.length, 2);
+  await press(page, 'useOption', '0');
+  assert.equal((await current(page)).layers[3].id, 'pir_f');
+  await settled(page);
+  assert.equal(await page.locator('[data-action=runComparison]').count(), 0, 'known results are lost');
+  await show(page, 'results');
+  const [mould, U] = await page.locator('#palette-result .kpi b').allInnerTexts();
+  assert.deepEqual([row['Mould index'], row['U-value, W/m²K']], [mould, U]);
+  await page.click('#undo');
+  await show(page, 'compare');
+  assert.ok(await page.isVisible('.versions >> text=PIR board'));
+  await settled(page);
+}
+// The check along the studs follows the plain area
+async function compareStuds(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'library');
+  await press(page, 'useConstruction', 'w_iwi_mwn');
+  await show(page, 'compare');
+  await press(page, 'pickOptions');
+  await press(page, 'toggleOption', 'wf_flex');
+  await press(page, 'addPicked');
+  await press(page, 'runComparison');
+  await page.waitForSelector('.versions >> text=Still to check along the studs', { timeout: 60000 });
+  await press(page, 'stopComparison');
+  await press(page, 'runComparison');
+  await compared(page);
+  assert.equal(await page.locator('.versions >> text=Still to check').count(), 0);
+  assert.match(await page.innerText('.versions'), /studs meet/);
+  await screenshot(page, `compare-studs-${device}`, { fullPage: true });
+}
+
 // Share of the weather background on which white text has a contrast below 4.5 to 1
 function lowContrastShare(scene) {
   SKY.show(scene);
@@ -628,6 +701,9 @@ const CHECKS = {
   'a chimney stack on a phone': open => chimneyStack(open, 'phone'),
   'studs on a desktop': open => studs(open, 'desktop'),
   'studs on a phone': open => studs(open, 'phone'),
+  'compare materials on a desktop': open => compareMaterials(open, 'desktop'),
+  'compare materials on a phone': open => compareMaterials(open, 'phone'),
+  'compare materials between studs': open => compareStuds(open, 'phone'),
   'sky and version on a desktop, light': open => skyAndVersion(open, DESKTOP),
   'sky and version on a desktop, dark': open => skyAndVersion(open, { ...DESKTOP, colorScheme: 'dark' }),
   'sky and version on a phone, light': open => skyAndVersion(open, { ...PHONE, colorScheme: 'light' }),

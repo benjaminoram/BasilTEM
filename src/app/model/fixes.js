@@ -146,10 +146,12 @@ const FIXES = [
 // Changes worth testing for this analysis: [{ title, why, design }]
 function possibleFixes(analysis) {
   const facts = factsOf(analysis),
-    bridgeFixes = BRIDGES.map(bridge => ({
-      ...bridge.fix,
-      applies: ({ design }) => bridge.fix.applies(design, effectOf(bridge, analysis.result)),
-    }));
+    bridgeFixes = BRIDGES.flatMap(bridge =>
+      bridge.fixes.map(fix => ({
+        ...fix,
+        applies: ({ design }) => fix.applies(design, effectOf(bridge, analysis.result)),
+      })),
+    );
   return [...FIXES, ...bridgeFixes]
     .filter(fix => fix.applies(facts))
     .map(({ title, why, change }) => {

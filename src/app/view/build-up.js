@@ -56,7 +56,7 @@ function heatLossText(design, wall) {
   const studs = hasStuds(design) && (isSteelFrame(design) || design.frameShare > 0),
     bridges = BRIDGES.map(bridge => {
       const effect = effectOf(bridge, wall);
-      if (effect) return bridge.added(effect, wall.U);
+      if (effect) return bridge.added(effect, wall.U, design);
       return hasBridge(bridge, design) && bridge.ignored(design);
     });
   return [
@@ -81,6 +81,10 @@ function sectionOfDesign() {
     ${sectionFigure(analysis)}
   </section>`;
 }
+function heatLossTitle(design) {
+  if (isRoof(design)) return hasStuds(design) ? `${capitalise(studName(design))}s, chimney stack and heat loss` : 'Chimney stack and heat loss'; // prettier-ignore
+  return hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets';
+}
 function buildUpPage() {
   const { design } = state,
     fields = settingFields(design),
@@ -99,7 +103,7 @@ function buildUpPage() {
     </section>
     ${sectionOfDesign()}
     <section>
-      ${heading(hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets')}
+      ${heading(heatLossTitle(design))}
       <div class="form">
         ${studFields(fields)}
         ${bridges.join('')}

@@ -83,6 +83,54 @@ const CHECKS = {
     assert.ok(Math.abs(fmin * 20 - 16.8) <= 0.1, `${fmin * 20} degrees`);
     return `${(flow * 20).toFixed(2)} W/m, ${(fmin * 20).toFixed(2)} °C`;
   },
+  // 0.540 W within 1%, and the warmest outer surface at 0.805 degrees within 0.005
+  'three-dimensional solver against BS EN ISO 10211 test case 4'() {
+    const [xs, ys] = [0.05, 0.025].map(half => HX.gradedLines([0, half, 0.5], 0.006)),
+      zs = HX.gradedLines([0, 0.4, 0.6, 0.62], 0.006),
+      [INSIDE, OUTSIDE] = [-1, -2],
+      film = { side: 0.1, level: 0.1 };
+    const contentOf = (i, j, k) => {
+      const [x, y, z] = [xs[i] + xs[i + 1], ys[j] + ys[j + 1], zs[k] + zs[k + 1]].map(twice => twice / 2);
+      if (z > 0.6) return OUTSIDE;
+      if (x < 0.05 && y < 0.025) return 50; // iron bar, flush with the outer face
+      return z > 0.4 ? 0.1 : INSIDE;
+    };
+    const solve = HX.conductionBlock(xs, ys, zs, contentOf, { [INSIDE]: film, [OUTSIDE]: film }),
+      solved = solve(content => (content === INSIDE ? 1 : 0)),
+      flow = solved.flowFrom(INSIDE) * 4,
+      warmest = Math.max(...solved.faces.filter(f => f.content === OUTSIDE).map(f => f.surface));
+    assert.ok(Math.abs(flow / 0.54 - 1) <= 0.01, `${flow} W`);
+    assert.ok(Math.abs(flow + solved.flowFrom(OUTSIDE) * 4) < 1e-5, 'heat is lost on the way');
+    assert.ok(Math.abs(warmest - 0.805) <= 0.005, `${warmest} degrees`);
+    return `${flow.toFixed(3)} W, ${warmest.toFixed(3)} °C`;
+  },
+  'chimney stacks behave as they should'() {
+    const loft = [layer('mw44', 270), layer('gyp', 12.5)],
+      brick = { flues: 1, flueSize: 0.225, wall: 0.1, conductivity: 0.77, air: 'still', flow: 0, gap: 0 },
+      stack = { ...brick, wrap: { thickness: 0, height: 0.6 }, breastHeight: 2.4, onPartyWall: false },
+      effect = (changes, layers = loft, finest) => HX.stackEffect(layers, { ...stack, ...changes }, 0.1, 0.1, finest),
+      plain = effect({}),
+      warmer = changes => effect(changes).factor - plain.factor;
+    // a stack of insulation loses less than the plain ceiling, by no more than its own area of it (0.62 m square)
+    const insulating = effect({ air: 'fill', conductivity: 0.045, wall: 0.2 }, [layer('mw44', 270)]);
+    assert.ok(
+      insulating.loss < 0 && insulating.loss > -0.16 * 0.62 ** 2,
+      `a stack of insulation loses ${insulating.loss} W/K`,
+    );
+    const fine = effect({}, loft, 0.009);
+    assert.ok(Math.abs(fine.loss / plain.loss - 1) < 0.02, `loss depends on the grid: ${plain.loss}, ${fine.loss}`);
+    assert.ok(Math.abs(fine.factor - plain.factor) < 0.015, `factor on the grid: ${plain.factor}, ${fine.factor}`);
+    // cold flue: the breast far below the ceiling is a plain wall between the room and the flue
+    const cold = effect({ air: 'outside' }),
+      breast = 1 - 0.25 / (0.25 + 0.1 / 0.77 + 0.13);
+    assert.ok(cold.factor < breast && cold.factor > breast - 0.12, `${cold.factor}, flat wall ${breast}`);
+    assert.ok(cold.loss > 10 * plain.loss);
+    assert.ok(warmer({ wrap: { thickness: 0.1, height: 0.6 } }) > 0.03);
+    assert.ok(warmer({ air: 'room', flow: 20 }) > 0.05);
+    assert.ok(warmer({ gap: 0.05 }) < -0.05);
+    assert.ok(effect({ flues: 4 }).loss > 2 * plain.loss);
+    return `one brick flue: ${plain.loss.toFixed(2)} W/K, factor ${plain.factor.toFixed(2)}`;
+  },
   // 75 mm phenolic in a 125 mm cavity: the maker publishes 0.13 to 0.19 W/mK for a standard angle post
   'angle posts against the maker’s range'() {
     const losses = ['block_dense', 'block_med', 'block_lwt', 'aac600'].map(block => {

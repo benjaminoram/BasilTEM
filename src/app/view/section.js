@@ -180,10 +180,12 @@ function drawSection() {
     layerNumbers();
     parts.push(svgText(0, y - 8, '°C'));
   }
-  const bridges = BRIDGES.filter(bridge => effectOf(bridge, result)).map(bridge => {
-    const [height, reach] = { bracket: [0.82, 16], post: [0.86, 26] }[bridge.id];
-    return drawBridge(bridge, design, { spans, y: y + SECTION.temperature * height, reach, width: 4 });
-  });
+  const bridges = [cladding, windPost]
+    .filter(bridge => effectOf(bridge, result))
+    .map(bridge => {
+      const [height, reach] = { bracket: [0.82, 16], post: [0.86, 26] }[bridge.id];
+      return drawBridge(bridge, design, { spans, y: y + SECTION.temperature * height, reach, width: 4 });
+    });
   temperatureGraph(between, bridges.join(''));
   if (beside) {
     title(`Beside a ${name}, °C`);

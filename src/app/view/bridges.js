@@ -1,6 +1,6 @@
-// ---------- brackets and wind posts: form fields and drawings ----------
+// ---------- brackets, wind posts and chimney stacks: form fields and drawings ----------
 // fields: settings to show for the type in use. draw: path in a section, where spans are the drawn layer edges, y the
-// height, reach the half height and width the line width.
+// height, reach the half height and width the line width. Chimney stacks have a drawing of their own, see chimney.js.
 const BRIDGE_VIEWS = {
   bracket: {
     fields({ bracket: { type } }) {
@@ -35,14 +35,25 @@ const BRIDGE_VIEWS = {
       return `M${flange} ${y - reach}V${y}H${insulationEnd + (leafEnd - insulationEnd) * 0.85}`;
     },
   },
+  chimney: {
+    fields({ element, chimney: { type, wrapThickness } }) {
+      if (type === 'none') return ['chimney.type'];
+      const inLoft = element === 'loft',
+        fields = ['type', 'position', 'masonry', 'flues', 'flueSize', 'wall'];
+      if (type === 'outside') fields.push('breastHeight');
+      fields.push('gap', ...(inLoft ? ['wrapThickness'] : []), ...(inLoft && wrapThickness > 0 ? ['wrapHeight'] : []));
+      return [...fields, 'roofArea'].map(name => 'chimney.' + name);
+    },
+  },
 };
 const bridgeFields = (bridge, { design, setting }) =>
   BRIDGE_VIEWS[bridge.id].fields(design).map(path => setting(path)).join(''); // prettier-ignore
-// Posts are offered only where they can matter, or when the design already has them
+// Posts are offered only where they can matter, or when the design already has them. Chimney stacks: on every roof
 const isBridgeOffered = (bridge, design) =>
-  BRIDGE_VIEWS[bridge.id].alwaysOffered || hasBridge(bridge, design) || !!crossing(bridge, design);
+  bridge.fits?.(design) ??
+  (BRIDGE_VIEWS[bridge.id].alwaysOffered || hasBridge(bridge, design) || !!crossing(bridge, design));
 function drawBridge(bridge, design, place) {
-  const zone = bridge.input(design) && crossing(bridge, design);
+  const zone = BRIDGE_VIEWS[bridge.id].draw && bridge.input(design) && crossing(bridge, design);
   if (!zone) return '';
   const path = BRIDGE_VIEWS[bridge.id].draw({ ...place, zone, design });
   return `<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="${place.width}"/>`;

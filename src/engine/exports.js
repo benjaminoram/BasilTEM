@@ -24,5 +24,8 @@ const HX = {
   gridLines,
   solveSection,
   studSection,
+  gradedLines,
+  conductionBlock,
+  stackEffect,
   transient,
 };

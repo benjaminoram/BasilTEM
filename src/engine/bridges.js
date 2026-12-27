@@ -2,6 +2,8 @@
 // Metal parts that cross the insulation. Each one is described by
 //   point: { id, kind: 'point', perArea, loss }                         loss chi in W/K (BR 443 clause 4.8.5: U = U0 + n chi)
 //   line:  { id, kind: 'line', spacing, shape, conductivity, loss? }    loss psi in W/mK (BR 443 clause 4.8.4: U = U0 + psi / spacing)
+//   stack: { id, kind: 'stack', perArea, ...stack }                     a chimney stack through a roof, see chimney.js. Its loss chi in
+//                                                                       W/K is worked out in three dimensions
 // A line loss that is left out is worked out for the wall in two dimensions.
 
 // Insulation layers that a fixing in the ventilated cavity crosses: { vented, first, last }, or null if there are none.
@@ -251,6 +253,15 @@ const BRIDGE_KINDS = {
         added: b.perArea * b.loss,
         factor: drop == null ? null : Math.max(0, plain.factor - drop),
       };
+    },
+  },
+  stack: {
+    zone: layers => ({ vented: layers.findLastIndex(L => L.m.air && L.airChanges > 0) }),
+    counts: b => b.flues > 0,
+    effect(b, layers, zone, plain) {
+      const solid = layers.slice(zone.vented + 1).filter(L => !L.m.mem),
+        effect = stackEffect(solid, b, plain.Rse, plain.Rsi);
+      return { ...effect, added: b.perArea * effect.loss };
     },
   },
   line: {

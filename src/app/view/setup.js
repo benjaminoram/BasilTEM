@@ -52,6 +52,7 @@ function constructionStep(draft) {
     parts.push(`<h3 class="grp">Helping hand brackets</h3>${form(bridgeFields(cladding, fields))}`);
   if (hasStuds(design)) parts.push(`<h3 class="grp">${capitalise(studName(design))}s</h3>${form(studFields(fields))}`);
   if (crossing(windPost, design)) parts.push(`<h3 class="grp">Wind posts</h3>${form(bridgeFields(windPost, fields))}`);
+  if (isRoof(design)) parts.push(`<h3 class="grp">Chimney stack</h3>${form(bridgeFields(chimney, fields))}`);
   parts.push(
     searchFields({
       id: 'setup',

@@ -2,6 +2,7 @@ physics.js
 climate.js
 materials.js
 mould.js
+chimney.js
 bridges.js
 steady.js
 transient.js

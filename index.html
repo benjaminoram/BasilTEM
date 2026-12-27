@@ -1058,8 +1058,8 @@ button.entry-name[aria-current] {
   }
 }
 </style></head><body>
-<div id="ver" title="BasilWET version 14, updated 27 Dec 2026">
-  <b>v<span id="version-number">14</span></b
+<div id="ver" title="BasilWET version 15, updated 27 Dec 2026">
+  <b>v<span id="version-number">15</span></b
   ><span class="vd"> updated 27 Dec 2026</span>
 </div>
 <header>
@@ -1615,10 +1615,322 @@ function mouldStep(s, T, RH, v) {
   }
   return s.M;
 }
+// ---------- chimney stacks through a ceiling or roof ----------
+// A masonry stack rises from the heated room, through the insulation, into the cold loft or the open air. Heat flows up the
+// brickwork past the insulation, and the surfaces around the stack get colder. Steady conduction in three dimensions, with
+// finite volumes, as in ISO 10211. Temperatures run from 0 outside to 1 in the room.
+// A stack is { flues, flueSize, wall, conductivity, air, flow, gap, wrap, breastHeight, onPartyWall }, all sizes in m:
+//   air   what fills the flues: 'room' (room air rising, flow in m3/h for each flue), 'outside' (outdoor air), 'still' or 'fill'
+//   gap   strip without insulation around the stack. wrap: { thickness, height } of insulation around it above the roof layers
+
+const ROOM = -1,
+  OPEN_AIR = -2,
+  FLUE = -3; // what a cell without material holds
+const FLUE_FILM = 0.13, // m2K/W on the flue walls
+  FLUE_FILL = 0.045, // W/mK, loose insulation
+  WRAP_CONDUCTIVITY = 0.037,
+  AIR_CAPACITY = 0.335; // Wh/m3K
+const STACK_ABOVE = 1.5, // m of stack above the roof layers. The heat in brickwork is lost well within this height
+  BREAST_BELOW = 1.2, // m of stack in the room that matters, unless outdoor air cools all of it
+  ROOF_AROUND = 1; // m of ceiling around the stack
+
+// Grid lines at every given position, with cells of the smallest size there and wider ones in between
+function gradedLines(positions, smallest, growth = 1.45) {
+  const at = [...new Set(positions.map(p => +p.toFixed(6)))].sort((a, b) => a - b),
+    lines = [at[0]];
+  for (let i = 1; i < at.length; i++) {
+    const width = at[i] - at[i - 1],
+      sizes = [],
+      left = [],
+      right = [];
+    let size = smallest,
+      used = 0;
+    while (used + 2 * size < width) {
+      left.push(size);
+      right.unshift(size);
+      used += 2 * size;
+      size *= growth;
+    }
+    if (width - used > size / 2 || !left.length) left.push(width - used);
+    sizes.push(...left, ...right);
+    const scale = width / sum(sizes);
+    let x = at[i - 1];
+    for (const s of sizes) lines.push((x += s * scale));
+    lines[lines.length - 1] = at[i];
+  }
+  return lines;
+}
+
+// Prepares steady conduction in a block of cells. contentOf(i, j, k) gives the conductivity of a cell, or ROOM, OPEN_AIR or
+// FLUE. films: for these three, the surface resistance { side, level } on upright and on level faces. No heat flows through
+// the sides of the block. The returned solve(airOf) takes the air temperature by content and height.
+function conductionBlock(xs, ys, zs, contentOf, films) {
+  const size = [xs, ys, zs].map(a => a.length - 1),
+    [nx, ny, nz] = size,
+    N = nx * ny * nz,
+    step = [ny * nz, nz, 1],
+    widths = [xs, ys, zs].map(a => a.slice(1).map((v, i) => v - a[i])),
+    content = new Float64Array(N),
+    diagonal = new Float64Array(N),
+    links = step.map(() => new Float64Array(N)), // to the next cell in x, y and z
+    faces = [], // between material and air: { cell, content, k, area, conductance, R }
+    T = new Float64Array(N).fill(0.5);
+  for (let i = 0, c = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++, c++) content[c] = contentOf(i, j, k);
+  for (let i = 0, c = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++)
+      for (let k = 0; k < nz; k++, c++) {
+        const index = [i, j, k],
+          d = [widths[0][i], widths[1][j], widths[2][k]];
+        for (let axis = 0; axis < 3; axis++) {
+          if (index[axis] + 1 >= size[axis]) continue;
+          const next = c + step[axis],
+            half = [d[axis] / 2, widths[axis][index[axis] + 1] / 2],
+            area = (d[0] * d[1] * d[2]) / d[axis];
+          if (content[c] > 0 && content[next] > 0) {
+            const g = area / (half[0] / content[c] + half[1] / content[next]);
+            links[axis][c] = g;
+            diagonal[c] += g;
+            diagonal[next] += g;
+          } else if (content[c] > 0 || content[next] > 0) {
+            const [cell, air, reach] = content[c] > 0 ? [c, next, half[0]] : [next, c, half[1]],
+              R = films[content[air]][axis === 2 ? 'level' : 'side'],
+              conductance = area / (reach / content[cell] + R);
+            diagonal[cell] += conductance;
+            faces.push({ cell, content: content[air], k: axis === 2 ? null : k, area, conductance, R });
+          }
+        }
+      }
+  for (let c = 0; c < N; c++) if (!diagonal[c]) diagonal[c] = 1; // air, or cut off
+  const [linkX, linkY, linkZ] = links,
+    [sx, sy] = step;
+  // incomplete Cholesky factor: only its diagonal differs from the matrix
+  const factor = new Float64Array(N);
+  for (let c = 0; c < N; c++) {
+    let d = diagonal[c];
+    if (c >= 1) d -= linkZ[c - 1] ** 2 * factor[c - 1];
+    if (c >= sy) d -= linkY[c - sy] ** 2 * factor[c - sy];
+    if (c >= sx) d -= linkX[c - sx] ** 2 * factor[c - sx];
+    factor[c] = 1 / d;
+  }
+  function multiply(p, out) {
+    for (let c = 0; c < N; c++) {
+      let s = diagonal[c] * p[c];
+      if (c >= 1) s -= linkZ[c - 1] * p[c - 1];
+      if (c + 1 < N) s -= linkZ[c] * p[c + 1];
+      if (c >= sy) s -= linkY[c - sy] * p[c - sy];
+      if (c + sy < N) s -= linkY[c] * p[c + sy];
+      if (c >= sx) s -= linkX[c - sx] * p[c - sx];
+      if (c + sx < N) s -= linkX[c] * p[c + sx];
+      out[c] = s;
+    }
+  }
+  function precondition(r, z) {
+    for (let c = 0; c < N; c++) {
+      let s = r[c];
+      if (c >= 1) s += linkZ[c - 1] * z[c - 1];
+      if (c >= sy) s += linkY[c - sy] * z[c - sy];
+      if (c >= sx) s += linkX[c - sx] * z[c - sx];
+      z[c] = s * factor[c];
+    }
+    for (let c = N - 1; c >= 0; c--) {
+      let s = 0;
+      if (c + 1 < N) s += linkZ[c] * z[c + 1];
+      if (c + sy < N) s += linkY[c] * z[c + sy];
+      if (c + sx < N) s += linkX[c] * z[c + sx];
+      z[c] += s * factor[c];
+    }
+  }
+  const dot = (a, b) => {
+    let s = 0;
+    for (let c = 0; c < N; c++) s += a[c] * b[c];
+    return s;
+  };
+  // Conjugate gradients, from the last solution
+  function solve(airOf) {
+    const r = new Float64Array(N),
+      z = new Float64Array(N),
+      q = new Float64Array(N);
+    for (const f of faces) {
+      f.air = airOf(f.content, f.k);
+      r[f.cell] += f.conductance * f.air;
+    }
+    const goal = 1e-6 * Math.sqrt(dot(r, r));
+    multiply(T, q);
+    for (let c = 0; c < N; c++) r[c] -= content[c] > 0 ? q[c] : r[c];
+    for (let c = 0; c < N; c++) if (!(content[c] > 0)) T[c] = 0;
+    precondition(r, z);
+    const p = z.slice();
+    let rz = dot(r, z);
+    for (let n = 0; n < 1000 && Math.sqrt(dot(r, r)) > goal; n++) {
+      multiply(p, q);
+      const a = rz / dot(p, q);
+      for (let c = 0; c < N; c++) {
+        T[c] += a * p[c];
+        r[c] -= a * q[c];
+      }
+      precondition(r, z);
+      const next = dot(r, z),
+        b = next / rz;
+      rz = next;
+      for (let c = 0; c < N; c++) p[c] = z[c] + b * p[c];
+    }
+    for (const f of faces) {
+      f.flow = f.conductance * (f.air - T[f.cell]); // from the air into the material
+      f.surface = f.air - (f.flow / f.area) * f.R;
+    }
+    return { T, content, faces, flowFrom: air => sum(faces.filter(f => f.content === air).map(f => f.flow)) };
+  }
+  return solve;
+}
+
+const stackLength = s => s.flues * (s.flueSize + s.wall) + s.wall,
+  stackDepth = s => s.flueSize + 2 * s.wall;
+// The quarter of the stack and ceiling to one side of both centre lines, or the half beside a party wall, where the wall is
+// the plane of symmetry: x along the row of flues, y across it, z upwards from the ceiling.
+function stackGeometry(layers, stack, finest) {
+  const { flues, flueSize, wall, gap, wrap, onPartyWall } = stack,
+    length = stackLength(stack),
+    depth = stackDepth(stack),
+    halfLength = length / 2,
+    reachY = onPartyWall ? depth : depth / 2, // of the stack
+    flueX = [], // [from, to] of each flue on this side of the middle
+    flueY = onPartyWall ? [wall, wall + flueSize] : [0, flueSize / 2],
+    below = stack.air === 'outside' ? stack.breastHeight : BREAST_BELOW;
+  for (let n = 0; n < flues; n++) {
+    const from = wall + n * (flueSize + wall) - halfLength;
+    if (from + flueSize > 1e-9) flueX.push([Math.max(0, from), from + flueSize]);
+  }
+  const levels = [0]; // upper side of each layer, from the ceiling
+  for (const L of layers) levels.push(levels[levels.length - 1] + L.d / 1000);
+  const top = levels[levels.length - 1],
+    rings = [0, gap, wrap.thickness].filter((d, i) => !i || d > 0);
+  return {
+    halfLength,
+    reachY,
+    flueX,
+    flueY,
+    levels,
+    top,
+    parts: onPartyWall ? 2 : 4,
+    xs: gradedLines([0, ...flueX.flat(), ...rings.map(d => halfLength + d), halfLength + ROOF_AROUND], finest),
+    ys: gradedLines([0, ...flueY, ...rings.map(d => reachY + d), reachY + ROOF_AROUND], finest),
+    zs: gradedLines(
+      [-below, ...levels, ...(wrap.thickness > 0 ? [top + wrap.height] : []), top + STACK_ABOVE + wrap.height],
+      finest,
+    ),
+  };
+}
+// What each cell holds, as conductionBlock() asks. layers: from the ceiling upwards
+function stackContent(layers, stack, geometry) {
+  const { halfLength, reachY, flueX, flueY, levels, top, xs, ys, zs } = geometry,
+    { air, flueSize, gap, wrap, conductivity } = stack,
+    middle = (a, i) => (a[i] + a[i + 1]) / 2,
+    inFlue = { still: flueSize / airLayerR(flueSize, 'side'), fill: FLUE_FILL }[air] ?? FLUE,
+    // the strip is open to the loft where nothing but insulation lies above it
+    isOpen = layers.map((L, i) => layers.slice(i).every(above => above.m.ins)),
+    gapFill = gap > 0 ? gap / airLayerR(gap, 'side') : 0;
+  return (i, j, k) => {
+    const x = middle(xs, i),
+      y = middle(ys, j),
+      z = middle(zs, k);
+    if (x < halfLength && y < reachY)
+      return y > flueY[0] && y < flueY[1] && flueX.some(([from, to]) => x > from && x < to) ? inFlue : conductivity;
+    const distance = Math.max(x - halfLength, y - reachY);
+    if (z < 0) return ROOM;
+    if (z > top) return distance < wrap.thickness && z < top + wrap.height ? WRAP_CONDUCTIVITY : OPEN_AIR;
+    let l = 0;
+    while (l < layers.length - 1 && z > levels[l + 1]) l++;
+    if (layers[l].m.ins && distance < gap) return isOpen[l] ? OPEN_AIR : gapFill;
+    return layers[l].m.k;
+  };
+}
+// Room air cools as it rises in the flue. Its temperature and that of the brickwork are worked out in turn.
+function solveStack(solve, stack, geometry) {
+  const levels = geometry.zs.length - 1,
+    flueAir = new Float64Array(levels).fill(stack.air === 'room' ? 1 : 0),
+    airOf = (content, k) => (content === FLUE ? flueAir[k] : content === ROOM ? 1 : 0);
+  let solved = solve(airOf);
+  if (stack.air !== 'room') return solved;
+  const capacity = (AIR_CAPACITY * stack.flow * stack.flues) / geometry.parts; // W/K
+  for (let round = 0; round < 25; round++) {
+    const conductance = new Float64Array(levels),
+      wall = new Float64Array(levels); // sum of conductance times wall temperature
+    for (const f of solved.faces)
+      if (f.content === FLUE) {
+        conductance[f.k] += f.conductance;
+        wall[f.k] += f.conductance * solved.T[f.cell];
+      }
+    let air = 1,
+      change = 0;
+    for (let k = 0; k < levels; k++) {
+      air = (capacity * air + wall[k]) / (capacity + conductance[k]);
+      change = Math.max(change, Math.abs(air - flueAir[k]));
+      flueAir[k] = air;
+    }
+    if (change < 5e-4) break;
+    solved = solve(airOf);
+  }
+  return { ...solved, flueAir };
+}
+// Temperatures in an upright section across the row of flues, through the middle of a flue. solid: 1 for material, 0 for air
+function stackSection({ T, content, flueAir }, { xs, ys, zs, flueX }) {
+  const x = (flueX[0][0] + flueX[0][1]) / 2,
+    i = xs.findIndex((from, n) => x >= from && x < xs[n + 1]),
+    [ny, nz] = [ys.length - 1, zs.length - 1],
+    cells = [],
+    solid = [];
+  for (let j = 0; j < ny; j++)
+    for (let k = 0; k < nz; k++) {
+      const c = (i * ny + j) * nz + k,
+        air = { [ROOM]: 1, [OPEN_AIR]: 0, [FLUE]: flueAir?.[k] ?? 0 }[content[c]];
+      cells.push(+(air ?? T[c]).toFixed(4));
+      solid.push(content[c] > 0 ? 1 : 0);
+    }
+  return { ys, zs, cells, solid };
+}
+
+const stackResults = new Map(), // already worked out, by geometry
+  STACKS_KEPT = 40;
+// Effect of one stack on the roof: loss chi in W/K, on top of the plain roof with the stack's own area counted as roof, and
+// the lowest temperature factor on the ceiling and the chimney breast, with 0.25 m2K/W on the room side.
+// layers: outside to room, without membranes
+function stackEffect(layers, stack, Rse, Rsi, finest = 0.018) {
+  const key = JSON.stringify([layers.map(L => [L.d, L.m.k, !!L.m.ins]), stack, Rse, Rsi, finest]);
+  if (stackResults.has(key)) return stackResults.get(key);
+  const upwards = [...layers].reverse(),
+    geometry = stackGeometry(upwards, stack, finest),
+    { xs, ys, zs, parts } = geometry,
+    contentOf = stackContent(upwards, stack, geometry),
+    outside = { side: Rse, level: Rse },
+    flue = { side: FLUE_FILM, level: FLUE_FILM },
+    solveWith = room =>
+      solveStack(
+        conductionBlock(xs, ys, zs, contentOf, { [ROOM]: room, [OPEN_AIR]: outside, [FLUE]: flue }),
+        stack,
+        geometry,
+      );
+  const heat = solveWith({ side: RSI.side, level: Rsi }),
+    plainU = 1 / (Rse + Rsi + sum(layers.map(L => L.d / 1000 / L.m.k))),
+    area = xs[xs.length - 1] * ys[ys.length - 1],
+    loss = (heat.flowFrom(ROOM) - plainU * area) * parts;
+  const cold = solveWith({ side: 0.25, level: 0.25 });
+  const effect = {
+    loss,
+    factor: Math.min(...cold.faces.filter(f => f.content === ROOM).map(f => f.surface)),
+    airLoss: stack.air === 'room' ? AIR_CAPACITY * stack.flow * stack.flues : null, // W/K, room air leaving by the flues
+    section: { ...stackSection(cold, geometry), levels: geometry.levels, reach: geometry.reachY, flue: geometry.flueY },
+  };
+  if (stackResults.size >= STACKS_KEPT) stackResults.delete(stackResults.keys().next().value);
+  stackResults.set(key, effect);
+  return effect;
+}
 // ---------- thermal bridges ----------
 // Metal parts that cross the insulation. Each one is described by
 //   point: { id, kind: 'point', perArea, loss }                         loss chi in W/K (BR 443 clause 4.8.5: U = U0 + n chi)
 //   line:  { id, kind: 'line', spacing, shape, conductivity, loss? }    loss psi in W/mK (BR 443 clause 4.8.4: U = U0 + psi / spacing)
+//   stack: { id, kind: 'stack', perArea, ...stack }                     a chimney stack through a roof, see chimney.js. Its loss chi in
+//                                                                       W/K is worked out in three dimensions
 // A line loss that is left out is worked out for the wall in two dimensions.
 
 // Insulation layers that a fixing in the ventilated cavity crosses: { vented, first, last }, or null if there are none.
@@ -1868,6 +2180,15 @@ const BRIDGE_KINDS = {
         added: b.perArea * b.loss,
         factor: drop == null ? null : Math.max(0, plain.factor - drop),
       };
+    },
+  },
+  stack: {
+    zone: layers => ({ vented: layers.findLastIndex(L => L.m.air && L.airChanges > 0) }),
+    counts: b => b.flues > 0,
+    effect(b, layers, zone, plain) {
+      const solid = layers.slice(zone.vented + 1).filter(L => !L.m.mem),
+        effect = stackEffect(solid, b, plain.Rse, plain.Rsi);
+      return { ...effect, added: b.perArea * effect.loss };
     },
   },
   line: {
@@ -2521,12 +2842,13 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
 //   flow         side, up or down. tilt and azimuth in degrees. outside: ground, void or null for open air
 //   climate      monthly station values, with altitude and temperature shift, or weather: an hourly year
 //   indoor       room climate. loft: true if the ventilated layer is a loft
-//   bridges      brackets and wind posts, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
+//   bridges      brackets, wind posts and chimney stacks, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
 //                null. frameShare: timber share of those layers
 //   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
 //   airtightness q50, stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
-//   weakSpotFactor temperature factor of the coldest junction. refine, substeps: finer grid and time step
+//   weakSpotFactor temperature factor of the coldest junction. chimneyFactor: of the surface beside a chimney stack, 0 if
+//                there is none. refine, substeps: finer grid and time step
 
 // Mean of the last 24 hours, for each hour of a year that repeats.
 function dailyMean(a) {
@@ -2625,7 +2947,7 @@ function recorder(place) {
   };
 }
 // Places where mould is assessed: each interface inside the outermost assessed layer, the room surface and a cold
-// junction. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
+// junction, and beside a chimney stack. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
 function assessedPositions(design, layers, outer, spans) {
   const solid = layers.map((L, i) => i).filter(i => !layers[i].m.mem),
     first = solid.indexOf(outer),
@@ -2641,6 +2963,7 @@ function assessedPositions(design, layers, outer, spans) {
   const mouldClass = Math.min(layers[roomLayer].m.sens ?? 2, design.finishClass ?? 3);
   list.push(recorder({ kind: 'surface', left: roomLayer, mouldClass }));
   if (design.weakSpotFactor > 0) list.push(recorder({ kind: 'junction', left: roomLayer, mouldClass }));
+  if (design.chimneyFactor > 0) list.push(recorder({ kind: 'chimney', left: roomLayer, mouldClass }));
   return list;
 }
 // Conditions at both surfaces for hour i of the year, see transient()
@@ -2809,10 +3132,10 @@ function assess(design, onProgress) {
     for (let c = from; c <= to; c++) m += sim.water(c) * dx[c];
     return m;
   };
-  function atJunction(B, i) {
+  function atColdSpot(coldFactor, B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
-    let t = between(boundary.airT[i], design.weakSpotFactor);
-    if (design.outside === 'ground') t = Math.max(t, between(B.Te, design.weakSpotFactor));
+    let t = between(boundary.airT[i], coldFactor);
+    if (design.outside === 'ground') t = Math.max(t, between(B.Te, coldFactor));
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
@@ -2824,7 +3147,7 @@ function assess(design, onProgress) {
             ? sim.atFace(p.leftCell, p.rightCell, p.side)
             : kind === 'surface'
               ? surface
-              : atJunction(B, i);
+              : atColdSpot(kind === 'chimney' ? design.chimneyFactor : design.weakSpotFactor, B, i);
       p.hour(t, clamp(humidity, 0, 1));
     });
     frost.check();
@@ -3443,6 +3766,9 @@ const HX = {
   gridLines,
   solveSection,
   studSection,
+  gradedLines,
+  conductionBlock,
+  stackEffect,
   transient,
 };
 return HX;
@@ -3666,7 +3992,7 @@ for (const [id, name, sd, sens, note] of tableRows(MEMBRANE_ROWS)) {
 // Constructions: id | name | element | group | layers outside to inside (material:mm, ~n after an air layer = ventilated at n air changes/h, * = bridged by framing) | options | note
 // element: wall, pitch, flat, loft, floor (on ground), susp (over void), bwall (basement)
 // options: q50 airtightness, frame timber share, room, coat outer coating, bk and bn bracket type and number per m2,
-// wp and ws wind post type and spacing
+// wp and ws wind post type and spacing, ch chimney stack
 const CONSTRUCTION_ROWS = `
 w_solid9|Solid brick, 9 inch, uninsulated|wall|Existing walls|brick_soft:215,pl_lime:15|q50=10|The most common pre-1919 house wall in Britain. Cold surfaces, but the wall can dry both ways.
 w_solid13|Solid brick, 13 inch, uninsulated|wall|Existing walls|brick_soft:328,pl_lime:15|q50=10|Thicker solid wall found in larger Victorian buildings and lower storeys.
@@ -3789,6 +4115,9 @@ c_pool|Pool hall wall, blockwork and external wool|wall|Special buildings|pl_sil
 c_pool_cav|Pool hall, cavity wall with full fill|wall|Special buildings|brick_f:102,mw32:150,block_dense:100,pl_cem:12|q50=3,room=pool|A standard cavity wall under a pool-hall humidity load.
 c_museum|Museum wall, solid brick with cavity lining|wall|Special buildings|brick_soft:440,pl_lime:15,air:50,mw35:50,vcl_foil:0,gyp_f:15|q50=3,room=museum|Humidified gallery in a historic building.
 c_barn|Barn conversion, stone with inner frame|wall|Special buildings|rubble:500,air:50~2,brm:0,mw35:100*,vcl_pe:0,gyp:12.5|q50=6,frame=.15|New insulated frame held off the stone by a ventilated gap.
+l_chim|Cold loft, 270 mm mineral wool, disused chimney stack|loft|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,air:1000~3,mw44:270,gyp:12.5|q50=10,ch=sealed|A closed brick stack passes through the ceiling insulation into the cold loft.
+l_chim_open|Cold loft, 270 mm mineral wool, open fireplace|loft|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,air:1000~3,mw44:270,gyp:12.5|q50=12,ch=open|The same ceiling with a working fireplace. Far more heat leaves with the air than through the brickwork.
+r_chim|Loft conversion, PIR rafters, disused chimney stack|pitch|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,pir_f:100*,pir_f:40,gyp:12.5|q50=6,frame=.1,ch=sealed|The stack rises through a heated attic room and out through the roof.
 `;
 // Options in the table above, as paths of design settings
 const OPTION_SETTINGS = {
@@ -3803,6 +4132,7 @@ const OPTION_SETTINGS = {
   bn: 'bracket.density',
   wp: 'post.type',
   ws: 'post.spacing',
+  ch: 'chimney.type',
 };
 function parseLayer(text) {
   const [, id, d, airChanges, bridged] = text.match(/^(\w+):([\d.]+)(?:~([\d.]+))?(\*)?$/);
@@ -4211,6 +4541,54 @@ const STUD_MATERIALS = {
   },
 };
 // conductivity in W/mK
+// Chimney stacks. air: what fills the flues, see engine/chimney.js. flow: room air rising in each flue, m3/h, as SAP 10.2
+// counts an open and a blocked chimney
+const CHIMNEYS = {
+  none: { name: 'No chimney stack', hint: 'Choose what the flue is like if a masonry stack passes through here.' },
+  sealed: {
+    name: 'Disused, closed at both ends',
+    air: 'still',
+    hint: 'Still air in the flue. A closed flue needs a little ventilation, or damp from rain and old soot stays in the brickwork.',
+  },
+  vented: {
+    name: 'Disused, capped, with a vent to the room',
+    air: 'room',
+    flow: 20,
+    hint: 'A little room air rises through the flue and keeps the brickwork warm. 20 m³/h, as SAP counts a blocked chimney.',
+  },
+  open: {
+    name: 'Open fireplace, no fire lit',
+    air: 'room',
+    flow: 80,
+    hint: 'Room air rises freely through the flue. 80 m³/h, as SAP counts an open chimney.',
+  },
+  outside: {
+    name: 'Disused, vented to outdoors top and bottom',
+    air: 'outside',
+    hint: 'Outdoor air fills the flue and cools the whole chimney breast. Also the safe assumption for cold air falling down an open flue.',
+  },
+  filled: {
+    name: 'Disused, filled with loose insulation',
+    air: 'fill',
+    hint: 'The flue is filled with loose insulation past the ceiling. The brickwork still conducts.',
+  },
+};
+const CHIMNEY_POSITIONS = {
+  free: { name: 'Clear of other walls', hint: 'The ceiling meets the stack on all four sides.' },
+  party: {
+    name: 'On a party wall, heated next door',
+    hint: 'No heat crosses to the neighbour. The party wall itself is not included.',
+  },
+};
+const CHIMNEY_MASONRY = {
+  brick_f: { name: 'Brick' },
+  brick_eng: { name: 'Engineering brick' },
+  block_dense: { name: 'Dense concrete block' },
+  sandst_p: { name: 'Sandstone' },
+  lime_m: { name: 'Limestone' },
+  granite: { name: 'Granite' },
+  rubble: { name: 'Rubble stone' },
+};
 const POST_STEELS = {
   ss: { name: 'Stainless steel', conductivity: 17 },
   galv: { name: 'Galvanised carbon steel', conductivity: 50 },
@@ -4844,6 +5222,84 @@ const SETTINGS = {
     step: 0.01,
   },
 
+  'chimney.type': {
+    label: 'Chimney stack through the ceiling or roof',
+    help: design => CHIMNEYS[design.chimney.type].hint,
+    default: 'none',
+    choices: CHIMNEYS,
+  },
+  'chimney.position': {
+    label: 'Where the stack stands',
+    help: design => CHIMNEY_POSITIONS[design.chimney.position].hint,
+    default: 'free',
+    choices: CHIMNEY_POSITIONS,
+  },
+  'chimney.masonry': { label: 'What the stack is built of', default: 'brick_f', choices: CHIMNEY_MASONRY },
+  'chimney.flues': {
+    label: 'Flues side by side',
+    help: 'Count the chimney pots on the roof. Usually one for each fireplace.',
+    default: 1,
+    min: 1,
+    max: 8,
+    integer: true,
+  },
+  'chimney.flueSize': {
+    label: 'Width of each flue',
+    unit: 'mm',
+    help: 'Taken as square. Old brick flues are usually about 225 mm.',
+    default: 225,
+    min: 100,
+    max: 900,
+  },
+  'chimney.wall': {
+    label: 'Thickness of the masonry around each flue',
+    unit: 'mm',
+    help: 'Usually half a brick, about 100 mm. Stone stacks are thicker.',
+    default: 100,
+    min: 40,
+    max: 700,
+  },
+  'chimney.breastHeight': {
+    label: 'Height of the chimney breast in heated rooms',
+    unit: 'm',
+    help: 'Outdoor air cools it all the way up. Add up the storeys.',
+    default: 2.4,
+    min: 0.5,
+    max: 15,
+    step: 0.1,
+  },
+  'chimney.gap': {
+    label: 'Strip without insulation around the stack',
+    unit: 'mm',
+    help: '0 if the insulation fits tightly against the brickwork. If the flue is in use, only non-combustible insulation may touch it.',
+    default: 0,
+    min: 0,
+    max: 500,
+  },
+  'chimney.wrapThickness': {
+    label: 'Insulation around the stack in the loft',
+    unit: 'mm',
+    help: 'Mineral wool turned up against the stack. 0 for none.',
+    default: 0,
+    min: 0,
+    max: 300,
+  },
+  'chimney.wrapHeight': {
+    label: 'Height of that insulation above the ceiling insulation',
+    unit: 'mm',
+    default: 600,
+    min: 50,
+    max: 2000,
+  },
+  'chimney.roofArea': {
+    label: 'Area of this ceiling or roof for each stack',
+    unit: 'm²',
+    help: 'Spreads the heat loss over the U-value.',
+    default: 50,
+    min: 2,
+    max: 5000,
+  },
+
   'conditions.climate': {
     label: 'Location',
     help: climateSummary,
@@ -5055,7 +5511,7 @@ function changeSetting(design, path, text) {
   s.effect?.(design);
 }
 // ---------- designs ----------
-// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
+// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, chimney, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -5109,6 +5565,7 @@ const TAKEN_FROM_PRESET = [
   'bracket.density',
   'post.type',
   'post.spacing',
+  'chimney.type',
   'conditions.tilt',
   'conditions.colour',
   'conditions.airtightness',
@@ -5302,11 +5759,11 @@ function roomClimate(design) {
   };
 }
 // Temperature factor of the coldest place to check: the weak spot that the user chose, or colder if a bracket or post is
-// worse. 0 if there is nothing to check.
+// worse. 0 if there is nothing to check. A chimney stack is a place of its own.
 function weakSpotFactor(design, wall) {
   let chosen = design.conditions.weakSpot;
   if (chosen === BEHIND_FURNITURE) chosen = (wall.R + wall.Rse) / (wall.R + wall.Rse + 1);
-  const behindBridges = Math.min(1, ...wall.bridges.map(b => b.factor ?? 1));
+  const behindBridges = Math.min(1, ...wall.bridges.filter(b => b.id !== chimney.id).map(b => b.factor ?? 1));
   if (chosen > 0) return Math.min(chosen, behindBridges, wall.factor);
   return behindBridges < 1 ? behindBridges : 0;
 }
@@ -5349,11 +5806,13 @@ function engineInput(design, weatherFile, extra) {
     bridges: bridgeInputs(design),
     studs: studInput(design),
   };
-  input.weakSpotFactor = weakSpotFactor(design, HX.steady(input));
+  const wall = HX.steady(input);
+  input.weakSpotFactor = weakSpotFactor(design, wall);
+  input.chimneyFactor = effectOf(chimney, wall)?.factor ?? 0;
   return Object.assign(input, extra);
 }
-// ---------- thermal bridges: helping hand brackets and wind posts ----------
-// Everything that the pages need to know about each kind of metal part that crosses the insulation. The engine has the
+// ---------- thermal bridges: helping hand brackets, wind posts and chimney stacks ----------
+// Everything that the pages need to know about each kind of part that crosses the insulation. The engine has the
 // physics (engine/bridges.js) and view/bridges.js has the form fields and drawings. An effect is what the engine returns:
 // { id, loss, added, factor }.
 const UNKNOWN_BRACKET_ADDS = 0.3; // W/m2K, BR 443 where no calculation exists
@@ -5393,12 +5852,14 @@ const cladding = {
       `${BRACKETS[type].name}: ${formatNumber(density, 1)} per m², χ = ${formatNumber(effect.loss, 4)} W/K each. Adds ${formatNumber(effect.added, 3)} W/m²K (BR 443).${coldSpot}`,
     ];
   },
-  fix: {
-    title: 'Use stainless steel brackets',
-    why: 'Cuts the heat lost through the cladding brackets. Check the load rating.',
-    applies: (design, effect) => effect && ['alu_c', 'alu_l', 'alu_m', 'unk'].includes(design.bracket.type),
-    change: design => (design.bracket.type = 'ss'),
-  },
+  fixes: [
+    {
+      title: 'Use stainless steel brackets',
+      why: 'Cuts the heat lost through the cladding brackets. Check the load rating.',
+      applies: (design, effect) => effect && ['alu_c', 'alu_l', 'alu_m', 'unk'].includes(design.bracket.type),
+      change: design => (design.bracket.type = 'ss'),
+    },
+  ],
 };
 
 const windPost = {
@@ -5436,16 +5897,107 @@ const windPost = {
       `${POSTS[type].name}, ${spacing} m apart: ψ = ${formatNumber(effect.loss, 3)} W/mK${source}. Adds ${formatNumber(effect.added, 3)} W/m²K (BR 443). Temperature factor behind a post ${formatNumber(effect.factor, 2)}`,
     ];
   },
-  fix: {
-    title: 'Use thermal wind posts',
-    why: 'Slotted, insulated posts cut the heat loss and warm the wall behind them. Check the load tables.',
-    applies: (design, effect) => effect?.loss > 0.08,
-    change: design => (design.post.type = 'therm'),
-  },
+  fixes: [
+    {
+      title: 'Use thermal wind posts',
+      why: 'Slotted, insulated posts cut the heat loss and warm the wall behind them. Check the load tables.',
+      applies: (design, effect) => effect?.loss > 0.08,
+      change: design => (design.post.type = 'therm'),
+    },
+  ],
 };
 
-const BRIDGES = [cladding, windPost];
-const hasBridge = (bridge, design) => design[bridge.id].type !== 'none';
+const isRoof = design => ELEMENT(design).flow === 'up';
+const ceilingName = design => (design.element === 'loft' ? 'ceiling' : 'roof');
+const NO_LOSS = 0.005; // W/K, less than this is shown as none
+const chimney = {
+  id: 'chimney',
+  kind: 'stack',
+  recordKey: 'chimneyU',
+  fits: isRoof,
+  input(design) {
+    const c = design.chimney,
+      { air, flow = 0 } = CHIMNEYS[c.type],
+      metres = mm => mm / 1000;
+    if (!air || !isRoof(design)) return null;
+    return {
+      perArea: 1 / c.roofArea,
+      air,
+      flow,
+      flues: c.flues,
+      flueSize: metres(c.flueSize),
+      wall: metres(c.wall),
+      conductivity: MATERIALS[c.masonry].k,
+      gap: metres(c.gap),
+      wrap: { thickness: design.element === 'loft' ? metres(c.wrapThickness) : 0, height: metres(c.wrapHeight) },
+      breastHeight: c.breastHeight,
+      onPartyWall: c.position === 'party',
+    };
+  },
+  summary: ({ chimney: c }) => [
+    'Chimney stack',
+    `${CHIMNEYS[c.type].name}, ${c.flues === 1 ? 'one flue' : `${c.flues} flues`}`,
+  ],
+  ignored: () => '',
+  added: (effect, U, { chimney: c }) =>
+    effect.loss < NO_LOSS
+      ? 'The chimney stack conducts no more heat than the area it takes up.'
+      : `The chimney stack conducts ${formatNumber(effect.loss, 2)} W/K, which adds ${formatNumber(effect.added, 3)} over ${formatNumber(c.roofArea)} m².`,
+  check(effect, { U, plainFactor }) {
+    const { loss, added, airLoss, factor } = effect,
+      conduction =
+        loss < NO_LOSS
+          ? 'The brickwork conducts no more heat than the area it takes up.'
+          : `The brickwork conducts as much heat as ${formatNumber(loss / (U - added), 1)} m² of this ceiling or roof.`,
+      air = airLoss
+        ? ` Room air rising up the flue carries away about ${formatNumber(airLoss)} W/K more. That is ventilation, so it is not in the U-value.`
+        : '';
+    return {
+      title: 'Heat conducted through the chimney stack',
+      value: loss < NO_LOSS ? 'None' : `${formatNumber(loss, 2)} W/K`,
+      text: `${conduction}${air} The coldest surface beside it has a temperature factor of ${formatNumber(factor, 2)}, against ${formatNumber(plainFactor, 2)} elsewhere.`,
+    };
+  },
+  reportRow(design, { loss, added, factor, airLoss }) {
+    const c = design.chimney,
+      facts = [
+        `${CHIMNEYS[c.type].name}, ${CHIMNEY_POSITIONS[c.position].name.toLowerCase()}`,
+        `${c.flues} × ${c.flueSize} mm flue in ${c.wall} mm ${CHIMNEY_MASONRY[c.masonry].name.toLowerCase()} (λ ${MATERIALS[c.masonry].k} W/mK)`,
+        c.type === 'outside' && `${c.breastHeight} m of chimney breast in heated rooms`,
+        c.gap > 0 && `${c.gap} mm strip without insulation around it`,
+        design.element === 'loft' && c.wrapThickness > 0 && `wrapped in ${c.wrapThickness} mm of insulation for ${c.wrapHeight} mm`, // prettier-ignore
+      ];
+    return [
+      'Chimney stack',
+      `${facts.filter(Boolean).join(', ')}. χ = ${formatNumber(loss, 3)} W/K from a three-dimensional steady calculation. Adds ${formatNumber(added, 4)} W/m²K over ${formatNumber(c.roofArea)} m². Temperature factor beside the stack ${formatNumber(factor, 2)}${airLoss ? `. Air leaving by the flue, ${formatNumber(airLoss, 1)} W/K, is not included` : ''}`,
+    ];
+  },
+  fixes: [
+    {
+      title: 'Fit insulation tightly around the chimney stack',
+      why: 'Closes the bare strip beside the brickwork. Use non-combustible insulation if the flue is in use.',
+      applies: (design, effect) => effect && design.chimney.gap > 0,
+      change: design => (design.chimney.gap = 0),
+    },
+    {
+      title: 'Insulate the chimney stack in the loft',
+      why: '100 mm of mineral wool, 600 mm up the stack, warms the brickwork at the ceiling. Repair any damp first.',
+      applies: (design, effect) =>
+        effect && design.element === 'loft' && design.chimney.type !== 'outside' && design.chimney.wrapThickness < 50,
+      change: design => Object.assign(design.chimney, { wrapThickness: 100, wrapHeight: 600 }),
+    },
+    {
+      title: 'Vent the flue to the room, not to outdoors',
+      why: 'Close the outdoor air brick, cap the pot with a vented cowl and fit a small vent in the chimney breast.',
+      applies: (design, effect) => effect && design.chimney.type === 'outside',
+      change: design => (design.chimney.type = 'vented'),
+    },
+  ],
+};
+
+const BRIDGES = [cladding, windPost, chimney];
+// fits: elements that can have it, all if left out
+const hasBridge = (bridge, design) => design[bridge.id].type !== 'none' && (bridge.fits?.(design) ?? true);
 const effectOf = (bridge, result) => result.bridges.find(effect => effect.id === bridge.id);
 // Where the part crosses the insulation of this design, or null if it does not
 const crossing = (bridge, design) => HX.bridgeZone(bridge.kind, layersWithMaterials(design));
@@ -5512,6 +6064,7 @@ function placeName(position, design) {
     { kind, left, right } = position,
     studs = studName(design) + 's';
   if (kind === 'surface') return 'on the room surface';
+  if (kind === 'chimney') return `where the chimney stack meets the ${ceilingName(design)}`;
   if (kind === 'junction') {
     if (design.conditions.weakSpot !== 0) return 'at cold corners and junctions';
     return hasBridge(windPost, design) ? 'behind the wind posts' : 'behind the cladding brackets';
@@ -5634,10 +6187,10 @@ function dewPointCheck({ monthly }) {
         : `Condensation peaks at ${formatNumber(peak)} g/m²${end}. This older method ignores rain, sun, storage and capillary flow, so the simulation above takes precedence.`,
   };
 }
-const surfaceFactorCheck = (factor, { requiredFactor, worstMonth }) => ({
-  kind: 'surfaceFactor',
+const surfaceFactorCheck = (kind, title, factor, { requiredFactor, worstMonth }) => ({
+  kind,
   status: factor >= requiredFactor ? 'ok' : 'warn',
-  title: 'Surface temperature factor at the weak spot',
+  title,
   value: formatNumber(factor, 2),
   text: `Needs at least ${formatNumber(requiredFactor, 2)} to keep surface humidity below 80% in the worst month, ${MONTHS[worstMonth]}.`,
 });
@@ -5657,7 +6210,7 @@ const errorCheck = percent => ({
 });
 
 function allChecks(result, design, input) {
-  const surfaces = result.positions.filter(p => ['surface', 'junction', 'studSurface'].includes(p.kind)),
+  const surfaces = result.positions.filter(p => ['surface', 'junction', 'chimney', 'studSurface'].includes(p.kind)),
     beside = result.positions.filter(p => isStudPlace(p) && p.kind !== 'studSurface' && !p.info),
     inside = result.positions.filter(p => p.kind === 'interface' && !p.info),
     checks = [mouldCheck('surfaceMould', 'Mould on room surfaces', surfaces, design)];
@@ -5668,7 +6221,24 @@ function allChecks(result, design, input) {
   }
   checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
   checks.push(balanceCheck(result), dewPointCheck(result));
-  if (input.weakSpotFactor > 0) checks.push(surfaceFactorCheck(input.weakSpotFactor, result.monthly));
+  if (input.weakSpotFactor > 0)
+    checks.push(
+      surfaceFactorCheck(
+        'surfaceFactor',
+        'Surface temperature factor at the weak spot',
+        input.weakSpotFactor,
+        result.monthly,
+      ),
+    );
+  if (input.chimneyFactor > 0)
+    checks.push(
+      surfaceFactorCheck(
+        'chimneyFactor',
+        'Surface temperature factor beside the chimney stack',
+        input.chimneyFactor,
+        result.monthly,
+      ),
+    );
   for (const bridge of BRIDGES) {
     const effect = effectOf(bridge, result);
     if (!effect) continue;
@@ -5713,6 +6283,7 @@ const HEADLINES = {
     headline: 'Cold spots fall short of the safe surface temperature',
     detail: c.text,
   }),
+  chimneyFactor: c => ({ headline: 'The surface beside the chimney stack gets too cold', detail: c.text }),
 };
 const NO_PROBLEM = {
   headline: 'No moisture problem found in this build-up',
@@ -5720,10 +6291,10 @@ const NO_PROBLEM = {
     'Room surfaces, the inside of the construction and any timber stay within the usual limits under the climate and room use you chose.',
 };
 
-// Lower is better. Used to rank the suggested changes. The two simple checks count for less than the simulation.
+// Lower is better. Used to rank the suggested changes. The simple checks count for less than the simulation.
 const PENALTY = { fail: 10, warn: 3 };
 function riskScore(checks, result, mouldIndex) {
-  const weight = c => (c.kind === 'dewPoint' || c.kind === 'surfaceFactor' ? 0.3 : 1),
+  const weight = c => (['dewPoint', 'surfaceFactor', 'chimneyFactor'].includes(c.kind) ? 0.3 : 1),
     penalties = checks.reduce((sum, c) => sum + (PENALTY[c.status] || 0) * weight(c), 0),
     timber = Math.max(0, ...result.timber.map(t => t.max / 40));
   return penalties + mouldIndex + timber + result.monthly.peak * 0.3;
@@ -5893,10 +6464,12 @@ const FIXES = [
 // Changes worth testing for this analysis: [{ title, why, design }]
 function possibleFixes(analysis) {
   const facts = factsOf(analysis),
-    bridgeFixes = BRIDGES.map(bridge => ({
-      ...bridge.fix,
-      applies: ({ design }) => bridge.fix.applies(design, effectOf(bridge, analysis.result)),
-    }));
+    bridgeFixes = BRIDGES.flatMap(bridge =>
+      bridge.fixes.map(fix => ({
+        ...fix,
+        applies: ({ design }) => fix.applies(design, effectOf(bridge, analysis.result)),
+      })),
+    );
   return [...FIXES, ...bridgeFixes]
     .filter(fix => fix.applies(facts))
     .map(({ title, why, change }) => {
@@ -6699,9 +7272,9 @@ function roomClimateFields({ design, setting }) {
     temperature(),
   )}<p class="note">About ${formatNumber(water, 1)} litres of water a day into ${formatNumber(volume)} m³ of air, changed ${h.airChanges} times an hour. That is ${formatNumber(excess, 1)} g/m³ above outdoors in winter.</p>`;
 }
-// ---------- brackets and wind posts: form fields and drawings ----------
+// ---------- brackets, wind posts and chimney stacks: form fields and drawings ----------
 // fields: settings to show for the type in use. draw: path in a section, where spans are the drawn layer edges, y the
-// height, reach the half height and width the line width.
+// height, reach the half height and width the line width. Chimney stacks have a drawing of their own, see chimney.js.
 const BRIDGE_VIEWS = {
   bracket: {
     fields({ bracket: { type } }) {
@@ -6736,14 +7309,25 @@ const BRIDGE_VIEWS = {
       return `M${flange} ${y - reach}V${y}H${insulationEnd + (leafEnd - insulationEnd) * 0.85}`;
     },
   },
+  chimney: {
+    fields({ element, chimney: { type, wrapThickness } }) {
+      if (type === 'none') return ['chimney.type'];
+      const inLoft = element === 'loft',
+        fields = ['type', 'position', 'masonry', 'flues', 'flueSize', 'wall'];
+      if (type === 'outside') fields.push('breastHeight');
+      fields.push('gap', ...(inLoft ? ['wrapThickness'] : []), ...(inLoft && wrapThickness > 0 ? ['wrapHeight'] : []));
+      return [...fields, 'roofArea'].map(name => 'chimney.' + name);
+    },
+  },
 };
 const bridgeFields = (bridge, { design, setting }) =>
   BRIDGE_VIEWS[bridge.id].fields(design).map(path => setting(path)).join(''); // prettier-ignore
-// Posts are offered only where they can matter, or when the design already has them
+// Posts are offered only where they can matter, or when the design already has them. Chimney stacks: on every roof
 const isBridgeOffered = (bridge, design) =>
-  BRIDGE_VIEWS[bridge.id].alwaysOffered || hasBridge(bridge, design) || !!crossing(bridge, design);
+  bridge.fits?.(design) ??
+  (BRIDGE_VIEWS[bridge.id].alwaysOffered || hasBridge(bridge, design) || !!crossing(bridge, design));
 function drawBridge(bridge, design, place) {
-  const zone = bridge.input(design) && crossing(bridge, design);
+  const zone = BRIDGE_VIEWS[bridge.id].draw && bridge.input(design) && crossing(bridge, design);
   if (!zone) return '';
   const path = BRIDGE_VIEWS[bridge.id].draw({ ...place, zone, design });
   return `<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="${place.width}"/>`;
@@ -6979,25 +7563,30 @@ function growthConditionsChart() {
   box.onpointerleave = hideTip;
 }
 
-const HALO_TEXT = 'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"';
+const HALO_STYLE = 'style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"',
+  HALO_TEXT = `font-weight="700" ${HALO_STYLE}`;
 // Humidity in every layer through the final year. Outside is at the top.
 const HUMIDITY_COLOURS = {
   light: ['#f4f8fd', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'],
   dark: ['#16222e', '#0e3d7e', '#0f4a96', '#1b64be', '#257de0', '#519ced', '#84b9f3', '#cce3fd'],
 };
-function humidityColours() {
-  const theme =
-    document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
-  return HUMIDITY_COLOURS[theme];
-}
-// Colour as [red, green, blue] for a relative humidity, 40 % at the start of the scale and 100 % at its end
-function humidityScale() {
-  const stops = humidityColours().map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
-  return f => {
-    const place = clamp(((f * 100 - 40) / 60) * 7, 0, 6.999),
+const pageTheme = () =>
+  document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+const humidityColours = () => HUMIDITY_COLOURS[pageTheme()];
+// Colour as [red, green, blue] for a share from 0 to 1 along a list of colours
+function colourScale(colours) {
+  const stops = colours.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))),
+    steps = stops.length - 1;
+  return share => {
+    const place = clamp(share * steps, 0, steps - 0.001),
       i = Math.floor(place);
     return stops[i].map((a, channel) => a + (stops[i + 1][channel] - a) * (place - i));
   };
+}
+// The same for a relative humidity, 40 % at the start of the scale and 100 % at its end
+function humidityScale() {
+  const colourOf = colourScale(humidityColours());
+  return f => colourOf((f * 100 - 40) / 60);
 }
 // Index of the calculated cell shown in each row of pixels
 function cellsByRow(result, spans, height) {
@@ -7127,6 +7716,7 @@ function drawCharts() {
     highestIndex = Math.max(3.4, ...shown.map(({ position }) => position.max + 0.3));
   drawDay();
   studProfileChart();
+  drawChimneyMap();
   growthConditionsChart();
   humidityChart();
   condensationChart();
@@ -7389,6 +7979,152 @@ function studProfileChart() {
     cursor.removeAttribute('d');
   };
 }
+// ---------- results around a chimney stack ----------
+// Temperatures are shown for the coldest day of the final year, from the temperature factors of the steady calculation
+function coldestDay({ room, outdoor }) {
+  const [outside, inside] = [outdoor.T, room.T].map(finalYear),
+    day = outside.indexOf(Math.min(...outside));
+  return { day, outside: outside[day], inside: inside[day] };
+}
+const TEMPERATURE_COLOURS = { light: ['#1b64be', '#f3efe4', '#f47230'], dark: ['#337fd9', '#3b4547', '#e76624'] };
+const temperatureColours = () => TEMPERATURE_COLOURS[pageTheme()];
+
+function chimneyPanel(analysis) {
+  const { design, input, result } = analysis,
+    effect = effectOf(chimney, result);
+  if (!effect) return '';
+  const { outside, inside } = coldestDay(result),
+    place = result.positions.find(p => p.kind === 'chimney'),
+    where = ceilingName(design),
+    needed = result.monthly.requiredFactor,
+    degrees = factor => `${formatNumber(outside + factor * (inside - outside), 1)} °C`,
+    facts = [
+      ['Coldest surface beside the stack', degrees(input.chimneyFactor)],
+      [`Plain ${where}, away from the stack`, degrees(result.plainFactor)],
+      ['Temperature factor beside the stack', formatNumber(input.chimneyFactor, 2)],
+      ['Needed to keep surfaces below 80% humidity', formatNumber(needed, 2)],
+      ['Highest daily humidity beside the stack', formatNumber(Math.max(...finalYear(place.RH))) + '%'],
+      ['Mould index beside the stack', formatNumber(place.maxFinalYear, 1)],
+      ['Heat conducted by the stack', effect.loss < NO_LOSS ? 'None' : `${formatNumber(effect.loss, 2)} W/K`],
+      ...(effect.airLoss ? [['Heat leaving with air up the flue', `${formatNumber(effect.airLoss, 1)} W/K`]] : []),
+    ];
+  return `<section>
+    ${heading('Around the chimney stack', escapeHtml(`Three-dimensional heat flow through the brickwork. ${chimney.summary(design)[1]}.`))}
+    <div class="two" style="gap:28px 44px">
+      <div>
+        <h3>Temperature on the coldest day</h3>
+        <p class="note">Upright section through the stack and the ${where}. ${formatNumber(outside, 1)} °C outside, ${formatNumber(inside, 1)} °C in the room.</p>
+        <div class="row" style="font-size:14px;margin:8px 0;gap:8px">${formatNumber(outside)} °C<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${temperatureColours().join()})"></span>${formatNumber(inside)} °C</div>
+        <div id="chimney-map"></div>
+      </div>
+      <div>
+        <h3>What it means</h3>
+        <table>${facts.map(([name, value]) => `<tr><td>${name}</td><td class="n"><b>${value}</b></td></tr>`).join('')}</table>
+        <p class="note" style="margin-top:10px">Rain soaking into the stack, soot salts and leaking flashings are not included. They are common causes of damp chimney breasts, so check them too.</p>
+      </div>
+    </div>
+  </section>`;
+}
+
+const CHIMNEY_MAP = { below: 0.55, above: 0.85, beside: 0.5 }; // m shown below the ceiling, above the insulation and beside the stack
+function drawChimneyMap() {
+  const box = $('chimney-map'),
+    effect = state.analysis && effectOf(chimney, state.analysis.result);
+  if (!box || !effect) return;
+  const { design, input, result } = state.analysis,
+    { ys, zs, cells, solid, levels, reach, flue } = effect.section,
+    { onPartyWall } = input.bridges.find(b => b.id === chimney.id),
+    { outside, inside } = coldestDay(result),
+    top = levels.at(-1),
+    left = onPartyWall ? -0.12 : -(reach + CHIMNEY_MAP.beside), // the other half mirrors this one
+    right = reach + CHIMNEY_MAP.beside,
+    highest = top + CHIMNEY_MAP.above,
+    W = Math.round(Math.min(box.clientWidth, 460)),
+    scale = W / (right - left), // px for each metre
+    H = Math.round((highest + CHIMNEY_MAP.below) * scale),
+    toX = y => (y - left) * scale,
+    toY = z => (highest - z) * scale,
+    rows = zs.length - 1,
+    colourOf = colourScale(temperatureColours());
+  const middles = lines => lines.slice(1).map((v, i) => (v + lines[i]) / 2),
+    [midY, midZ] = [ys, zs].map(middles),
+    cellOf = (lines, v) => clamp(lines.findIndex(line => line > v) - 1, 0, lines.length - 2);
+  // the two cells whose middles lie on either side of a position, and the share of the second
+  function around(lines, mid, v) {
+    const own = cellOf(lines, v),
+      other = clamp(own + (v > mid[own] ? 1 : -1), 0, mid.length - 1),
+      share = other === own ? 0 : (v - mid[own]) / (mid[other] - mid[own]);
+    return { own, other, share };
+  }
+  const across = Array.from({ length: W }, (_, x) => around(ys, midY, Math.abs((x + 0.5) / scale + left))),
+    upwards = Array.from({ length: H }, (_, y) => around(zs, midZ, highest - (y + 0.5) / scale));
+  // temperature factor at a pixel, between neighbouring cells of material. null in air
+  function factorAt(x, y) {
+    const a = across[x],
+      b = upwards[y],
+      own = a.own * rows + b.own;
+    if (!solid[own] || (onPartyWall && (x + 0.5) / scale + left < 0)) return null;
+    let total = 0,
+      weights = 0;
+    for (const [i, wide] of [
+      [a.own, 1 - a.share],
+      [a.other, a.share],
+    ])
+      // prettier-ignore
+      for (const [k, high] of [[b.own, 1 - b.share], [b.other, b.share]]) { // prettier-ignore
+        const c = i * rows + k;
+        if (!solid[c]) continue;
+        total += cells[c] * wide * high;
+        weights += wide * high;
+      }
+    return total / weights;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.cssText = `width:${W}px;height:${H}px;display:block`;
+  const context = canvas.getContext('2d'),
+    image = context.createImageData(W, H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const factor = factorAt(x, y);
+      if (factor != null) image.data.set([...colourOf(factor), 255], (y * W + x) * 4);
+    }
+  context.putImageData(image, 0, 0);
+
+  const sides = onPartyWall ? [1] : [-1, 1],
+    ink = 'fill="none" stroke="var(--ink)" stroke-width="1.5"',
+    lines = sides.flatMap(side => [
+      ...levels.map(z => `<path d="M${toX(side * reach)} ${toY(z)}H${side > 0 ? W : 0}" ${ink} stroke-opacity=".55"/>`),
+      `<path d="M${toX(side * reach)} 0V${H}" ${ink}/>`,
+      ...flue.filter(y => y > 0).map(y => `<path d="M${toX(side * y)} 0V${H}" ${ink}/>`),
+    ]);
+  if (onPartyWall) lines.push(`<path d="M${toX(0)} 0V${H}" ${ink} stroke-dasharray="7 5"/>`);
+  const label = (x, y, text) => svgText(x, y, text, `font-weight="700" text-anchor="middle" ${HALO_STYLE}`),
+    besideX = toX(reach + CHIMNEY_MAP.beside / 2),
+    flueX = toX(onPartyWall ? (flue[0] + flue[1]) / 2 : 0),
+    labels = [
+      label(besideX, toY(top + CHIMNEY_MAP.above * 0.7), design.element === 'loft' ? 'Loft' : 'Outdoors'),
+      label(besideX, toY(-CHIMNEY_MAP.below / 2), 'Room'),
+      label(flueX, toY(top + CHIMNEY_MAP.above * 0.7), 'Flue'),
+    ];
+  const holder = document.createElement('div');
+  holder.style.cssText = `position:relative;width:${W}px`;
+  holder.innerHTML = `${svg(W, H, 'Temperature in and around the chimney stack', [...lines, ...labels].join(''), `width="${W}" style="position:absolute;inset:0;width:${W}px;pointer-events:none"`)}`;
+  holder.prepend(canvas);
+  box.replaceChildren(holder);
+
+  canvas.onpointermove = event => {
+    const pointer = pointerIn(canvas, event),
+      factor = factorAt(clamp(Math.floor(pointer.x), 0, W - 1), clamp(Math.floor(pointer.y), 0, H - 1));
+    if (factor == null) return hideTip();
+    showTip(
+      event,
+      `<b>${formatNumber(outside + factor * (inside - outside), 1)} °C</b><br>Temperature factor ${formatNumber(factor, 2)}`,
+    );
+  };
+  canvas.onpointerleave = hideTip;
+}
 // ---------- section through the construction on one day ----------
 // Outside is on the left. From top to bottom: the studs seen from above, temperature and dew point between the studs, the
 // same beside a stud, and humidity. Without studs only the second and the last are drawn.
@@ -7571,10 +8307,12 @@ function drawSection() {
     layerNumbers();
     parts.push(svgText(0, y - 8, '°C'));
   }
-  const bridges = BRIDGES.filter(bridge => effectOf(bridge, result)).map(bridge => {
-    const [height, reach] = { bracket: [0.82, 16], post: [0.86, 26] }[bridge.id];
-    return drawBridge(bridge, design, { spans, y: y + SECTION.temperature * height, reach, width: 4 });
-  });
+  const bridges = [cladding, windPost]
+    .filter(bridge => effectOf(bridge, result))
+    .map(bridge => {
+      const [height, reach] = { bracket: [0.82, 16], post: [0.86, 26] }[bridge.id];
+      return drawBridge(bridge, design, { spans, y: y + SECTION.temperature * height, reach, width: 4 });
+    });
   temperatureGraph(between, bridges.join(''));
   if (beside) {
     title(`Beside a ${name}, °C`);
@@ -8018,6 +8756,7 @@ function resultsPage() {
     <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
     <section id="fixes">${fixesPanel()}</section>
     ${studPanel(analysis)}
+    ${chimneyPanel(analysis)}
     ${mouldPanel(analysis)}
     ${conditionsPanels()}
     ${waterPanels(analysis)}
@@ -8081,7 +8820,7 @@ function heatLossText(design, wall) {
   const studs = hasStuds(design) && (isSteelFrame(design) || design.frameShare > 0),
     bridges = BRIDGES.map(bridge => {
       const effect = effectOf(bridge, wall);
-      if (effect) return bridge.added(effect, wall.U);
+      if (effect) return bridge.added(effect, wall.U, design);
       return hasBridge(bridge, design) && bridge.ignored(design);
     });
   return [
@@ -8106,6 +8845,10 @@ function sectionOfDesign() {
     ${sectionFigure(analysis)}
   </section>`;
 }
+function heatLossTitle(design) {
+  if (isRoof(design)) return hasStuds(design) ? `${capitalise(studName(design))}s, chimney stack and heat loss` : 'Chimney stack and heat loss'; // prettier-ignore
+  return hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets';
+}
 function buildUpPage() {
   const { design } = state,
     fields = settingFields(design),
@@ -8124,7 +8867,7 @@ function buildUpPage() {
     </section>
     ${sectionOfDesign()}
     <section>
-      ${heading(hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets')}
+      ${heading(heatLossTitle(design))}
       <div class="form">
         ${studFields(fields)}
         ${bridges.join('')}
@@ -8708,6 +9451,7 @@ function constructionStep(draft) {
     parts.push(`<h3 class="grp">Helping hand brackets</h3>${form(bridgeFields(cladding, fields))}`);
   if (hasStuds(design)) parts.push(`<h3 class="grp">${capitalise(studName(design))}s</h3>${form(studFields(fields))}`);
   if (crossing(windPost, design)) parts.push(`<h3 class="grp">Wind posts</h3>${form(bridgeFields(windPost, fields))}`);
+  if (isRoof(design)) parts.push(`<h3 class="grp">Chimney stack</h3>${form(bridgeFields(chimney, fields))}`);
   parts.push(
     searchFields({
       id: 'setup',

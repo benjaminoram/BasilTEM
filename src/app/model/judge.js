@@ -13,6 +13,7 @@ function placeName(position, design) {
     { kind, left, right } = position,
     studs = studName(design) + 's';
   if (kind === 'surface') return 'on the room surface';
+  if (kind === 'chimney') return `where the chimney stack meets the ${ceilingName(design)}`;
   if (kind === 'junction') {
     if (design.conditions.weakSpot !== 0) return 'at cold corners and junctions';
     return hasBridge(windPost, design) ? 'behind the wind posts' : 'behind the cladding brackets';
@@ -135,10 +136,10 @@ function dewPointCheck({ monthly }) {
         : `Condensation peaks at ${formatNumber(peak)} g/m²${end}. This older method ignores rain, sun, storage and capillary flow, so the simulation above takes precedence.`,
   };
 }
-const surfaceFactorCheck = (factor, { requiredFactor, worstMonth }) => ({
-  kind: 'surfaceFactor',
+const surfaceFactorCheck = (kind, title, factor, { requiredFactor, worstMonth }) => ({
+  kind,
   status: factor >= requiredFactor ? 'ok' : 'warn',
-  title: 'Surface temperature factor at the weak spot',
+  title,
   value: formatNumber(factor, 2),
   text: `Needs at least ${formatNumber(requiredFactor, 2)} to keep surface humidity below 80% in the worst month, ${MONTHS[worstMonth]}.`,
 });
@@ -158,7 +159,7 @@ const errorCheck = percent => ({
 });
 
 function allChecks(result, design, input) {
-  const surfaces = result.positions.filter(p => ['surface', 'junction', 'studSurface'].includes(p.kind)),
+  const surfaces = result.positions.filter(p => ['surface', 'junction', 'chimney', 'studSurface'].includes(p.kind)),
     beside = result.positions.filter(p => isStudPlace(p) && p.kind !== 'studSurface' && !p.info),
     inside = result.positions.filter(p => p.kind === 'interface' && !p.info),
     checks = [mouldCheck('surfaceMould', 'Mould on room surfaces', surfaces, design)];
@@ -169,7 +170,24 @@ function allChecks(result, design, input) {
   }
   checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
   checks.push(balanceCheck(result), dewPointCheck(result));
-  if (input.weakSpotFactor > 0) checks.push(surfaceFactorCheck(input.weakSpotFactor, result.monthly));
+  if (input.weakSpotFactor > 0)
+    checks.push(
+      surfaceFactorCheck(
+        'surfaceFactor',
+        'Surface temperature factor at the weak spot',
+        input.weakSpotFactor,
+        result.monthly,
+      ),
+    );
+  if (input.chimneyFactor > 0)
+    checks.push(
+      surfaceFactorCheck(
+        'chimneyFactor',
+        'Surface temperature factor beside the chimney stack',
+        input.chimneyFactor,
+        result.monthly,
+      ),
+    );
   for (const bridge of BRIDGES) {
     const effect = effectOf(bridge, result);
     if (!effect) continue;
@@ -214,6 +232,7 @@ const HEADLINES = {
     headline: 'Cold spots fall short of the safe surface temperature',
     detail: c.text,
   }),
+  chimneyFactor: c => ({ headline: 'The surface beside the chimney stack gets too cold', detail: c.text }),
 };
 const NO_PROBLEM = {
   headline: 'No moisture problem found in this build-up',
@@ -221,10 +240,10 @@ const NO_PROBLEM = {
     'Room surfaces, the inside of the construction and any timber stay within the usual limits under the climate and room use you chose.',
 };
 
-// Lower is better. Used to rank the suggested changes. The two simple checks count for less than the simulation.
+// Lower is better. Used to rank the suggested changes. The simple checks count for less than the simulation.
 const PENALTY = { fail: 10, warn: 3 };
 function riskScore(checks, result, mouldIndex) {
-  const weight = c => (c.kind === 'dewPoint' || c.kind === 'surfaceFactor' ? 0.3 : 1),
+  const weight = c => (['dewPoint', 'surfaceFactor', 'chimneyFactor'].includes(c.kind) ? 0.3 : 1),
     penalties = checks.reduce((sum, c) => sum + (PENALTY[c.status] || 0) * weight(c), 0),
     timber = Math.max(0, ...result.timber.map(t => t.max / 40));
   return penalties + mouldIndex + timber + result.monthly.peak * 0.3;

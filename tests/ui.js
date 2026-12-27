@@ -127,6 +127,60 @@ async function windPosts(open, device) {
   assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
 }
 
+// A preset with a chimney stack, a colder flue, saving, the report and the guided setup
+async function chimneyStack(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'library');
+  await page.fill('#library-search', 'chimney');
+  await press(page, 'useConstruction', 'l_chim');
+  await settled(page);
+  assert.ok(await page.isVisible('text=Heat conducted through the chimney stack'));
+  assert.ok((await page.locator('#chimney-map canvas').boundingBox()).height > 200);
+  await assertFits(page, 'results page');
+  await page.locator('#chimney-map').scrollIntoViewIfNeeded();
+  await screenshot(page, `chimney-results-${device}`, { fullPage: true });
+
+  await show(page, 'build');
+  assert.equal(await page.locator('#chimney-breastHeight').count(), 0);
+  await page.selectOption('#chimney-type', 'outside');
+  await type(page, '#chimney-flues', '2');
+  await type(page, '#chimney-breastHeight', '5');
+  await page.selectOption('#chimney-position', 'party');
+  await settled(page);
+  await assertFits(page, 'build-up page');
+  await screenshot(page, `chimney-build-up-${device}`, { fullPage: true });
+  assert.match(await page.innerText('#main'), /The chimney stack conducts [\d.]+ W\/K/);
+  await show(page, 'results');
+  await settled(page);
+  assert.match(await page.innerText('#verdict'), /chimney stack/);
+  await screenshot(page, `chimney-cold-${device}`, { fullPage: true });
+
+  const design = await roundTrip(page),
+    { type: flue, flues, breastHeight, position } = design.chimney;
+  assert.deepEqual([flue, flues, breastHeight, position], ['outside', 2, 5, 'party']);
+  await show(page, 'report');
+  await settled(page);
+  assert.ok(await page.isVisible('text=5 m of chimney breast in heated rooms'));
+
+  await page.click('header >> text=Guided setup');
+  await next(page);
+  await press(page, 'setupElement', 'wall');
+  await next(page);
+  assert.equal(await page.locator('#setup-chimney-type').count(), 0, 'a stack is offered on a wall');
+  await press(page, 'setupBack');
+  await press(page, 'setupElement', 'loft');
+  await next(page);
+  await press(page, 'setupConstruction', 'l_cold');
+  await page.selectOption('#setup-chimney-type', 'open');
+  await assertDialogFits(page, 'chimney step');
+  await screenshot(page, `chimney-setup-${device}`);
+  await next(page, 4);
+  assert.ok(await page.isVisible('#setup >> text=Open fireplace, no fire lit, 2 flues'));
+  await next(page);
+  await settled(page);
+  assert.ok(await page.isVisible('text=Heat leaving with air up the flue'));
+}
+
 // A preset with steel studs, other studs, saving, and the guided setup
 async function studs(open, device) {
   const page = await openWithoutWelcome(open, device);
@@ -506,6 +560,8 @@ const CHECKS = {
   'brackets on a phone': open => brackets(open, 'phone'),
   'wind posts on a desktop': open => windPosts(open, 'desktop'),
   'wind posts on a phone': open => windPosts(open, 'phone'),
+  'a chimney stack on a desktop': open => chimneyStack(open, 'desktop'),
+  'a chimney stack on a phone': open => chimneyStack(open, 'phone'),
   'studs on a desktop': open => studs(open, 'desktop'),
   'studs on a phone': open => studs(open, 'phone'),
   'sky and version on a desktop, light': open => skyAndVersion(open, DESKTOP),

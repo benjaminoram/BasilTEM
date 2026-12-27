@@ -216,7 +216,7 @@ for (const [id, name, sd, sens, note] of tableRows(MEMBRANE_ROWS)) {
 // Constructions: id | name | element | group | layers outside to inside (material:mm, ~n after an air layer = ventilated at n air changes/h, * = bridged by framing) | options | note
 // element: wall, pitch, flat, loft, floor (on ground), susp (over void), bwall (basement)
 // options: q50 airtightness, frame timber share, room, coat outer coating, bk and bn bracket type and number per m2,
-// wp and ws wind post type and spacing
+// wp and ws wind post type and spacing, ch chimney stack
 const CONSTRUCTION_ROWS = `
 w_solid9|Solid brick, 9 inch, uninsulated|wall|Existing walls|brick_soft:215,pl_lime:15|q50=10|The most common pre-1919 house wall in Britain. Cold surfaces, but the wall can dry both ways.
 w_solid13|Solid brick, 13 inch, uninsulated|wall|Existing walls|brick_soft:328,pl_lime:15|q50=10|Thicker solid wall found in larger Victorian buildings and lower storeys.
@@ -339,6 +339,9 @@ c_pool|Pool hall wall, blockwork and external wool|wall|Special buildings|pl_sil
 c_pool_cav|Pool hall, cavity wall with full fill|wall|Special buildings|brick_f:102,mw32:150,block_dense:100,pl_cem:12|q50=3,room=pool|A standard cavity wall under a pool-hall humidity load.
 c_museum|Museum wall, solid brick with cavity lining|wall|Special buildings|brick_soft:440,pl_lime:15,air:50,mw35:50,vcl_foil:0,gyp_f:15|q50=3,room=museum|Humidified gallery in a historic building.
 c_barn|Barn conversion, stone with inner frame|wall|Special buildings|rubble:500,air:50~2,brm:0,mw35:100*,vcl_pe:0,gyp:12.5|q50=6,frame=.15|New insulated frame held off the stone by a ventilated gap.
+l_chim|Cold loft, 270 mm mineral wool, disused chimney stack|loft|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,air:1000~3,mw44:270,gyp:12.5|q50=10,ch=sealed|A closed brick stack passes through the ceiling insulation into the cold loft.
+l_chim_open|Cold loft, 270 mm mineral wool, open fireplace|loft|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,air:1000~3,mw44:270,gyp:12.5|q50=12,ch=open|The same ceiling with a working fireplace. Far more heat leaves with the air than through the brickwork.
+r_chim|Loft conversion, PIR rafters, disused chimney stack|pitch|Chimney stacks through ceilings and roofs|tile_k:15,air:25~50,brm:0,pir_f:100*,pir_f:40,gyp:12.5|q50=6,frame=.1,ch=sealed|The stack rises through a heated attic room and out through the roof.
 `;
 // Options in the table above, as paths of design settings
 const OPTION_SETTINGS = {
@@ -353,6 +356,7 @@ const OPTION_SETTINGS = {
   bn: 'bracket.density',
   wp: 'post.type',
   ws: 'post.spacing',
+  ch: 'chimney.type',
 };
 function parseLayer(text) {
   const [, id, d, airChanges, bridged] = text.match(/^(\w+):([\d.]+)(?:~([\d.]+))?(\*)?$/);
@@ -761,6 +765,54 @@ const STUD_MATERIALS = {
   },
 };
 // conductivity in W/mK
+// Chimney stacks. air: what fills the flues, see engine/chimney.js. flow: room air rising in each flue, m3/h, as SAP 10.2
+// counts an open and a blocked chimney
+const CHIMNEYS = {
+  none: { name: 'No chimney stack', hint: 'Choose what the flue is like if a masonry stack passes through here.' },
+  sealed: {
+    name: 'Disused, closed at both ends',
+    air: 'still',
+    hint: 'Still air in the flue. A closed flue needs a little ventilation, or damp from rain and old soot stays in the brickwork.',
+  },
+  vented: {
+    name: 'Disused, capped, with a vent to the room',
+    air: 'room',
+    flow: 20,
+    hint: 'A little room air rises through the flue and keeps the brickwork warm. 20 m³/h, as SAP counts a blocked chimney.',
+  },
+  open: {
+    name: 'Open fireplace, no fire lit',
+    air: 'room',
+    flow: 80,
+    hint: 'Room air rises freely through the flue. 80 m³/h, as SAP counts an open chimney.',
+  },
+  outside: {
+    name: 'Disused, vented to outdoors top and bottom',
+    air: 'outside',
+    hint: 'Outdoor air fills the flue and cools the whole chimney breast. Also the safe assumption for cold air falling down an open flue.',
+  },
+  filled: {
+    name: 'Disused, filled with loose insulation',
+    air: 'fill',
+    hint: 'The flue is filled with loose insulation past the ceiling. The brickwork still conducts.',
+  },
+};
+const CHIMNEY_POSITIONS = {
+  free: { name: 'Clear of other walls', hint: 'The ceiling meets the stack on all four sides.' },
+  party: {
+    name: 'On a party wall, heated next door',
+    hint: 'No heat crosses to the neighbour. The party wall itself is not included.',
+  },
+};
+const CHIMNEY_MASONRY = {
+  brick_f: { name: 'Brick' },
+  brick_eng: { name: 'Engineering brick' },
+  block_dense: { name: 'Dense concrete block' },
+  sandst_p: { name: 'Sandstone' },
+  lime_m: { name: 'Limestone' },
+  granite: { name: 'Granite' },
+  rubble: { name: 'Rubble stone' },
+};
 const POST_STEELS = {
   ss: { name: 'Stainless steel', conductivity: 17 },
   galv: { name: 'Galvanised carbon steel', conductivity: 50 },

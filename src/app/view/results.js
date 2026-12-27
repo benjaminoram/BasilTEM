@@ -173,6 +173,7 @@ function resultsPage() {
     <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
     <section id="fixes">${fixesPanel()}</section>
     ${studPanel(analysis)}
+    ${chimneyPanel(analysis)}
     ${mouldPanel(analysis)}
     ${conditionsPanels()}
     ${waterPanels(analysis)}

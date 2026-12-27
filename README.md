@@ -7,11 +7,12 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 ## What it does
 
 - Guided setup in seven steps, with prompts and sensible defaults.
-- 121 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
+- 124 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
 - Studs, rafters and joists, in timber or steel: a two-dimensional simulation of heat and moisture across one of them, with mould, condensation and timber moisture along its edges. The section drawing shows the studs, with temperature and dew point between them and beside one. Steel studs also get their U-value from a two-dimensional calculation.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
+- Chimney stacks through a ceiling or roof: a three-dimensional steady calculation (BS EN ISO 10211 method) of the heat conducted by the masonry and of the coldest surface beside the stack, for closed, vented, open and filled flues. Mould is then followed there hour by hour.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
 - Sets of build-ups, such as all the walls of one building. Each build-up has a location, a short name and a build-up name. The menu in the header switches between those of the open set and opens other saved sets.
 - Layers can swap places or material on the Build-up page.
@@ -25,6 +26,7 @@ Everything runs in your browser. Saved sets stay on your device unless you expor
 - A steel C-stud is drawn as an I with the same thickness, flange and depth. Tracks and fixings are left out.
 - Bracket heat loss values are typical published figures. Use the supplier's 3D calculation (BS EN ISO 10211) for your wall. The cold spot behind a bracket is an estimate, and is not given for insulated frames.
 - Wind posts are modelled as a 6 mm angle or a 4 mm channel with 60 mm flanges, with insulation fitted tightly against them. In a filled cavity the flange stops 10 mm short of the outer leaf. Gaps beside a post raise the heat loss.
+- A chimney stack is taken as a rectangle with square flues, passing upright through a level ceiling. The slope of a roof, the party wall above the ceiling, stacks on gable walls, a lit fire and rain soaking into the stack are left out. The air flow in a flue is a typical figure (SAP 10.2), and its heat loss is reported apart from the U-value.
 - It was written from public summaries of BS EN 15026:2023, not the full standard. Check it against the standard before relying on it for compliance.
 - Preset weather is generated from climate averages, and material values are typical. Use a local weather file and manufacturers' data for final design.
 
@@ -34,7 +36,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 
 | Folder or file | Contents |
 | --- | --- |
-| `src/engine/` | The calculation: weather, materials, brackets and wind posts, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
+| `src/engine/` | The calculation: weather, materials, brackets and wind posts, chimney stacks, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
 | `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the open set (`sets.js`), saving, export and import (`saved.js`). It never touches the page |
 | `src/app/view/` | What the pages, dialogs and charts look like |

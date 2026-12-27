@@ -1,5 +1,5 @@
 // ---------- designs ----------
-// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
+// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, chimney, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -53,6 +53,7 @@ const TAKEN_FROM_PRESET = [
   'bracket.density',
   'post.type',
   'post.spacing',
+  'chimney.type',
   'conditions.tilt',
   'conditions.colour',
   'conditions.airtightness',
@@ -246,11 +247,11 @@ function roomClimate(design) {
   };
 }
 // Temperature factor of the coldest place to check: the weak spot that the user chose, or colder if a bracket or post is
-// worse. 0 if there is nothing to check.
+// worse. 0 if there is nothing to check. A chimney stack is a place of its own.
 function weakSpotFactor(design, wall) {
   let chosen = design.conditions.weakSpot;
   if (chosen === BEHIND_FURNITURE) chosen = (wall.R + wall.Rse) / (wall.R + wall.Rse + 1);
-  const behindBridges = Math.min(1, ...wall.bridges.map(b => b.factor ?? 1));
+  const behindBridges = Math.min(1, ...wall.bridges.filter(b => b.id !== chimney.id).map(b => b.factor ?? 1));
   if (chosen > 0) return Math.min(chosen, behindBridges, wall.factor);
   return behindBridges < 1 ? behindBridges : 0;
 }
@@ -293,6 +294,8 @@ function engineInput(design, weatherFile, extra) {
     bridges: bridgeInputs(design),
     studs: studInput(design),
   };
-  input.weakSpotFactor = weakSpotFactor(design, HX.steady(input));
+  const wall = HX.steady(input);
+  input.weakSpotFactor = weakSpotFactor(design, wall);
+  input.chimneyFactor = effectOf(chimney, wall)?.factor ?? 0;
   return Object.assign(input, extra);
 }

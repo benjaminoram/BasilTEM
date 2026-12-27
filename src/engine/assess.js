@@ -4,12 +4,13 @@
 //   flow         side, up or down. tilt and azimuth in degrees. outside: ground, void or null for open air
 //   climate      monthly station values, with altitude and temperature shift, or weather: an hourly year
 //   indoor       room climate. loft: true if the ventilated layer is a loft
-//   bridges      brackets and wind posts, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
+//   bridges      brackets, wind posts and chimney stacks, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
 //                null. frameShare: timber share of those layers
 //   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
 //   airtightness q50, stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
-//   weakSpotFactor temperature factor of the coldest junction. refine, substeps: finer grid and time step
+//   weakSpotFactor temperature factor of the coldest junction. chimneyFactor: of the surface beside a chimney stack, 0 if
+//                there is none. refine, substeps: finer grid and time step
 
 // Mean of the last 24 hours, for each hour of a year that repeats.
 function dailyMean(a) {
@@ -108,7 +109,7 @@ function recorder(place) {
   };
 }
 // Places where mould is assessed: each interface inside the outermost assessed layer, the room surface and a cold
-// junction. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
+// junction, and beside a chimney stack. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
 function assessedPositions(design, layers, outer, spans) {
   const solid = layers.map((L, i) => i).filter(i => !layers[i].m.mem),
     first = solid.indexOf(outer),
@@ -124,6 +125,7 @@ function assessedPositions(design, layers, outer, spans) {
   const mouldClass = Math.min(layers[roomLayer].m.sens ?? 2, design.finishClass ?? 3);
   list.push(recorder({ kind: 'surface', left: roomLayer, mouldClass }));
   if (design.weakSpotFactor > 0) list.push(recorder({ kind: 'junction', left: roomLayer, mouldClass }));
+  if (design.chimneyFactor > 0) list.push(recorder({ kind: 'chimney', left: roomLayer, mouldClass }));
   return list;
 }
 // Conditions at both surfaces for hour i of the year, see transient()
@@ -292,10 +294,10 @@ function assess(design, onProgress) {
     for (let c = from; c <= to; c++) m += sim.water(c) * dx[c];
     return m;
   };
-  function atJunction(B, i) {
+  function atColdSpot(coldFactor, B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
-    let t = between(boundary.airT[i], design.weakSpotFactor);
-    if (design.outside === 'ground') t = Math.max(t, between(B.Te, design.weakSpotFactor));
+    let t = between(boundary.airT[i], coldFactor);
+    if (design.outside === 'ground') t = Math.max(t, between(B.Te, coldFactor));
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
@@ -307,7 +309,7 @@ function assess(design, onProgress) {
             ? sim.atFace(p.leftCell, p.rightCell, p.side)
             : kind === 'surface'
               ? surface
-              : atJunction(B, i);
+              : atColdSpot(kind === 'chimney' ? design.chimneyFactor : design.weakSpotFactor, B, i);
       p.hour(t, clamp(humidity, 0, 1));
     });
     frost.check();

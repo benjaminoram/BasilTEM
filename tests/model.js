@@ -116,6 +116,7 @@ const CHECKS = {
     const design = cleanDesign(old);
     assert.equal(design.bracket.type, 'none');
     assert.equal(design.post.type, 'none');
+    assert.equal(design.chimney.type, 'none');
   },
   'import and export keep sets and designs, and hostile files are refused'() {
     app.state.set = app.newSet(newDesign('w_hh_conc'), 'House');
@@ -174,6 +175,27 @@ const CHECKS = {
     const { location, shortName, preset, id: after } = app.state.design;
     assert.deepEqual([after, location, shortName, preset], [id, 'North', 'EW1', 'w_cav_block']);
   },
+  'a chimney stack counts on roofs only, and is judged on its own'() {
+    const design = newDesign('l_chim'),
+      analyse = () => {
+        const input = app.engineInput(design, null, { years: 1 });
+        return app.analysisOf(design, input, app.HX.assess(input));
+      },
+      place = ({ result }) => result.positions.find(p => p.kind === 'chimney');
+    const sealed = analyse();
+    assert.equal(app.placeName(place(sealed), design), 'where the chimney stack meets the ceiling');
+    assert.ok(sealed.result.U > sealed.result.unbridgedU);
+    changeSetting(design, 'chimney.type', 'outside');
+    const cold = analyse();
+    assert.ok(place(cold).maxFinalYear > place(sealed).maxFinalYear);
+    assert.equal(cold.input.weakSpotFactor, sealed.input.weakSpotFactor);
+    assert.ok(app.possibleFixes(cold).some(fix => fix.design.chimney.type === 'vented'));
+    app.putConstruction(design, 'l_cold');
+    assert.equal(design.chimney.type, 'none');
+    const wall = newDesign('w_solid9');
+    changeSetting(wall, 'chimney.type', 'outside');
+    assert.deepEqual(app.engineInput(wall, null).bridges, []);
+  },
   'layers swap places with their thickness'() {
     const design = newDesign('w_cav_block'),
       before = app.clone(design.layers),
@@ -220,7 +242,7 @@ const CHECKS = {
     assert.deepEqual(design, before);
   },
   'every suggested change is a valid design'() {
-    for (const id of ['w_iwi_wf', 'w_solid13', 'w_wp_part', 'w_hh_conc', 'l_cold', 'c_pool']) {
+    for (const id of ['w_iwi_wf', 'w_solid13', 'w_wp_part', 'w_hh_conc', 'l_cold', 'l_chim', 'c_pool']) {
       const design = newDesign(id),
         input = app.engineInput(design, null, { years: 1 }),
         fixes = app.possibleFixes(app.analysisOf(design, input, app.HX.assess(input)));

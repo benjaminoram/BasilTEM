@@ -161,25 +161,30 @@ function growthConditionsChart() {
   box.onpointerleave = hideTip;
 }
 
-const HALO_TEXT = 'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"';
+const HALO_STYLE = 'style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"',
+  HALO_TEXT = `font-weight="700" ${HALO_STYLE}`;
 // Humidity in every layer through the final year. Outside is at the top.
 const HUMIDITY_COLOURS = {
   light: ['#f4f8fd', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'],
   dark: ['#16222e', '#0e3d7e', '#0f4a96', '#1b64be', '#257de0', '#519ced', '#84b9f3', '#cce3fd'],
 };
-function humidityColours() {
-  const theme =
-    document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
-  return HUMIDITY_COLOURS[theme];
-}
-// Colour as [red, green, blue] for a relative humidity, 40 % at the start of the scale and 100 % at its end
-function humidityScale() {
-  const stops = humidityColours().map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
-  return f => {
-    const place = clamp(((f * 100 - 40) / 60) * 7, 0, 6.999),
+const pageTheme = () =>
+  document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+const humidityColours = () => HUMIDITY_COLOURS[pageTheme()];
+// Colour as [red, green, blue] for a share from 0 to 1 along a list of colours
+function colourScale(colours) {
+  const stops = colours.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))),
+    steps = stops.length - 1;
+  return share => {
+    const place = clamp(share * steps, 0, steps - 0.001),
       i = Math.floor(place);
     return stops[i].map((a, channel) => a + (stops[i + 1][channel] - a) * (place - i));
   };
+}
+// The same for a relative humidity, 40 % at the start of the scale and 100 % at its end
+function humidityScale() {
+  const colourOf = colourScale(humidityColours());
+  return f => colourOf((f * 100 - 40) / 60);
 }
 // Index of the calculated cell shown in each row of pixels
 function cellsByRow(result, spans, height) {
@@ -309,6 +314,7 @@ function drawCharts() {
     highestIndex = Math.max(3.4, ...shown.map(({ position }) => position.max + 0.3));
   drawDay();
   studProfileChart();
+  drawChimneyMap();
   growthConditionsChart();
   humidityChart();
   condensationChart();

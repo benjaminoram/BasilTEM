@@ -8,7 +8,9 @@ const svg = (width, height, label, content, attributes = '') =>
 const swatch = (colour, text) =>
   `<span class="row" style="gap:7px"><i style="background:var(--${colour})"></i>${text}</span>`;
 
+let tipOwner = null; // the drawing whose readout is shown
 function showTip(event, html) {
+  tipOwner = event.currentTarget;
   const tip = $('tip');
   tip.innerHTML = html;
   tip.style.display = 'block';
@@ -17,7 +19,16 @@ function showTip(event, html) {
   tip.style.left = clamp(event.clientX + 14, 6, Math.max(6, innerWidth - w - 6)) + 'px';
   tip.style.top = (above < 4 ? event.clientY + 18 : above) + 'px';
 }
-const hideTip = () => ($('tip').style.display = 'none');
+function hideTip() {
+  tipOwner = null;
+  $('tip').style.display = 'none';
+}
+// Ends a readout as if the pointer had left its drawing, so that the line at the pointer goes too
+function dropTip() {
+  const owner = tipOwner;
+  hideTip();
+  owner?.onpointerleave?.();
+}
 // Pointer position inside an element
 function pointerIn(element, event) {
   const box = element.getBoundingClientRect();
@@ -29,7 +40,7 @@ function pointerIn(element, event) {
 const NICE_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
 function lineChart(id, { startMonth, series, low, high, unit = '', digits = 1, label, limit }) {
   const box = $(id);
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const W = box.clientWidth,
     H = 230,
     left = 40,
@@ -99,7 +110,7 @@ function lineChart(id, { startMonth, series, low, high, unit = '', digits = 1, l
 // Each day of the final year by temperature and humidity, against the limit above which mould can grow
 function growthConditionsChart() {
   const box = $('chart-growth');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const { design, result } = state.analysis,
     position = result.positions[state.position],
     model = HX.VTT[position.mouldClass],
@@ -202,7 +213,7 @@ function cellsByRow(result, spans, height) {
 }
 function humidityChart() {
   const box = $('chart-humidity');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const { design, result } = state.analysis,
     { film, startMonth } = result,
     W = box.clientWidth,
@@ -263,7 +274,7 @@ function humidityChart() {
 // Condensed water held at the end of each month
 function condensationChart() {
   const box = $('chart-condensation');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const months = state.analysis.result.monthly.hist.map(({ month, held }) => ({ month, grams: held * 1000 })),
     most = Math.max(10, ...months.map(m => m.grams)),
     W = box.clientWidth,

@@ -9,13 +9,18 @@ const PAGES = {
 };
 // Draws the page again and puts the cursor back into the field that was in use.
 function render() {
+  dropTip(); // what it belongs to is drawn again
   const active = document.activeElement,
     fieldId = $('main').contains(active) && active.id,
-    caret = active?.selectionStart;
+    caret = active?.selectionStart,
+    bodies = () => [...document.querySelectorAll('.palette-body, .tabbar')],
+    scrolls = bodies().map(b => [b.scrollTop, b.scrollLeft]);
   $('nav').innerHTML = Object.entries(PAGES)
     .map(([key, { name }]) => `<a href="#${key}"${key === state.page ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('');
   $('main').innerHTML = PAGES[state.page].draw();
+  document.body.dataset.page = state.page;
+  bodies().forEach((b, i) => scrolls[i] && ([b.scrollTop, b.scrollLeft] = scrolls[i]));
   $('current-place').textContent = placeLabel(state.design);
   $('current-name').textContent = state.design.name;
   $('current').title = fullTitle(state.design);

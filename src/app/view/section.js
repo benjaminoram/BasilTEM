@@ -89,7 +89,7 @@ function studBand(design, spans, y, height) {
 
 function drawSection() {
   const box = $('section-drawing');
-  if (!box || !canDraw()) return;
+  if (!box?.clientWidth || !canDraw()) return;
   const { analysis } = state,
     { design, result, input } = analysis,
     day = result.film[state.filmDay] || result.film[0],
@@ -209,6 +209,13 @@ function drawSection() {
     beside ? line(humidity(beside), 'd', 'stroke-dasharray="7 6"') : '',
   );
   graphs.push({ top: y, bottom: y + height, data: between });
+  if (state.page === 'results' && spans[state.pickedLayer]) {
+    const [a, b] = spans[state.pickedLayer],
+      x = Math.min(a, b - 3) - 1;
+    parts.push(
+      `<rect x="${x}" y="22" width="${Math.max(b - x + 1, 5)}" height="${y + height - 20}" rx="2" fill="var(--pick)" fill-opacity=".14" stroke="var(--pick)" stroke-width="2.5" pointer-events="none"/>`,
+    );
+  }
   const H = y + height + 22;
   parts.push(
     svgText(SECTION_LEFT, H - 4, 'Outside', 'class="m"'),
@@ -225,6 +232,7 @@ function drawSection() {
   );
   $('film-day-label').textContent = dateOfDay(result.startMonth, day.day);
   $('film-day').value = state.filmDay;
+  $('film-day').style.setProperty('--p', (state.filmDay / $('film-day').max) * 100 + '%');
 
   const cursor = box.querySelector('.cursor');
   box.onpointermove = event => {
@@ -246,5 +254,8 @@ function drawSection() {
       `<b>${escapeHtml(text)}</b><br>${formatNumber(t, 1)} °C, ${formatNumber(Math.min(f, 1) * 100)}% humidity<br>Dew point ${formatNumber(dewPointOf(t, f), 1)} °C`,
     );
   };
-  box.onpointerleave = hideTip;
+  box.onpointerleave = () => {
+    hideTip();
+    cursor.removeAttribute('d');
+  };
 }

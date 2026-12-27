@@ -19,6 +19,11 @@ async function show(page, name) {
 }
 const press = (page, action, value) =>
   page.click(`[data-action=${action}]${value == null ? '' : `[data-value="${value}"]`}`);
+// On a phone a palette of the results page has to come out of the dock first
+async function openPalette(page, id) {
+  const tab = page.locator(`#dock [data-value=${id}]`);
+  if ((await tab.isVisible()) && (await tab.getAttribute('aria-pressed')) === 'false') await tab.click();
+}
 async function type(page, field, value) {
   await page.fill(field, value);
   await page.press(field, 'Tab');
@@ -64,4 +69,16 @@ async function runBrowserChecks(checks, only) {
   await Promise.all(lists.map(list => runChecks(Object.fromEntries(list.map(name => [name, isolated(name)])))));
   await browser.close();
 }
-module.exports = { runBrowserChecks, DESKTOP, PHONE, stored, current, show, press, type, settled, screenshot };
+module.exports = {
+  runBrowserChecks,
+  DESKTOP,
+  PHONE,
+  stored,
+  current,
+  show,
+  press,
+  openPalette,
+  type,
+  settled,
+  screenshot,
+};

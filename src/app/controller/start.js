@@ -97,7 +97,15 @@ document.addEventListener('keydown', event => {
   if (event.shiftKey) redo();
   else undo();
 });
-addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+addEventListener('hashchange', () => {
+  showPage(location.hash.slice(1));
+  scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); // to the top of the page, under the tabs
+});
+// A readout goes once its chart scrolls, or something else is touched. A finger sends no pointerleave when a chart is replaced under it.
+addEventListener('scroll', dropTip, { capture: true, passive: true });
+addEventListener('pointercancel', dropTip);
+addEventListener('pointerdown', ({ target }) => !tipOwner?.contains(target) && dropTip());
+matchMedia('(max-width: 760px)').addEventListener('change', render); // charts of palettes in the dock are drawn when they open
 
 // ---------- redraw when the width or the theme changes ----------
 let drawnWidth = 0;
@@ -136,6 +144,7 @@ function start(kept) {
   const isUsed = kept?.set || kept?.design || store.get('set', null) || store.get('current', null),
     isFirstVisit = !isUsed && !store.get('seen', 0);
   state.set = firstSet(kept);
+  state.palettes.folded = store.get('folded', {});
   showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {

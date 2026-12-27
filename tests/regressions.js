@@ -62,6 +62,34 @@ const CHECKS = {
       'page is wider than the screen',
     );
   },
+  // ui.js never pointed at a chart, so nothing saw what happens to its readout.
+  async 'the readout of a chart goes when the page scrolls or changes'(page) {
+    const readout = () => page.isVisible('#tip'),
+      point = async () => {
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.waitForTimeout(100);
+        const { x, y, width } = await page.locator('#section-drawing').boundingBox();
+        await page.mouse.move(x + width / 2, y + 100);
+        await page.mouse.move(x + width / 2 + 3, y + 100);
+        assert.ok(await readout(), 'no readout at the pointer');
+      };
+    await point();
+    await page.evaluate(() => scrollTo(0, 200));
+    await page.waitForTimeout(100);
+    assert.equal(await readout(), false, 'it stays after scrolling');
+    assert.equal(await page.locator('#section-drawing .cursor').getAttribute('d'), null);
+    for (const leave of [
+      () => (location.hash = 'conditions'),
+      () => dispatchEvent(new PointerEvent('pointercancel')),
+      () => document.querySelector('h1').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+    ]) {
+      await show(page, 'results');
+      await point();
+      await page.evaluate(leave);
+      await page.waitForTimeout(100);
+      assert.equal(await readout(), false, 'it stays after ' + leave);
+    }
+  },
   async 'household numbers survive a reload'(page) {
     await show(page, 'conditions');
     await page.selectOption('#room', 'household');

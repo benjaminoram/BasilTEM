@@ -15,10 +15,11 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Chimney stacks through a ceiling or roof: a three-dimensional steady calculation (BS EN ISO 10211 method) of the heat conducted by the masonry and of the coldest surface beside the stack, for closed, vented, open and filled flues. Mould is then followed there hour by hour.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
 - Sets of build-ups, such as all the walls of one building. Each build-up has a location, a short name and a build-up name. The menu in the header switches between those of the open set and opens other saved sets.
+- The results page draws the section, with palettes round it for the layers, result, checks, charts and suggested changes, as in basilcad. On a wide screen they fold and can be dragged. On a phone they come out of a dock at the bottom edge.
 - Layers can swap places or material on the Build-up page.
 - JSON export and import of sets and single analyses, daily CSV results and a calculation report.
 
-Everything runs in your browser. Saved sets stay on your device unless you export them. The page font is loaded from Google Fonts.
+Everything runs in your browser. Saved sets stay on your device unless you export them.
 
 ## Limits
 

@@ -93,9 +93,9 @@ function buildUpPage() {
     outsideGap = 0.18; // resistance shown for the air layers among them, m2K/W
   const layers = design.layers.map((_, i) => layerRow(design, i, wall.layers[i - counted]?.R ?? outsideGap)),
     bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
-  return `<div class="wrap">
+  return `<div class="wrap build">
     <section>
-      ${heading('Build-up', 'List the layers from outside to room. Swap a layer to change its material or its place. Everything recalculates as you type.')}
+      ${heading('Layers', 'List the layers from outside to room. Everything recalculates as you type.')}
       <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
       <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
       <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>

@@ -1,4 +1,4 @@
-// ---------- results page ----------
+// ---------- results page: the section is the drawing, with palettes round it ----------
 const STATUS_WORDS = { ok: 'Pass', warn: 'Needs attention', fail: 'High risk' };
 const figure = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`;
 const isLoadedWeather = design => design.conditions.useWeatherFile && !!state.weatherFile;
@@ -20,54 +20,28 @@ function placeSummary(design) {
     .map(text => text + '.')
     .join(' ');
 }
-function verdict({ design, result, judgement: j }) {
+function resultBody({ design, result, judgement: j }) {
   const surface = result.positions.find(p => p.kind === 'surface'),
-    waiting = state.studs === 'running',
-    advice =
-      (j.status === 'ok' ? '' : ' See what would help below.') +
-      (waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : '');
-  return `<div id="verdict"><div class="wrap">
-    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
-    <div class="kpi">
-      ${figure(formatNumber(j.mouldIndex, 1), 'Highest mould index, 0 to 6')}
-      ${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}
-      ${
-        j.timberMoisture == null
-          ? figure(formatNumber(Math.max(...finalYear(surface.RH))) + '%', 'Highest humidity at the room surface')
-          : figure(formatNumber(j.timberMoisture) + '%', 'Wettest timber, by mass')
-      }
-      ${figure(result.years, 'Years simulated, hour by hour')}
-    </div>
-  </div></div>`;
+    waiting = state.studs === 'running';
+  return `<div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div>
+    <p class="headline">${escapeHtml(j.headline)}</p><p class="detail">${escapeHtml(j.detail)}${waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : ''}</p>
+    <div class="kpi">${figure(formatNumber(j.mouldIndex, 1), 'Mould index, 0 to 6')}${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}${
+      j.timberMoisture == null
+        ? figure(formatNumber(Math.max(...finalYear(surface.RH))) + '%', 'Peak humidity, room surface')
+        : figure(formatNumber(j.timberMoisture) + '%', 'Wettest timber, by mass')
+    }${figure(result.years, 'Years, hour by hour')}</div>`;
 }
-function layerList(design) {
+function layersBody(design) {
   let number = 0;
-  const items = design.layers.map(l => {
+  const rows = design.layers.map((l, i) => {
     const m = material(l.id, design),
-      name = escapeHtml(m.name);
-    if (m.mem) {
-      const sd = typeof m.sd === 'number' ? `sd ${formatNumber(m.sd, m.sd < 1 ? 2 : 0)} m` : 'variable sd';
-      return `<li><b style="background:none;color:inherit">┆</b><span>${name}</span><span>${sd}</span></li>`;
-    }
-    number++;
-    return `<li><b>${number}</b><span>${name}${l.airChanges ? ', ventilated' : ''}</span><span>${formatNumber(l.d, l.d % 1 ? 1 : 0)} mm</span></li>`;
+      picked = state.pickedLayer === i,
+      sample = m.mem ? '<i class="membrane"></i>' : `<i style="background:${materialColour(m)}"></i>`,
+      size = m.mem ? (typeof m.sd === 'number' ? `sd ${formatNumber(m.sd, m.sd < 1 ? 2 : 0)} m` : 'variable sd') : `${formatNumber(l.d, l.d % 1 ? 1 : 0)} mm`, // prettier-ignore
+      facts = m.mem ? 'Membrane' : m.air ? 'Air layer' : `λ ${m.k} W/mK, μ ${vapourText(m.mu)}`;
+    return `<li><button data-action="pickLayer" data-value="${i}" aria-pressed="${picked}"><b>${m.mem ? '' : ++number}</b>${sample}<span>${escapeHtml(m.name)}${l.airChanges ? ', ventilated' : ''}${picked ? `<small>${facts}</small>` : ''}</span><em>${size}</em></button></li>`;
   });
-  return `<ol class="lay">${items.join('')}</ol>`;
-}
-function sectionPanel({ design }) {
-  return `<section>
-    ${heading(escapeHtml(design.name), escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. ')))}
-    <div class="pic">
-      <div>
-        ${sectionFigure(state.analysis)}
-      </div>
-      <div>
-        <h3>Outside to room</h3>
-        ${layerList(design)}
-        <p class="note" style="margin-top:10px">Where the dew point line touches the temperature line, water condenses. Red dots mark it. Above 80% humidity for weeks on end, mould can start.</p>
-      </div>
-    </div>
-  </section>`;
+  return `<div class="end">Outside</div><ol class="layer-list">${rows.join('')}</ol><div class="end">Room</div>`;
 }
 const checkList = checks =>
   checks
@@ -77,66 +51,42 @@ const checkList = checks =>
     )
     .join('');
 
-function mouldPanel({ design }) {
-  const positions = shownPositions().map(
-    ({ position, index }, i) =>
-      `<button data-action="selectPosition" data-value="${index}" aria-pressed="${index === state.position}"><i style="background:var(--${SERIES_COLOURS[i]})"></i>${escapeHtml(placeTitle(position, design))}, ${formatNumber(position.maxFinalYear, 1)}</button>`,
-  );
-  const meanings = MOULD_INDEX.map((text, i) => `<tr><td class="n" style="width:40px">${i}</td><td>${text}</td></tr>`);
-  return `<section>
-    ${heading('Mould growth over time', 'VTT mould index for each assessed position. Choose a position to follow it through the charts.')}
-    <div class="key">${positions.join('')}</div>
-    <div id="chart-mould"></div>
-    <details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>
-  </section>`;
-}
 const humidityKey = () =>
   `<div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>`;
-function conditionsPanels() {
-  return `<div class="two">
-    <section>
-      <div class="head"><h2>Mould growth conditions</h2><p id="chart-growth-text"></p></div>
-      <div id="chart-growth"></div>
-    </section>
-    <section>
-      ${heading('Humidity through the year', 'Outside is at the top, the room at the bottom. Tap a date to show it in the section.')}
-      ${humidityKey()}
-      <div id="chart-humidity"></div>
-    </section>
-  </div>`;
+const chartKey = items => `<div class="key">${items.map(([colour, text]) => swatch(colour, text)).join('')}</div>`;
+function chartViews({ design, input, result }) {
+  const dry = result.monthly.peak * 1000 < 1,
+    say = text => `<p class="chart-note">${text}</p>`,
+    positions = `<div class="key">${shownPositions()
+      .map(
+        ({ position, index }, i) =>
+          `<button data-action="selectPosition" data-value="${index}" aria-pressed="${index === state.position}"><i style="background:var(--${SERIES_COLOURS[i]})"></i>${escapeHtml(placeTitle(position, design))}, ${formatNumber(position.maxFinalYear, 1)}</button>`,
+      )
+      .join('')}</div>`,
+    meanings = MOULD_INDEX.map((text, i) => `<tr><td class="n" style="width:40px">${i}</td><td>${text}</td></tr>`);
+  return {
+    mould: ['Mould', say('VTT mould index at each position. Choose one to follow it through the charts.') + positions + `<div id="chart-mould"></div><details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>`], // prettier-ignore
+    growth: [
+      'Growth zone',
+      `<p class="chart-note" id="chart-growth-text"></p>${positions}<div id="chart-growth"></div>`,
+    ],
+    humidity: ['Humidity', say('Outside is at the top, the room at the bottom. Tap a date to show it in the section.') + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
+    water: ['Water', say('Water held in the construction. A level or falling yearly cycle is healthy.') + '<div id="chart-water"></div>'], // prettier-ignore
+    ...(result.timber.length && {
+      timber: ['Timber', say('Wettest 10 mm of the timber, by mass.') + chartKey(result.timber.map((t, i) => [SERIES_COLOURS[i], escapeHtml(capitalise(timberName(t, design)))])) + '<div id="chart-timber"></div>'], // prettier-ignore
+    }),
+    air: ['Air', say('Air humidity in the final year.') + chartKey([['s2', 'Room'], ['s1', input.outside === 'ground' ? 'Ground' : 'Outside']]) + '<div id="chart-air"></div>'], // prettier-ignore
+    dew: ['Dew point', say(dry ? 'No interstitial condensation in any month by BS EN ISO 13788.' : 'Condensed water held inside the construction at the end of each month, g/m².') + (dry ? '' : '<div id="chart-condensation"></div>')], // prettier-ignore
+  };
 }
-function timberPanel({ design, result: { timber } }) {
-  if (!timber.length) return '';
-  const names = timber.map(t => escapeHtml(capitalise(timberName(t, design)))),
-    several = names.length > 1,
-    key = `<div class="key">${names.map((name, i) => swatch(SERIES_COLOURS[i], name)).join('')}</div>`;
-  return `<section>
-    ${heading('Timber moisture', `Wettest 10 mm of the timber, by mass.${several ? '' : ` ${names[0]}.`}`)}
-    ${several ? key : ''}
-    <div id="chart-timber"></div>
-  </section>`;
+function chartsBody(analysis) {
+  const views = chartViews(analysis);
+  if (!views[state.palettes.chart]) state.palettes.chart = 'mould';
+  const tabs = Object.entries(views).map(
+    ([key, [name]]) => `<button role="tab" data-action="showChart" data-value="${key}" aria-selected="${key === state.palettes.chart}">${name}</button>`, // prettier-ignore
+  );
+  return `<div class="tabbar" role="tablist" aria-label="Charts">${tabs.join('')}</div><div class="tabpane" role="tabpanel">${views[state.palettes.chart][1]}</div>`;
 }
-function waterPanels(analysis) {
-  const { input, result } = analysis,
-    dry = result.monthly.peak * 1000 < 1;
-  return `<div class="two">
-    <section>
-      ${heading('Water held in the construction', 'A level or falling yearly cycle is healthy.')}
-      <div id="chart-water"></div>
-    </section>
-    ${timberPanel(analysis)}
-    <section>
-      ${heading('Air humidity, final year')}
-      <div class="key">${swatch('s2', 'Room')}${swatch('s1', input.outside === 'ground' ? 'Ground' : 'Outside')}</div>
-      <div id="chart-air"></div>
-    </section>
-    <section>
-      ${heading('Monthly dew-point check', dry ? 'No interstitial condensation in any month by BS EN ISO 13788.' : 'Condensed water held inside the construction at the end of each month, g/m².')}
-      ${dry ? '' : '<div id="chart-condensation"></div>'}
-    </section>
-  </div>`;
-}
-
 // Panel that offers to simulate changes to the design
 function fixesPanel() {
   const { fixes, analysis } = state,
@@ -164,18 +114,22 @@ function fixesPanel() {
   </table></div>`;
 }
 
+const drawingPanel = analysis => {
+  const { design } = analysis;
+  return `<div class="drawing" id="drawing"><h2>${escapeHtml(design.name)}</h2><p>${escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. '))}</p>${sectionFigure(analysis)}</div>`;
+};
 function resultsPage() {
   const { analysis } = state;
-  if (!analysis) return '<section class="wrap"><p>Running the first calculation…</p></section>';
-  return `${verdict(analysis)}
-  <div class="wrap">
-    ${sectionPanel(analysis)}
-    <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
-    <section id="fixes">${fixesPanel()}</section>
-    ${studPanel(analysis)}
-    ${chimneyPanel(analysis)}
-    ${mouldPanel(analysis)}
-    ${conditionsPanels()}
-    ${waterPanels(analysis)}
-  </div>`;
+  if (!analysis) return '<p class="waiting">Running the first calculation…</p>';
+  const { design } = analysis,
+    studs = studPanel(analysis),
+    stack = chimneyPanel(analysis),
+    edit = `<a class="tool" href="#build" title="Edit the layers" aria-label="Edit the layers">${symbol('M4 20l1-4.500L16 4.500l3.5 3.500L8.5 19z')}</a>`,
+    ids = ['layers', 'checks', 'charts', 'fixes', studs && 'studs', stack && 'chimney'].filter(Boolean);
+  if (!ids.includes(state.palettes.open)) state.palettes.open = null;
+  return `<div class="workspace${state.palettes.open ? ' has-out' : ''}">
+    <div class="column left">${palette('layers', layersBody(design), { tools: edit })}${palette('fixes', `<div id="fixes">${fixesPanel()}</div>`)}</div>
+    <div class="column middle">${drawingPanel(analysis)}${palette('charts', chartsBody(analysis))}${studs && palette('studs', studs, { title: `Along the ${studName(design)}s` })}${stack && palette('chimney', stack)}</div>
+    <div class="column right">${palette('result', resultBody(analysis))}${palette('checks', `<div class="chk">${checkList(analysis.judgement.checks)}</div>`)}</div>
+  </div>${dock(ids)}`;
 }

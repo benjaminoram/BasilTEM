@@ -49,7 +49,7 @@ const CHIMNEY_MAP = { below: 0.55, above: 0.85, beside: 0.5 }; // m shown below 
 function drawChimneyMap() {
   const box = $('chimney-map'),
     effect = state.analysis && effectOf(chimney, state.analysis.result);
-  if (!box || !effect) return;
+  if (!box?.clientWidth || !effect) return;
   const { design, input, result } = state.analysis,
     { ys, zs, cells, solid, levels, reach, flue } = effect.section,
     { onPartyWall } = input.bridges.find(b => b.id === chimney.id),

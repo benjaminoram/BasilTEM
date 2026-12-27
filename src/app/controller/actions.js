@@ -9,6 +9,7 @@ function showPage(name) {
     }
   }
   render();
+  $('nav').querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function showResultsFromTop() {
   showPage('results');
@@ -169,6 +170,7 @@ const ACTIONS = {
   },
 
   // results
+  ...PALETTE_ACTIONS,
   togglePlay,
   selectPosition(index) {
     const y = scrollY;

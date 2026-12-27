@@ -19,6 +19,13 @@ const state = {
   benchmark: null, // null, 'running' or a list of compared values
 
   page: 'results',
+  palettes: {
+    folded: {}, // by id, those folded on a wide screen. Kept in the browser
+    moved: {}, // by id, how far one was dragged: [x, y] in px
+    open: null, // id of the one that is out of the dock on a phone
+    chart: 'mould', // tab of the charts
+  },
+  pickedLayer: null, // index of the layer marked in the drawing
   playing: 0, // timer that plays the year, 0 while it is still
   filmDay: 0, // position in result.film shown in the section
   position: 0, // index of the assessed position shown in the charts
@@ -37,7 +44,8 @@ const onChange = []; // functions of the controller that run after every edit
 // options.other: another build-up is shown than before. now: recalculate without delay. labelsOnly: nothing to recalculate
 function showChange(options = {}) {
   store.set('set', state.set);
-  if (!options.labelsOnly) Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+  if (!options.labelsOnly)
+    Object.assign(state, { fixes: null, gridCheck: null, pickedLayer: null, studs: null, stale: true });
   if (options.other) {
     const kept = keptAnalysis();
     state.analysis = null;

@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const browser = require('./browser.js');
-const { DESKTOP, PHONE, stored, current, show, press, type, settled, screenshot } = browser;
+const { DESKTOP, PHONE, stored, current, show, press, openPalette, type, settled, screenshot } = browser;
 
 const PAGES = ['results', 'build', 'conditions', 'library', 'saved', 'report'];
 const DEVICES = { desktop: DESKTOP, phone: PHONE };
@@ -49,6 +49,7 @@ async function brackets(open, device) {
   await screenshot(page, `brackets-library-${device}`);
   await press(page, 'useConstruction', 'w_hh_conc');
   await settled(page);
+  await openPalette(page, 'checks');
   assert.ok(await page.isVisible('text=Heat lost through the helping hand brackets'));
   await screenshot(page, `brackets-results-${device}`, { fullPage: true });
 
@@ -77,7 +78,7 @@ async function brackets(open, device) {
   await screenshot(page, `brackets-setup-check-${device}`);
   await next(page);
   await settled(page);
-  return page.innerText('.head h2 >> nth=0');
+  return page.innerText('#drawing h2');
 }
 // A preset with wind posts, an own value, saving, a wall without them, and the guided setup
 async function windPosts(open, device) {
@@ -86,6 +87,7 @@ async function windPosts(open, device) {
   await page.fill('#library-search', 'wind post');
   await press(page, 'useConstruction', 'w_wp_part');
   await settled(page);
+  await openPalette(page, 'checks');
   assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
   await screenshot(page, `posts-results-${device}`);
 
@@ -124,6 +126,7 @@ async function windPosts(open, device) {
   assert.ok(await page.isVisible('#setup >> text=3 m apart'));
   await next(page);
   await settled(page);
+  await openPalette(page, 'checks');
   assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
 }
 
@@ -134,7 +137,9 @@ async function chimneyStack(open, device) {
   await page.fill('#library-search', 'chimney');
   await press(page, 'useConstruction', 'l_chim');
   await settled(page);
+  await openPalette(page, 'checks');
   assert.ok(await page.isVisible('text=Heat conducted through the chimney stack'));
+  await openPalette(page, 'chimney');
   assert.ok((await page.locator('#chimney-map canvas').boundingBox()).height > 200);
   await assertFits(page, 'results page');
   await page.locator('#chimney-map').scrollIntoViewIfNeeded();
@@ -152,7 +157,7 @@ async function chimneyStack(open, device) {
   assert.match(await page.innerText('#main'), /The chimney stack conducts [\d.]+ W\/K/);
   await show(page, 'results');
   await settled(page);
-  assert.match(await page.innerText('#verdict'), /chimney stack/);
+  assert.match(await page.innerText('#palette-result'), /chimney stack/);
   await screenshot(page, `chimney-cold-${device}`, { fullPage: true });
 
   const design = await roundTrip(page),
@@ -178,6 +183,7 @@ async function chimneyStack(open, device) {
   assert.ok(await page.isVisible('#setup >> text=Open fireplace, no fire lit, 2 flues'));
   await next(page);
   await settled(page);
+  await openPalette(page, 'chimney');
   assert.ok(await page.isVisible('text=Heat leaving with air up the flue'));
 }
 
@@ -186,15 +192,18 @@ async function studs(open, device) {
   const page = await openWithoutWelcome(open, device);
   await show(page, 'library');
   await press(page, 'useConstruction', 'w_iwi_mwn');
-  await page.waitForSelector('#verdict >> text=so far', { timeout: 30000 }); // the plain area comes first
+  await page.waitForSelector('#palette-result >> text=so far', { timeout: 30000 }); // the plain area comes first
+  await openPalette(page, 'studs');
   await page.waitForSelector('#stud-map canvas', { timeout: 120000 });
   await settled(page);
   await assertFits(page, 'results page');
   await page.locator('#stud-map').scrollIntoViewIfNeeded();
   await screenshot(page, `studs-results-${device}`, { fullPage: true });
-  assert.match(await page.innerText('#verdict h2'), /where the studs meet/);
+  assert.match(await page.innerText('.headline'), /where the studs meet/);
+  await openPalette(page, 'checks');
   assert.ok(await page.isVisible('h3 >> text=Mould along the studs'));
   assert.ok(await page.isVisible('text=Moisture in the timber studs'));
+  await openPalette(page, 'studs');
   const label = await page.innerText('#stud-day-label');
   await page.locator('#stud-day').fill('30');
   assert.notEqual(await page.innerText('#stud-day-label'), label);
@@ -308,11 +317,12 @@ async function skyAndVersion(open, options) {
     assert.ok(low <= 0.005, `${scene}: ${(low * 100).toFixed(2)}% of the sky has too little contrast`);
   }
   await screenshot(page, `sky-${width}-${options.colorScheme}`, { clip: { x: 0, y: 0, width, height: 190 } });
+  const label = await page.locator('#ver').boundingBox(),
+    setup = await page.locator('header .pri').boundingBox();
+  assert.ok(label.x + label.width < setup.x, 'the version runs into the button');
   await page.evaluate(top => scrollTo(0, top), height);
   await page.waitForTimeout(100);
-  const label = await page.locator('#ver').boundingBox();
-  assert.equal(label.y, 0);
-  assert.equal(Math.round(label.x + label.width), width);
+  assert.equal((await page.locator('nav').boundingBox()).y, 0, 'the tabs do not stay at the top');
   await assertFits(page, 'page');
 }
 
@@ -394,7 +404,61 @@ async function sets(open, device) {
   assert.match(await header(), /^EW1 · North wall/);
 }
 
+// The palettes round the drawing
+const CHARTS = {
+  mould: '#chart-mould svg',
+  growth: '#chart-growth svg',
+  humidity: '#chart-humidity canvas',
+  water: '#chart-water svg',
+  air: '#chart-air svg',
+  dew: '#chart-condensation svg',
+};
+async function palettes(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await openPalette(page, 'charts');
+  for (const [tab, drawing] of Object.entries(CHARTS)) {
+    await press(page, 'showChart', tab);
+    assert.ok((await page.locator(drawing).first().boundingBox()).height > 100, tab + ' is not drawn');
+  }
+  await assertFits(page, 'results page');
+  await screenshot(page, `palettes-charts-${device}`);
+  await openPalette(page, 'layers');
+  const drawing = () => page.locator('#section-drawing svg').innerHTML(),
+    plain = await drawing();
+  await press(page, 'pickLayer', '1');
+  assert.notEqual(await drawing(), plain);
+  await screenshot(page, `palettes-layers-${device}`);
+  await press(page, 'pickLayer', '1');
+  assert.equal(await drawing(), plain);
+  return page;
+}
+
 const CHECKS = {
+  async 'palettes on a desktop can be folded and moved'(open) {
+    const page = await palettes(open, 'desktop'),
+      box = () => page.locator('#palette-checks').boundingBox(),
+      before = await box();
+    await page.mouse.move(before.x + 60, before.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 20, before.y + 45, { steps: 4 });
+    await page.mouse.up();
+    const after = await box();
+    assert.deepEqual([after.x - before.x, after.y - before.y].map(Math.round), [-40, 30]);
+    assert.ok(await page.isVisible('#palette-checks .palette-body'), 'moving a palette folds it');
+    await press(page, 'foldPalette', 'checks');
+    await page.reload();
+    await settled(page);
+    assert.equal(await page.isVisible('#palette-checks .palette-body'), false);
+    assert.ok(await page.isVisible('#palette-result .palette-body'));
+  },
+  async 'palettes on a phone come out of the dock one at a time'(open) {
+    const page = await palettes(open, 'phone');
+    await openPalette(page, 'checks');
+    assert.equal(await page.isVisible('#palette-layers'), false);
+    await page.click('#dock [data-value=checks]');
+    assert.equal(await page.isVisible('#palette-checks'), false);
+    assert.ok(await page.isVisible('#palette-result'));
+  },
   async 'every page on a desktop'(open) {
     const page = await open();
     for (const name of PAGES) {
@@ -497,7 +561,7 @@ const CHECKS = {
     await step(6);
     await step(7);
     await settled(page);
-    const name = await page.innerText('.head h2 >> nth=0'),
+    const name = await page.innerText('#drawing h2'),
       made = await current(page);
     assert.match(name, /insulated inside/);
     assert.deepEqual([made.conditions.climate, made.conditions.room], ['Glasgow', 'household']);
@@ -508,7 +572,7 @@ const CHECKS = {
     await page.reload();
     await settled(page);
     await show(page, 'results');
-    assert.equal(await page.innerText('.head h2 >> nth=0'), name);
+    assert.equal(await page.innerText('#drawing h2'), name);
     assert.deepEqual(await roundTrip(page), made);
     await page.fill('#import-text', '{"layers":[{"id":"<img src=x onerror=alert(1)>"}],"element":"wall","version":2}');
     await press(page, 'importText');
@@ -545,7 +609,7 @@ const CHECKS = {
     await settled(page);
     await page.click('#accept-caution');
     assert.equal(await isOpen(page), false, 'the welcome note is shown again');
-    assert.equal(await page.innerText('.head h2 >> nth=0'), record.name);
+    assert.equal(await page.innerText('#drawing h2'), record.name);
     await show(page, 'saved');
     await press(page, 'openSet', (await stored(page, 'sets'))[0].id);
     await settled(page);
@@ -554,7 +618,7 @@ const CHECKS = {
       await page.waitForTimeout(100);
     }
     await show(page, 'results');
-    assert.equal(await page.innerText('#verdict h2'), record.result.head);
+    assert.equal(await page.innerText('.headline'), record.result.head);
   },
   'brackets on a desktop': open => brackets(open, 'desktop'),
   'brackets on a phone': open => brackets(open, 'phone'),

@@ -75,7 +75,7 @@ function sectionRows({ section: { rows } }, design) {
 }
 function drawStudMap() {
   const box = $('stud-map');
-  if (!box || !canDraw() || !state.analysis.result.studs) return;
+  if (!box?.clientWidth || !canDraw() || !state.analysis.result.studs) return;
   const { design, result } = state.analysis,
     { studs } = result,
     { widths, stud } = studs.section,
@@ -153,7 +153,7 @@ function drawDay() {
 // ---------- highest humidity by depth along the side of the stud ----------
 function studProfileChart() {
   const box = $('chart-stud');
-  if (!box || !state.analysis?.result.studs) return;
+  if (!box?.clientWidth || !state.analysis?.result.studs) return;
   const { profile } = state.analysis.result.studs,
     W = box.clientWidth,
     H = 260,

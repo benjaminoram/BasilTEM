@@ -3,7 +3,6 @@
 <title>BasilWET hygrothermal analysis</title>
 <meta name="claude:search" content="A single-page tool that simulates heat, moisture and mould growth hour by hour through walls, roofs and floors, following BS EN 15026:2023. A guided wizard sets up the construction, climate and room use from a large preset library. Results show a coloured section drawing with temperature, dew point and humidity, a mould index and ranked fixes. Also called a condensation, dew point, Glaser or hygrothermal calculator.">
 <link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e4753">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..115,400..800&display=swap">
 <style>
 :root {
   color-scheme: light dark;
@@ -30,6 +29,13 @@
   --s6: light-dark(#008a17, #0aac23);
   --s7: light-dark(#6a4ce2, #9887ef);
   --s8: light-dark(#ec4647, #eb6263);
+  --paper: var(--bg);
+  --grid: light-dark(#e9efed, #1a2425);
+  --panel: var(--bg);
+  --ctl: var(--bg);
+  --pick: light-dark(#0e4753, #f5c33b);
+  --glass: light-dark(#f2f5f2e8, #182223e8);
+  --shadow: 0 3px 14px #0a2a3224;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -47,14 +53,18 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--ink);
-  font:
-    16px/1.5 Archivo,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
   overflow-x: clip;
+  font:
+    14px/1.45 system-ui,
+    'Segoe UI',
+    sans-serif;
+  min-height: 100dvh;
+  padding-bottom: 24px;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/60px 60px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/60px 60px,
+    var(--paper);
 }
 h1,
 h2,
@@ -63,15 +73,15 @@ p {
   margin: 0;
 }
 h2 {
-  font-size: 24px;
-  line-height: 1.15;
-  font-weight: 700;
-  font-stretch: 108%;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  font-stretch: normal;
 }
 h3 {
-  font-size: 18px;
   line-height: 1.25;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
 }
 a {
   color: var(--link);
@@ -126,18 +136,23 @@ input,
 select,
 textarea {
   width: 100%;
-  min-height: 44px;
   border: 1px solid var(--mut);
-  border-radius: 6px;
+  min-height: 34px;
+  border-color: var(--line);
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 14px;
   background: var(--bg);
-  padding: 8px 10px;
-  font-size: 16px;
 }
 input[type='range'] {
   padding: 0;
   border: 0;
   accent-color: var(--acc);
-  min-height: 36px;
+  appearance: none;
+  background: none;
+  height: 28px;
+  min-height: 28px;
+  --p: 0%;
 }
 input[type='checkbox'] {
   width: 22px;
@@ -147,9 +162,10 @@ input[type='checkbox'] {
 }
 header,
 nav {
+  isolation: isolate;
+  --pick: var(--acc);
   background: var(--field);
   color: var(--onf);
-  isolation: isolate;
 }
 header {
   position: relative;
@@ -163,66 +179,74 @@ header {
   pointer-events: none;
 }
 #ver {
-  position: fixed;
   top: 0;
   right: 0;
   z-index: 6;
-  padding: 3px 12px 4px;
   border-bottom-left-radius: 8px;
-  background: #072a32;
-  color: #fff;
-  font-size: 13px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  position: static;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: #d8e7e9;
+  font-size: 12px;
 }
 /* The app (Basil, name, guided setup), then the current analysis (name, undo, redo, save, caution notice) */
 header .wrap {
   display: flex;
   align-items: center;
-  gap: 0 20px;
-  padding-block: 28px 10px;
+  max-width: none;
+  padding: 5px 10px 3px;
+  gap: 0 8px;
+  min-height: 46px;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: none;
+  gap: 6px;
 }
 header h1 {
-  font-size: 22px;
-  font-weight: 800;
-  font-stretch: 115%;
+  font-size: 16px;
+  font-weight: 700;
+  font-stretch: normal;
 }
 .current {
   order: 1;
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-left: 1px solid #ffffff40;
-  padding-left: 20px;
+  border: 0;
+  padding: 0;
+  gap: 6px;
+  justify-content: flex-end;
 }
 header .pri {
   order: 2;
   flex: none;
-  padding-inline: 18px;
   white-space: nowrap;
+  min-height: 34px;
+  padding: 4px 14px;
+  font-weight: 650;
 }
 /* opens the menu of build-ups: short name and location, with the build-up below */
 #current {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
-  margin-left: -8px;
-  border: 0;
-  background: none;
   text-align: left;
-  font-size: 15px;
   line-height: 1.3;
   font-weight: 500;
-  color: #e3eef0;
+  flex: 0 1 auto;
+  margin: 0;
+  min-height: 34px;
+  padding: 3px 8px 3px 12px;
+  border: 1px solid #ffffff52;
+  border-radius: 6px;
+  background: #ffffff1a;
+  color: #fff;
+  font-size: 14px;
 }
 #current > span {
   overflow: hidden;
@@ -236,20 +260,20 @@ header .pri {
 }
 #current b {
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
 }
 #current b:empty {
   display: none;
 }
 #current svg {
   flex: none;
-  width: 20px;
-  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  width: 16px;
+  height: 16px;
 }
 .icons {
   flex: none;
@@ -282,8 +306,9 @@ header .pri {
 }
 .icons svg {
   grid-area: 1/1;
-  width: 23px;
-  height: 23px;
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
 }
 /* the second drawing of the save button is a tick, shown for a moment after saving */
 #save svg + svg,
@@ -322,66 +347,59 @@ nav {
   position: sticky;
   top: 0;
   z-index: 5;
-  border-block: 1px solid #ffffff2e;
+  --edge: #ffffff4d;
+  border: 0;
+  box-shadow: inset 0 -1px var(--edge);
 }
 nav .wrap {
   display: flex;
   overflow-x: auto;
-  gap: 2px;
   scrollbar-width: none;
+  max-width: none;
+  margin: 0;
+  padding: 3px 10px 0;
+  gap: 0;
 }
 nav a {
   flex: none;
-  color: #fff;
   text-decoration: none;
-  padding: 13px 12px;
-  font-weight: 600;
-  border-bottom: 4px solid transparent;
+  color: #fff;
+  padding: 8px 15px 9px;
+  border: 0;
+  border-radius: 7px 7px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
 }
 nav a[aria-current='page'] {
   border-color: var(--acc);
-}
-#verdict {
-  background: var(--field);
-  color: #fff;
-  padding-block: 26px 30px;
-}
-#verdict .wrap {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 20px 48px;
-  align-items: end;
-}
-#verdict h2 {
-  font-size: clamp(30px, 4.4vw, 48px);
-  line-height: 1.05;
-  font-weight: 750;
-  text-wrap: balance;
-}
-#verdict p {
-  max-width: 62ch;
-  margin-top: 10px;
-  color: #e3eef0;
+  font-weight: 650;
+  background: #ffffff24;
+  box-shadow:
+    inset 0 -3px var(--acc),
+    inset 1px 1px var(--edge),
+    inset -1px 0 var(--edge);
 }
 .st {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .ic {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
   border-radius: 50%;
   font:
     800 15px/1 Arial,
     sans-serif;
   color: #fff;
   background: #0b7f1b;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
 }
 .ic.warn {
   background: var(--warn);
@@ -404,22 +422,27 @@ nav a[aria-current='page'] {
 .kpi {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 22px;
+  gap: 8px;
+  margin-top: 12px;
 }
 .kpi div {
-  border-top: 2px solid #ffffff55;
-  padding-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: var(--bg);
 }
 .kpi b {
   display: block;
-  font-size: 27px;
   line-height: 1.15;
-  font-weight: 750;
   font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 650;
 }
 .kpi span {
-  font-size: 14px;
-  color: #d8e7e9;
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--mut);
 }
 section {
   padding-block: 30px;
@@ -438,6 +461,7 @@ section + section {
   color: var(--mut);
   flex-basis: 100%;
   max-width: 75ch;
+  font-size: 13px;
 }
 .two {
   display: grid;
@@ -451,56 +475,18 @@ svg {
 }
 svg text {
   fill: var(--ink);
-  font-size: 13px;
   font-family: inherit;
+  font-size: 12px;
 }
 svg .m {
   fill: var(--mut);
 }
-.two > section {
-  border-top: 1px solid var(--line);
-}
-.pic {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 26px;
-  align-items: start;
-}
-.lay {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 15px;
-}
-.lay li {
-  display: flex;
-  gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-}
-.lay b {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 13px;
-  display: grid;
-  place-items: center;
-}
-.lay span:last-child {
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--mut);
-  font-variant-numeric: tabular-nums;
-}
 .time {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 88px;
-  gap: 14px;
   align-items: center;
-  margin-top: 8px;
+  grid-template-columns: auto minmax(0, 1fr) 62px;
+  gap: 12px;
+  margin-top: 4px;
 }
 .chk {
   display: grid;
@@ -508,10 +494,10 @@ svg .m {
 }
 .chk > div {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  padding: 13px 0;
   border-bottom: 1px solid var(--line);
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 9px 0;
 }
 .chk > div > b {
   font-variant-numeric: tabular-nums;
@@ -521,7 +507,8 @@ svg .m {
   grid-column: 2/4;
   color: var(--mut);
   max-width: 80ch;
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.4;
 }
 table {
   border-collapse: collapse;
@@ -535,9 +522,9 @@ th {
 }
 th,
 td {
-  padding: 9px 10px 9px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+  padding: 7px 8px 7px 0;
 }
 td.n,
 th.n {
@@ -550,19 +537,19 @@ th.n {
 .key {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  font-size: 14px;
   margin: 2px 0 8px;
+  font-size: 13px;
+  gap: 4px 10px;
 }
 .key button {
-  min-height: 32px;
   padding: 3px 8px;
-  font-size: 14px;
   font-weight: 500;
   display: flex;
   gap: 7px;
   align-items: center;
   text-align: left;
+  font-size: 13px;
+  min-height: 30px;
 }
 .key i {
   flex: none;
@@ -571,8 +558,9 @@ th.n {
   border-radius: 2px;
 }
 .key button[aria-pressed='true'] {
-  border-color: var(--ink);
-  font-weight: 700;
+  background: color-mix(in srgb, var(--pick) 18%, transparent);
+  border-color: var(--pick);
+  font-weight: 600;
 }
 .tip {
   position: fixed;
@@ -589,13 +577,13 @@ th.n {
 }
 .form {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 18px 26px;
+  gap: 14px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
 }
 .f label {
   display: block;
-  font-weight: 600;
-  margin-bottom: 4px;
+  font-weight: 500;
+  margin-bottom: 3px;
 }
 .f small {
   display: block;
@@ -612,17 +600,17 @@ th.n {
 }
 .L {
   display: grid;
-  grid-template-columns: 26px 44px minmax(0, 1fr) 104px 118px auto;
-  gap: 10px;
   align-items: center;
-  padding: 9px 0;
   border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+  grid-template-columns: 18px 34px minmax(0, 1fr) 108px 110px;
+  gap: 4px 10px;
 }
 .L .sw {
-  width: 44px;
-  height: 44px;
   border-radius: 4px;
   border: 1px solid var(--line);
+  width: 34px;
+  height: 34px;
 }
 .L .nm {
   border: 0;
@@ -640,11 +628,12 @@ th.n {
 .L .ops {
   display: flex;
   gap: 4px;
+  grid-column: 3/6;
 }
 .L .ops button {
-  width: 40px;
   padding: 0;
-  min-height: 40px;
+  min-height: 30px;
+  width: 34px;
 }
 .L .ops [data-action='pickMaterial'] {
   width: auto;
@@ -671,18 +660,19 @@ th.n {
 .unit span {
   position: absolute;
   right: 10px;
-  top: 11px;
   color: var(--mut);
-  font-size: 14px;
   pointer-events: none;
+  top: 7px;
+  font-size: 13px;
 }
 .side {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 0;
-  font-weight: 650;
   color: var(--mut);
+  padding: 5px 0;
+  font-size: 12px;
+  font-weight: 600;
 }
 dialog {
   border: 0;
@@ -697,7 +687,7 @@ dialog {
   margin: auto;
 }
 dialog::backdrop {
-  background: #06171bb0;
+  background: #0000006b;
 }
 dialog[open] {
   display: flex;
@@ -706,33 +696,33 @@ dialog[open] {
 dialog > .top {
   background: var(--field);
   color: #fff;
-  padding: 16px 22px;
   display: flex;
   gap: 14px;
   align-items: center;
+  padding: 10px 14px;
 }
 dialog > .top h2 {
   margin-right: auto;
-  font-size: 22px;
+  font-size: 15px;
 }
 dialog > .top button {
   flex: none;
-  background: transparent;
   color: #fff;
+  background: transparent;
   border-color: #ffffff66;
 }
 dialog > .mid {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 22px;
   overscroll-behavior: contain;
+  padding: 14px;
 }
 dialog > .bot {
   display: flex;
   gap: 10px;
-  padding: 12px 22px;
   border-top: 1px solid var(--line);
   align-items: center;
+  padding: 10px 14px;
 }
 #caution {
   width: min(560px, calc(100vw - 32px));
@@ -751,6 +741,7 @@ dialog > .bot {
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
+  font-size: 17px;
 }
 #caution h3 {
   margin: 16px 0 4px;
@@ -849,14 +840,14 @@ button.entry-name[aria-current] {
 .steps {
   display: flex;
   gap: 4px;
-  padding: 0 22px 14px;
   background: var(--field);
+  padding: 2px 14px 12px;
 }
 .steps i {
   flex: 1;
-  height: 5px;
   border-radius: 3px;
   background: #ffffff3d;
+  height: 4px;
 }
 .steps i.on {
   background: var(--acc);
@@ -872,9 +863,11 @@ button.entry-name[aria-current] {
   align-items: stretch;
   justify-content: flex-start;
   text-align: left;
-  padding: 12px 14px;
   font-weight: 400;
   height: 100%;
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 10px 12px;
 }
 .card b {
   display: block;
@@ -905,10 +898,10 @@ button.entry-name[aria-current] {
 }
 .why {
   background: var(--tint);
-  border-radius: 8px;
-  padding: 13px 16px;
   margin: 14px 0;
   max-width: 80ch;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 .why b {
   display: block;
@@ -927,13 +920,13 @@ button.entry-name[aria-current] {
   translate: -50% 0;
   background: var(--ink);
   color: var(--bg);
-  padding: 10px 16px;
-  border-radius: 24px;
   z-index: 30;
   font-weight: 600;
-  font-size: 15px;
   display: none;
   font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 8px 14px;
 }
 .note {
   color: var(--mut);
@@ -941,17 +934,543 @@ button.entry-name[aria-current] {
   max-width: 80ch;
 }
 .rep {
-  max-width: 900px;
+  font-size: 14px;
+  max-width: none;
 }
 .rep h3 {
   margin: 26px 0 8px;
 }
 .rep table {
   font-size: 14px;
+} /* ===== basilcad's layout and controls in the colours of BasilWET (tokens in app.css) ===== */
+/* header: basilcad's slim bar, over the weather */
+header button {
+  border-radius: 5px;
 }
+#sky,
+#sky img {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+}
+#ver b {
+  font-weight: 500;
+}
+.icons button {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+}
+@media (hover: hover) {
+  #current:hover {
+    border-color: #ffffff99;
+    background: #ffffff2b;
+  }
+  .icons button:not(:disabled):hover {
+    background: #ffffff1f;
+  }
+}
+/* page tabs, as basilcad's TabBar: a line along the foot that runs up and over the open tab */
+nav a:not([aria-current]):hover {
+  background: #ffffff1a;
+}
+nav a:focus-visible,
+header button:focus-visible {
+  outline: 2px solid var(--pick);
+  outline-offset: -2px;
+}
+:where(main, dialog, #welcome) button {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 5px;
+  background: var(--ctl);
+  font-weight: 500;
+}
+:where(main, dialog, #welcome) button:hover {
+  border-color: var(--pick);
+}
+:where(main, dialog, #welcome) button.pri {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--onacc);
+  font-weight: 650;
+}
+:where(main, dialog, #welcome) button.lnk {
+  background: none;
+}
+:where(main, dialog, #welcome) :focus-visible {
+  outline: 2px solid var(--pick);
+  outline-offset: 1px;
+}
+select {
+  appearance: none;
+  padding-right: 26px;
+  text-overflow: ellipsis;
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 11px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808a9c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--pick), var(--pick)) 0 / var(--p) 100% no-repeat,
+    var(--line);
+  box-shadow: inset 0 1px 2px #0004;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: var(--pick);
+  border: 2px solid var(--panel);
+  box-shadow: 0 1px 3px #0007;
+}
+input[type='range']::-moz-range-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+}
+input[type='range']::-moz-range-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--pick);
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--pick);
+  border: 2px solid var(--panel);
+}
+
+/* palettes */
+.palette,
+.wrap > section,
+#dock {
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+}
+.palette,
+.wrap > section {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-right: 4px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.titlebar h2 {
+  flex: 1;
+  height: 100%;
+}
+.titlebar h2 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  font-weight: 650;
+  text-align: left;
+}
+.grip {
+  flex: none;
+  width: 8px;
+  height: 14px;
+  opacity: 0.5;
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.5px) 0 0/4px 5px;
+}
+.symbol,
+.chevron {
+  flex: none;
+  display: grid;
+}
+.symbol svg,
+.chevron svg,
+.tool svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chevron {
+  margin-left: auto;
+  opacity: 0.6;
+  transition: transform 0.15s;
+}
+.folded .chevron {
+  transform: rotate(-90deg);
+}
+.folded .titlebar {
+  border-bottom: 0;
+}
+.folded .palette-body {
+  display: none;
+}
+.tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  color: var(--ink);
+}
+.tool:hover {
+  background: #7f7f7f33;
+}
+.palette-body {
+  padding: 10px;
+}
+.palette .head {
+  margin-bottom: 8px;
+}
+.palette .head h2 {
+  display: none;
+}
+.palette section {
+  padding: 0;
+  border: 0;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 320px;
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+}
+.column {
+  display: grid;
+  gap: 14px;
+}
+.palette.moved {
+  position: relative;
+  z-index: 4;
+}
+.waiting {
+  padding: 24px;
+}
+.drawing {
+  padding: 4px 6px 0;
+}
+.drawing > h2 {
+  font-size: 18px;
+}
+.drawing > p {
+  color: var(--mut);
+  margin: 2px 0 10px;
+  max-width: 80ch;
+}
+.time b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.headline {
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.detail {
+  margin-top: 6px;
+  color: var(--mut);
+}
+.end {
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.layer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.layer-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.layer-list button:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.layer-list button[aria-pressed='true'] {
+  border-color: var(--pick);
+  background: color-mix(in srgb, var(--pick) 18%, transparent);
+}
+.layer-list b {
+  flex: none;
+  width: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+}
+.layer-list i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.layer-list i.membrane {
+  height: 0;
+  border: 0;
+  border-top: 3px dashed var(--ink);
+  border-radius: 0;
+}
+.layer-list span {
+  flex: 1;
+}
+.layer-list small {
+  display: block;
+  color: var(--mut);
+  font-size: 12px;
+}
+.layer-list em {
+  flex: none;
+  font-style: normal;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.chk > div:first-child {
+  padding-top: 0;
+}
+.chk > div:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.chk b {
+  font-weight: 600;
+}
+.symbol {
+  color: var(--link);
+}
+/* the verdict keeps its teal field */
+#palette-result {
+  background: var(--field);
+  border-color: var(--field);
+  color: #fff;
+}
+#palette-result .titlebar {
+  background: #ffffff14;
+  border-color: #ffffff2e;
+}
+#palette-result .symbol {
+  color: var(--acc);
+}
+#palette-result .detail {
+  color: #e3eef0;
+}
+#palette-result .kpi div {
+  background: #ffffff12;
+  border-color: #ffffff3d;
+}
+#palette-result .kpi span {
+  color: #d8e7e9;
+}
+/* tabs of the charts, as basilcad's TabBar */
+#palette-charts .palette-body {
+  padding: 8px 0 0;
+}
+.tabbar {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 8px;
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--pick) 45%, transparent);
+}
+.tabbar button {
+  flex: 1 0 auto;
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px 7px 0 0;
+  background: none;
+  color: var(--mut);
+}
+.tabbar button:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.tabbar button[aria-selected='true'] {
+  color: var(--ink);
+  font-weight: 600;
+  background: linear-gradient(
+    color-mix(in srgb, var(--pick) 32%, transparent),
+    color-mix(in srgb, var(--pick) 14%, transparent)
+  );
+  box-shadow:
+    inset 1px 1px color-mix(in srgb, var(--pick) 45%, transparent),
+    inset -1px 0 color-mix(in srgb, var(--pick) 45%, transparent);
+}
+.tabpane {
+  padding: 10px;
+  background: linear-gradient(color-mix(in srgb, var(--pick) 14%, transparent), transparent 72px);
+}
+.chart-note {
+  color: var(--mut);
+  margin-bottom: 8px;
+  max-width: 80ch;
+}
+.note,
+.f small,
+.card small,
+table,
+.entry small,
+.entry-name small,
+.saved-set small {
+  font-size: 13px;
+}
+.palette .two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+/* What would help, in a narrow palette: each change is a card */
+#fixes thead {
+  display: none;
+}
+#fixes tr {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+#fixes tr:last-child {
+  border: 0;
+}
+#fixes td {
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+#fixes td:first-child {
+  grid-column: 1/-1;
+}
+#fixes td:nth-child(2)::before {
+  content: 'Mould ';
+  color: var(--mut);
+}
+#fixes td:nth-child(3)::before {
+  content: 'U ';
+  color: var(--mut);
+}
+
+/* the other pages: each part is a palette */
+main > .wrap {
+  max-width: 1240px;
+  padding: 14px;
+  display: grid;
+  gap: 14px;
+}
+.wrap > section {
+  padding: 0 12px 12px;
+}
+.wrap > .two {
+  gap: 14px;
+}
+.wrap > section > .head:first-child {
+  margin: 0 -12px 12px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.wrap.build {
+  max-width: none;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+}
+.wrap.build > section:first-child {
+  grid-row: 1/3;
+}
+.wrap.build > section:last-child {
+  grid-column: 2;
+}
+.card[aria-pressed='true'],
+:root[data-theme='dark'] .card[aria-pressed='true'] {
+  border: 1px solid var(--pick);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--pick) 16%, var(--bg));
+  box-shadow: 0 0 0 1px var(--pick);
+}
+.wrap > section .why:not(.w),
+.palette .why:not(.w) {
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+#welcome > .wrap {
+  max-width: none;
+  padding: 14px 14px 0;
+}
+#welcome .why {
+  margin: 0;
+  max-width: none;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+#welcome .why b {
+  flex: 1 0 100%;
+}
+#welcome .row {
+  margin: 0 !important;
+}
+
+/* dialogs */
+dialog,
+#switcher,
+#leaving {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 60px #00000073;
+}
+.entry,
+:where(dialog) .entry {
+  background: none;
+  min-height: 48px;
+}
+.entry[aria-current],
+button.entry-name[aria-current] {
+  background: color-mix(in srgb, var(--pick) 16%, transparent);
+  box-shadow: none;
+  border-radius: 5px;
+}
+#dock {
+  display: none;
+}
+/* phone: the result and the drawing, with the other palettes as tabs of a dock at the bottom edge */
 @media (max-width: 900px) {
-  #verdict .wrap,
-  .pic,
   .two {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -979,9 +1498,6 @@ button.entry-name[aria-current] {
     height: 100dvh;
     border-radius: 0;
   }
-  table {
-    font-size: 14px;
-  }
   header .wrap {
     flex-wrap: wrap;
     gap: 4px 12px;
@@ -992,7 +1508,6 @@ button.entry-name[aria-current] {
   }
   header .pri {
     order: 1;
-    padding-inline: 16px;
   }
   .current {
     order: 2;
@@ -1006,26 +1521,8 @@ button.entry-name[aria-current] {
   #caution .bot button {
     flex: 1;
   }
-  #ver {
-    padding-inline: 9px;
-  }
   #ver .vd {
     display: none;
-  }
-  nav .wrap {
-    margin-right: 42px;
-  }
-  dialog > .mid,
-  dialog > .bot,
-  dialog > .top {
-    padding-inline: 16px;
-  }
-  .steps {
-    padding-inline: 16px;
-  }
-  .time {
-    grid-template-columns: auto minmax(0, 1fr) 62px;
-    gap: 10px;
   }
 }
 @media (max-width: 370px) {
@@ -1035,11 +1532,268 @@ button.entry-name[aria-current] {
   .brand {
     gap: 4px;
   }
-  header h1 {
-    font-size: 19px;
-  }
   header .pri {
     padding-inline: 12px;
+  }
+}
+@media (max-width: 760px) {
+  header .wrap {
+    padding: 5px 8px 2px;
+    gap: 3px 8px;
+  }
+  header .pri {
+    min-height: 38px;
+  }
+  #current {
+    flex: 1;
+    min-height: 38px;
+    padding-left: 10px;
+    justify-content: space-between;
+  }
+  .icons {
+    margin-right: 0;
+  }
+  .icons button {
+    width: 42px;
+    height: 42px;
+  }
+  #sky {
+    width: 40px;
+    height: 42px;
+  }
+  nav .wrap {
+    padding-inline: 8px;
+  }
+  nav a {
+    padding: 11px 13px 12px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .column.middle {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .column.right {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .column.left {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .wrap.build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wrap.build > section {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+}
+@media (max-width: 760px) {
+  body {
+    font-size: 15px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  .unit span {
+    top: 11px;
+  }
+  :where(main, dialog, #welcome) button {
+    min-height: 42px;
+  }
+  .key button {
+    min-height: 40px;
+  }
+  .L .ops {
+    grid-column: 1/-1;
+  }
+  .L {
+    grid-template-columns: 18px 34px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .L .ops button {
+    min-height: 40px;
+  }
+  main > .wrap {
+    padding: 10px 8px;
+    gap: 10px;
+  }
+  #welcome > .wrap {
+    padding: 10px 8px 0;
+  }
+  .workspace,
+  .column {
+    display: contents;
+  }
+  main:has(.workspace) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 8px calc(76px + env(safe-area-inset-bottom));
+  }
+  main:has(.has-out) {
+    padding-bottom: 66dvh;
+  }
+  .drawing {
+    order: 1;
+    padding-inline: 4px;
+  }
+  #palette-result {
+    transform: none !important;
+  }
+  #palette-result .kpi {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .kpi div {
+    padding: 6px 7px;
+  }
+  .kpi b {
+    font-size: 18px;
+  }
+  .kpi span {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .titlebar {
+    height: 42px;
+  }
+  .titlebar h2 button,
+  .folded .titlebar h2 button {
+    min-height: 0;
+  }
+  .tool {
+    width: 44px;
+    height: 42px;
+  }
+  .palette:not(#palette-result) {
+    display: none;
+  }
+  .palette.out:not(#palette-result) {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 8;
+    inset: auto 0 calc(58px + env(safe-area-inset-bottom));
+    max-height: 56dvh;
+    transform: none !important;
+    border-radius: 14px 14px 0 0;
+    border-width: 1px 0 0;
+    box-shadow: 0 -6px 24px #0004;
+    background: light-dark(#f2f5f2f7, #182223f7);
+    animation: rise 0.18s ease-out;
+  }
+  .palette.out .titlebar {
+    flex: none;
+  }
+  .palette.out .palette-body {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .palette.out .grip {
+    display: none;
+  }
+  .palette.out .chevron {
+    transform: none;
+  }
+  .palette.out .tabbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  #palette-charts.out .palette-body {
+    padding-top: 0;
+  }
+  #palette-charts .tabbar {
+    background: light-dark(#f2f5f2, #182223);
+    padding-top: 6px;
+  }
+  .tabbar button,
+  .layer-list button {
+    min-height: 42px;
+  }
+  #dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 9;
+    display: flex;
+    height: calc(58px + env(safe-area-inset-bottom));
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    gap: 4px;
+    background: var(--glass);
+    border-top: 1px solid var(--line);
+  }
+  #dock button {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.1;
+  }
+  #dock .symbol svg {
+    width: 20px;
+    height: 20px;
+  }
+  #dock button[aria-pressed='true'] {
+    background: var(--field);
+    color: #fff;
+  }
+  #dock button[aria-pressed='true'] .symbol {
+    color: inherit !important;
+  }
+  body[data-page='results'] .busy {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  input[type='range'] {
+    height: 40px;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    margin-top: -9.5px;
+  }
+  dialog:not(#caution, #switcher, #leaving) {
+    border-radius: 0;
+    border: 0;
+    height: 100dvh;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 24px;
+    opacity: 0;
+  }
+}
+@media (max-width: 760px) {
+  .tabpane .key {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+  .tabpane .key button {
+    flex: none;
+    max-width: 74vw;
+    line-height: 1.25;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1056,17 +1810,23 @@ button.entry-name[aria-current] {
   .busy {
     display: none !important;
   }
+  #dock {
+    display: none !important;
+  }
+  body {
+    background: none;
+  }
 }
 </style></head><body>
-<div id="ver" title="BasilWET version 15, updated 27 Dec 2026">
-  <b>v<span id="version-number">15</span></b
-  ><span class="vd"> updated 27 Dec 2026</span>
-</div>
 <header>
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDMxIiByPSI5MiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik01OTggMzM5IEEgOTIgOTIgMCAwIDEgNTk4IDUyMyBBIDEzMCAxMzAgMCAwIDAgNTk4IDMzOSBaIiBmaWxsPSIjN2NjM2UyIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvd1l6Z3pOakkyWVMwMVkyVmxMVFJtWkdNdE9HSmpaQzAwTnpsbU1UWXpaVGd6WmpFQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFLYlRVMDlZQ0Fjb1BONXlkUGxlYStrQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaE56Um1OMkV6TUMwME5ESTVMVFJtT1RrdFlUZGtNUzB6T1Rsa04yWTJaVEkxTnpsc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vMjJkb3N1NURtU3RscTE1dEpQbUdGZ0FBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZ2RBWUhuQUQydGlRVkYwdHNWeXZKVS9HR21xWi93T1g5OCt2T2JhZmZleVNrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFKZUozODlpZTBZb2Eyc1lIYXJJMXFBQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUszUXUyVkZHcGd0aXdFSTduUGkrOUtxT1BqZ2dlQ21LQUZGZEdhWU16THpaRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1Yxc1pteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pCak9ETTJNalpoTFRWalpXVXROR1prWXkwNFltTmtMVFEzT1dZeE5qTmxPRE5tTVM5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21SaE1HRTJZbUUzTFdKaE9HTXRORFJoTUMwNU5HSTBMVFprWmpjNE1UTmtPV0l5TkhKamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0IwQmdlY0FQYTJKQlVYUzJ4WEs4bFQ4WWFhcG4vQTVmM3o2ODV0cDk5N0pLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2c0TWpLUy9IcHBORXVSZEJXRGZ0NjNBR3NhQ1ZLWVJ0aE9XTlYvcklxdXcyaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZzczYmREUFkreDFqUDVEU0RSM0F2Z1F3U1dIczZydVVSeHNjY2wxQkM3OVowWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFNSXAzbkM0dUNEN3dBeVBXeWVOcTVyaHBPaVlCVmxzY20rOGZDYlh2QktBamZMZVFKMGFRaHFHY1hKMmkxcVN4aDF5Vi8yWG9iRWNlZGE2eXFPWmVFTT08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilWET</h1>
+      <div id="ver" title="BasilWET version 16, updated 27 Dec 2026">
+        <b>v<span id="version-number">16</span></b
+        ><span class="vd"> updated 27 Dec 2026</span>
+      </div>
     </div>
     <button class="pri" data-action="openSetup">Guided setup</button>
     <div class="current">
@@ -6739,7 +7499,7 @@ function warningSigns(design) {
 }
 // ---------- what this browser remembers ----------
 // set: the open set of build-ups. sets: list of saved sets. seen: the welcome note was shown. sky: weather background on or off.
-// cautionAccepted: the caution notice was accepted
+// folded: the folded palettes. cautionAccepted: the caution notice was accepted
 // current and saved: single designs, used until version 13. They are read once and left in place.
 const STORE = 'basilwet.',
   FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.
@@ -6791,6 +7551,13 @@ const state = {
   benchmark: null, // null, 'running' or a list of compared values
 
   page: 'results',
+  palettes: {
+    folded: {}, // by id, those folded on a wide screen. Kept in the browser
+    moved: {}, // by id, how far one was dragged: [x, y] in px
+    open: null, // id of the one that is out of the dock on a phone
+    chart: 'mould', // tab of the charts
+  },
+  pickedLayer: null, // index of the layer marked in the drawing
   playing: 0, // timer that plays the year, 0 while it is still
   filmDay: 0, // position in result.film shown in the section
   position: 0, // index of the assessed position shown in the charts
@@ -6809,7 +7576,8 @@ const onChange = []; // functions of the controller that run after every edit
 // options.other: another build-up is shown than before. now: recalculate without delay. labelsOnly: nothing to recalculate
 function showChange(options = {}) {
   store.set('set', state.set);
-  if (!options.labelsOnly) Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+  if (!options.labelsOnly)
+    Object.assign(state, { fixes: null, gridCheck: null, pickedLayer: null, studs: null, stale: true });
   if (options.other) {
     const kept = keptAnalysis();
     state.analysis = null;
@@ -7410,7 +8178,9 @@ const svg = (width, height, label, content, attributes = '') =>
 const swatch = (colour, text) =>
   `<span class="row" style="gap:7px"><i style="background:var(--${colour})"></i>${text}</span>`;
 
+let tipOwner = null; // the drawing whose readout is shown
 function showTip(event, html) {
+  tipOwner = event.currentTarget;
   const tip = $('tip');
   tip.innerHTML = html;
   tip.style.display = 'block';
@@ -7419,7 +8189,16 @@ function showTip(event, html) {
   tip.style.left = clamp(event.clientX + 14, 6, Math.max(6, innerWidth - w - 6)) + 'px';
   tip.style.top = (above < 4 ? event.clientY + 18 : above) + 'px';
 }
-const hideTip = () => ($('tip').style.display = 'none');
+function hideTip() {
+  tipOwner = null;
+  $('tip').style.display = 'none';
+}
+// Ends a readout as if the pointer had left its drawing, so that the line at the pointer goes too
+function dropTip() {
+  const owner = tipOwner;
+  hideTip();
+  owner?.onpointerleave?.();
+}
 // Pointer position inside an element
 function pointerIn(element, event) {
   const box = element.getBoundingClientRect();
@@ -7431,7 +8210,7 @@ function pointerIn(element, event) {
 const NICE_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
 function lineChart(id, { startMonth, series, low, high, unit = '', digits = 1, label, limit }) {
   const box = $(id);
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const W = box.clientWidth,
     H = 230,
     left = 40,
@@ -7501,7 +8280,7 @@ function lineChart(id, { startMonth, series, low, high, unit = '', digits = 1, l
 // Each day of the final year by temperature and humidity, against the limit above which mould can grow
 function growthConditionsChart() {
   const box = $('chart-growth');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const { design, result } = state.analysis,
     position = result.positions[state.position],
     model = HX.VTT[position.mouldClass],
@@ -7604,7 +8383,7 @@ function cellsByRow(result, spans, height) {
 }
 function humidityChart() {
   const box = $('chart-humidity');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const { design, result } = state.analysis,
     { film, startMonth } = result,
     W = box.clientWidth,
@@ -7665,7 +8444,7 @@ function humidityChart() {
 // Condensed water held at the end of each month
 function condensationChart() {
   const box = $('chart-condensation');
-  if (!box) return;
+  if (!box?.clientWidth) return;
   const months = state.analysis.result.monthly.hist.map(({ month, held }) => ({ month, grams: held * 1000 })),
     most = Math.max(10, ...months.map(m => m.grams)),
     W = box.clientWidth,
@@ -7851,7 +8630,7 @@ function sectionRows({ section: { rows } }, design) {
 }
 function drawStudMap() {
   const box = $('stud-map');
-  if (!box || !canDraw() || !state.analysis.result.studs) return;
+  if (!box?.clientWidth || !canDraw() || !state.analysis.result.studs) return;
   const { design, result } = state.analysis,
     { studs } = result,
     { widths, stud } = studs.section,
@@ -7929,7 +8708,7 @@ function drawDay() {
 // ---------- highest humidity by depth along the side of the stud ----------
 function studProfileChart() {
   const box = $('chart-stud');
-  if (!box || !state.analysis?.result.studs) return;
+  if (!box?.clientWidth || !state.analysis?.result.studs) return;
   const { profile } = state.analysis.result.studs,
     W = box.clientWidth,
     H = 260,
@@ -8030,7 +8809,7 @@ const CHIMNEY_MAP = { below: 0.55, above: 0.85, beside: 0.5 }; // m shown below 
 function drawChimneyMap() {
   const box = $('chimney-map'),
     effect = state.analysis && effectOf(chimney, state.analysis.result);
-  if (!box || !effect) return;
+  if (!box?.clientWidth || !effect) return;
   const { design, input, result } = state.analysis,
     { ys, zs, cells, solid, levels, reach, flue } = effect.section,
     { onPartyWall } = input.bridges.find(b => b.id === chimney.id),
@@ -8216,7 +8995,7 @@ function studBand(design, spans, y, height) {
 
 function drawSection() {
   const box = $('section-drawing');
-  if (!box || !canDraw()) return;
+  if (!box?.clientWidth || !canDraw()) return;
   const { analysis } = state,
     { design, result, input } = analysis,
     day = result.film[state.filmDay] || result.film[0],
@@ -8336,6 +9115,13 @@ function drawSection() {
     beside ? line(humidity(beside), 'd', 'stroke-dasharray="7 6"') : '',
   );
   graphs.push({ top: y, bottom: y + height, data: between });
+  if (state.page === 'results' && spans[state.pickedLayer]) {
+    const [a, b] = spans[state.pickedLayer],
+      x = Math.min(a, b - 3) - 1;
+    parts.push(
+      `<rect x="${x}" y="22" width="${Math.max(b - x + 1, 5)}" height="${y + height - 20}" rx="2" fill="var(--pick)" fill-opacity=".14" stroke="var(--pick)" stroke-width="2.5" pointer-events="none"/>`,
+    );
+  }
   const H = y + height + 22;
   parts.push(
     svgText(SECTION_LEFT, H - 4, 'Outside', 'class="m"'),
@@ -8352,6 +9138,7 @@ function drawSection() {
   );
   $('film-day-label').textContent = dateOfDay(result.startMonth, day.day);
   $('film-day').value = state.filmDay;
+  $('film-day').style.setProperty('--p', (state.filmDay / $('film-day').max) * 100 + '%');
 
   const cursor = box.querySelector('.cursor');
   box.onpointermove = event => {
@@ -8373,7 +9160,10 @@ function drawSection() {
       `<b>${escapeHtml(text)}</b><br>${formatNumber(t, 1)} °C, ${formatNumber(Math.min(f, 1) * 100)}% humidity<br>Dew point ${formatNumber(dewPointOf(t, f), 1)} °C`,
     );
   };
-  box.onpointerleave = hideTip;
+  box.onpointerleave = () => {
+    hideTip();
+    cursor.removeAttribute('d');
+  };
 }
 // ---------- lists of constructions and materials ----------
 // Shared by the library page, the picker dialog and the guided setup.
@@ -8581,7 +9371,39 @@ function libraryPage() {
     ${libraryList()}
   </section></div>`;
 }
-// ---------- results page ----------
+// ---------- palettes: panels round the drawing, as in basilcad ----------
+// On a phone they are tabs of a dock at the bottom edge, and one at a time slides out.
+const symbol = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+// By id: title, short name in the dock of a phone, symbol
+const PALETTES = {
+  result: ['Result', 'Result', 'M12 3l9.5 17h-19zM12 10v4M12 17v.1'],
+  layers: ['Layers', 'Layers', 'M12 3l9 4.5-9 4.5-9-4.500zM3 12l9 4.5 9-4.500M3 16.500L12 21l9-4.5'],
+  checks: ['Checks', 'Checks', 'M4 6l2 2 3-4M4 13l2 2 3-4M4 20l2 1 3-4M13 6h7M13 13h7M13 19h7'],
+  charts: ['Charts', 'Charts', 'M3 3v18h18M7 15l4-5 3 3 6-7'],
+  fixes: [
+    'What would help',
+    'Improve',
+    'M14 6a4.5 4.5 0 0 1 6-1l-3 3 2 2 3-3a4.5 4.5 0 0 1-6 6L8 21l-3-3 8-8a4.5 4.5 0 0 1 1-4z',
+  ],
+  studs: ['Along the studs', 'Studs', 'M4 4h16v16H4zM9 4v16M15 4v16'],
+  chimney: ['Around the chimney stack', 'Chimney', 'M7 21V8h10v13M5 8h14V5H5zM10 5V2M14 5V2'],
+};
+const isPhone = () => matchMedia('(max-width: 760px)').matches;
+
+function palette(id, body, { title = PALETTES[id][0], tools = '' } = {}) {
+  const at = state.palettes.moved[id],
+    classes = ['palette', state.palettes.folded[id] && 'folded', at && 'moved', state.palettes.open === id && 'out']
+      .filter(Boolean)
+      .join(' ');
+  return `<div class="${classes}" id="palette-${id}" data-palette="${id}"${at ? ` style="transform:translate(${at.join('px,')}px)"` : ''}>
+    <div class="titlebar"><h2><button data-action="foldPalette" data-value="${id}" aria-expanded="${!state.palettes.folded[id]}"><i class="grip"></i><span class="symbol">${symbol(PALETTES[id][2])}</span>${title}<span class="chevron">${symbol('M6 9l6 6 6-6')}</span></button></h2>${tools}</div>
+    <div class="palette-body">${body}</div></div>`;
+}
+// The palettes as tabs along the bottom of a phone, as basilcad parks its palettes at an edge
+function dock(ids) {
+  return `<div id="dock" role="toolbar" aria-label="Palettes">${ids.map(id => `<button data-action="dockPalette" data-value="${id}" aria-pressed="${state.palettes.open === id}"><span class="symbol">${symbol(PALETTES[id][2])}</span>${PALETTES[id][1]}</button>`).join('')}</div>`;
+}
+// ---------- results page: the section is the drawing, with palettes round it ----------
 const STATUS_WORDS = { ok: 'Pass', warn: 'Needs attention', fail: 'High risk' };
 const figure = (value, text) => `<div><b>${value}</b><span>${text}</span></div>`;
 const isLoadedWeather = design => design.conditions.useWeatherFile && !!state.weatherFile;
@@ -8603,54 +9425,28 @@ function placeSummary(design) {
     .map(text => text + '.')
     .join(' ');
 }
-function verdict({ design, result, judgement: j }) {
+function resultBody({ design, result, judgement: j }) {
   const surface = result.positions.find(p => p.kind === 'surface'),
-    waiting = state.studs === 'running',
-    advice =
-      (j.status === 'ok' ? '' : ' See what would help below.') +
-      (waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : '');
-  return `<div id="verdict"><div class="wrap">
-    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
-    <div class="kpi">
-      ${figure(formatNumber(j.mouldIndex, 1), 'Highest mould index, 0 to 6')}
-      ${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}
-      ${
-        j.timberMoisture == null
-          ? figure(formatNumber(Math.max(...finalYear(surface.RH))) + '%', 'Highest humidity at the room surface')
-          : figure(formatNumber(j.timberMoisture) + '%', 'Wettest timber, by mass')
-      }
-      ${figure(result.years, 'Years simulated, hour by hour')}
-    </div>
-  </div></div>`;
+    waiting = state.studs === 'running';
+  return `<div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div>
+    <p class="headline">${escapeHtml(j.headline)}</p><p class="detail">${escapeHtml(j.detail)}${waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : ''}</p>
+    <div class="kpi">${figure(formatNumber(j.mouldIndex, 1), 'Mould index, 0 to 6')}${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}${
+      j.timberMoisture == null
+        ? figure(formatNumber(Math.max(...finalYear(surface.RH))) + '%', 'Peak humidity, room surface')
+        : figure(formatNumber(j.timberMoisture) + '%', 'Wettest timber, by mass')
+    }${figure(result.years, 'Years, hour by hour')}</div>`;
 }
-function layerList(design) {
+function layersBody(design) {
   let number = 0;
-  const items = design.layers.map(l => {
+  const rows = design.layers.map((l, i) => {
     const m = material(l.id, design),
-      name = escapeHtml(m.name);
-    if (m.mem) {
-      const sd = typeof m.sd === 'number' ? `sd ${formatNumber(m.sd, m.sd < 1 ? 2 : 0)} m` : 'variable sd';
-      return `<li><b style="background:none;color:inherit">┆</b><span>${name}</span><span>${sd}</span></li>`;
-    }
-    number++;
-    return `<li><b>${number}</b><span>${name}${l.airChanges ? ', ventilated' : ''}</span><span>${formatNumber(l.d, l.d % 1 ? 1 : 0)} mm</span></li>`;
+      picked = state.pickedLayer === i,
+      sample = m.mem ? '<i class="membrane"></i>' : `<i style="background:${materialColour(m)}"></i>`,
+      size = m.mem ? (typeof m.sd === 'number' ? `sd ${formatNumber(m.sd, m.sd < 1 ? 2 : 0)} m` : 'variable sd') : `${formatNumber(l.d, l.d % 1 ? 1 : 0)} mm`, // prettier-ignore
+      facts = m.mem ? 'Membrane' : m.air ? 'Air layer' : `λ ${m.k} W/mK, μ ${vapourText(m.mu)}`;
+    return `<li><button data-action="pickLayer" data-value="${i}" aria-pressed="${picked}"><b>${m.mem ? '' : ++number}</b>${sample}<span>${escapeHtml(m.name)}${l.airChanges ? ', ventilated' : ''}${picked ? `<small>${facts}</small>` : ''}</span><em>${size}</em></button></li>`;
   });
-  return `<ol class="lay">${items.join('')}</ol>`;
-}
-function sectionPanel({ design }) {
-  return `<section>
-    ${heading(escapeHtml(design.name), escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. ')))}
-    <div class="pic">
-      <div>
-        ${sectionFigure(state.analysis)}
-      </div>
-      <div>
-        <h3>Outside to room</h3>
-        ${layerList(design)}
-        <p class="note" style="margin-top:10px">Where the dew point line touches the temperature line, water condenses. Red dots mark it. Above 80% humidity for weeks on end, mould can start.</p>
-      </div>
-    </div>
-  </section>`;
+  return `<div class="end">Outside</div><ol class="layer-list">${rows.join('')}</ol><div class="end">Room</div>`;
 }
 const checkList = checks =>
   checks
@@ -8660,66 +9456,42 @@ const checkList = checks =>
     )
     .join('');
 
-function mouldPanel({ design }) {
-  const positions = shownPositions().map(
-    ({ position, index }, i) =>
-      `<button data-action="selectPosition" data-value="${index}" aria-pressed="${index === state.position}"><i style="background:var(--${SERIES_COLOURS[i]})"></i>${escapeHtml(placeTitle(position, design))}, ${formatNumber(position.maxFinalYear, 1)}</button>`,
-  );
-  const meanings = MOULD_INDEX.map((text, i) => `<tr><td class="n" style="width:40px">${i}</td><td>${text}</td></tr>`);
-  return `<section>
-    ${heading('Mould growth over time', 'VTT mould index for each assessed position. Choose a position to follow it through the charts.')}
-    <div class="key">${positions.join('')}</div>
-    <div id="chart-mould"></div>
-    <details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>
-  </section>`;
-}
 const humidityKey = () =>
   `<div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>`;
-function conditionsPanels() {
-  return `<div class="two">
-    <section>
-      <div class="head"><h2>Mould growth conditions</h2><p id="chart-growth-text"></p></div>
-      <div id="chart-growth"></div>
-    </section>
-    <section>
-      ${heading('Humidity through the year', 'Outside is at the top, the room at the bottom. Tap a date to show it in the section.')}
-      ${humidityKey()}
-      <div id="chart-humidity"></div>
-    </section>
-  </div>`;
+const chartKey = items => `<div class="key">${items.map(([colour, text]) => swatch(colour, text)).join('')}</div>`;
+function chartViews({ design, input, result }) {
+  const dry = result.monthly.peak * 1000 < 1,
+    say = text => `<p class="chart-note">${text}</p>`,
+    positions = `<div class="key">${shownPositions()
+      .map(
+        ({ position, index }, i) =>
+          `<button data-action="selectPosition" data-value="${index}" aria-pressed="${index === state.position}"><i style="background:var(--${SERIES_COLOURS[i]})"></i>${escapeHtml(placeTitle(position, design))}, ${formatNumber(position.maxFinalYear, 1)}</button>`,
+      )
+      .join('')}</div>`,
+    meanings = MOULD_INDEX.map((text, i) => `<tr><td class="n" style="width:40px">${i}</td><td>${text}</td></tr>`);
+  return {
+    mould: ['Mould', say('VTT mould index at each position. Choose one to follow it through the charts.') + positions + `<div id="chart-mould"></div><details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>`], // prettier-ignore
+    growth: [
+      'Growth zone',
+      `<p class="chart-note" id="chart-growth-text"></p>${positions}<div id="chart-growth"></div>`,
+    ],
+    humidity: ['Humidity', say('Outside is at the top, the room at the bottom. Tap a date to show it in the section.') + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
+    water: ['Water', say('Water held in the construction. A level or falling yearly cycle is healthy.') + '<div id="chart-water"></div>'], // prettier-ignore
+    ...(result.timber.length && {
+      timber: ['Timber', say('Wettest 10 mm of the timber, by mass.') + chartKey(result.timber.map((t, i) => [SERIES_COLOURS[i], escapeHtml(capitalise(timberName(t, design)))])) + '<div id="chart-timber"></div>'], // prettier-ignore
+    }),
+    air: ['Air', say('Air humidity in the final year.') + chartKey([['s2', 'Room'], ['s1', input.outside === 'ground' ? 'Ground' : 'Outside']]) + '<div id="chart-air"></div>'], // prettier-ignore
+    dew: ['Dew point', say(dry ? 'No interstitial condensation in any month by BS EN ISO 13788.' : 'Condensed water held inside the construction at the end of each month, g/m².') + (dry ? '' : '<div id="chart-condensation"></div>')], // prettier-ignore
+  };
 }
-function timberPanel({ design, result: { timber } }) {
-  if (!timber.length) return '';
-  const names = timber.map(t => escapeHtml(capitalise(timberName(t, design)))),
-    several = names.length > 1,
-    key = `<div class="key">${names.map((name, i) => swatch(SERIES_COLOURS[i], name)).join('')}</div>`;
-  return `<section>
-    ${heading('Timber moisture', `Wettest 10 mm of the timber, by mass.${several ? '' : ` ${names[0]}.`}`)}
-    ${several ? key : ''}
-    <div id="chart-timber"></div>
-  </section>`;
+function chartsBody(analysis) {
+  const views = chartViews(analysis);
+  if (!views[state.palettes.chart]) state.palettes.chart = 'mould';
+  const tabs = Object.entries(views).map(
+    ([key, [name]]) => `<button role="tab" data-action="showChart" data-value="${key}" aria-selected="${key === state.palettes.chart}">${name}</button>`, // prettier-ignore
+  );
+  return `<div class="tabbar" role="tablist" aria-label="Charts">${tabs.join('')}</div><div class="tabpane" role="tabpanel">${views[state.palettes.chart][1]}</div>`;
 }
-function waterPanels(analysis) {
-  const { input, result } = analysis,
-    dry = result.monthly.peak * 1000 < 1;
-  return `<div class="two">
-    <section>
-      ${heading('Water held in the construction', 'A level or falling yearly cycle is healthy.')}
-      <div id="chart-water"></div>
-    </section>
-    ${timberPanel(analysis)}
-    <section>
-      ${heading('Air humidity, final year')}
-      <div class="key">${swatch('s2', 'Room')}${swatch('s1', input.outside === 'ground' ? 'Ground' : 'Outside')}</div>
-      <div id="chart-air"></div>
-    </section>
-    <section>
-      ${heading('Monthly dew-point check', dry ? 'No interstitial condensation in any month by BS EN ISO 13788.' : 'Condensed water held inside the construction at the end of each month, g/m².')}
-      ${dry ? '' : '<div id="chart-condensation"></div>'}
-    </section>
-  </div>`;
-}
-
 // Panel that offers to simulate changes to the design
 function fixesPanel() {
   const { fixes, analysis } = state,
@@ -8747,20 +9519,24 @@ function fixesPanel() {
   </table></div>`;
 }
 
+const drawingPanel = analysis => {
+  const { design } = analysis;
+  return `<div class="drawing" id="drawing"><h2>${escapeHtml(design.name)}</h2><p>${escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. '))}</p>${sectionFigure(analysis)}</div>`;
+};
 function resultsPage() {
   const { analysis } = state;
-  if (!analysis) return '<section class="wrap"><p>Running the first calculation…</p></section>';
-  return `${verdict(analysis)}
-  <div class="wrap">
-    ${sectionPanel(analysis)}
-    <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
-    <section id="fixes">${fixesPanel()}</section>
-    ${studPanel(analysis)}
-    ${chimneyPanel(analysis)}
-    ${mouldPanel(analysis)}
-    ${conditionsPanels()}
-    ${waterPanels(analysis)}
-  </div>`;
+  if (!analysis) return '<p class="waiting">Running the first calculation…</p>';
+  const { design } = analysis,
+    studs = studPanel(analysis),
+    stack = chimneyPanel(analysis),
+    edit = `<a class="tool" href="#build" title="Edit the layers" aria-label="Edit the layers">${symbol('M4 20l1-4.500L16 4.500l3.5 3.500L8.5 19z')}</a>`,
+    ids = ['layers', 'checks', 'charts', 'fixes', studs && 'studs', stack && 'chimney'].filter(Boolean);
+  if (!ids.includes(state.palettes.open)) state.palettes.open = null;
+  return `<div class="workspace${state.palettes.open ? ' has-out' : ''}">
+    <div class="column left">${palette('layers', layersBody(design), { tools: edit })}${palette('fixes', `<div id="fixes">${fixesPanel()}</div>`)}</div>
+    <div class="column middle">${drawingPanel(analysis)}${palette('charts', chartsBody(analysis))}${studs && palette('studs', studs, { title: `Along the ${studName(design)}s` })}${stack && palette('chimney', stack)}</div>
+    <div class="column right">${palette('result', resultBody(analysis))}${palette('checks', `<div class="chk">${checkList(analysis.judgement.checks)}</div>`)}</div>
+  </div>${dock(ids)}`;
 }
 // ---------- build-up page ----------
 const AIR_CHANGE_OPTIONS = [
@@ -8857,9 +9633,9 @@ function buildUpPage() {
     outsideGap = 0.18; // resistance shown for the air layers among them, m2K/W
   const layers = design.layers.map((_, i) => layerRow(design, i, wall.layers[i - counted]?.R ?? outsideGap)),
     bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
-  return `<div class="wrap">
+  return `<div class="wrap build">
     <section>
-      ${heading('Build-up', 'List the layers from outside to room. Swap a layer to change its material or its place. Everything recalculates as you type.')}
+      ${heading('Layers', 'List the layers from outside to room. Everything recalculates as you type.')}
       <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
       <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
       <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
@@ -9650,13 +10426,18 @@ const PAGES = {
 };
 // Draws the page again and puts the cursor back into the field that was in use.
 function render() {
+  dropTip(); // what it belongs to is drawn again
   const active = document.activeElement,
     fieldId = $('main').contains(active) && active.id,
-    caret = active?.selectionStart;
+    caret = active?.selectionStart,
+    bodies = () => [...document.querySelectorAll('.palette-body, .tabbar')],
+    scrolls = bodies().map(b => [b.scrollTop, b.scrollLeft]);
   $('nav').innerHTML = Object.entries(PAGES)
     .map(([key, { name }]) => `<a href="#${key}"${key === state.page ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('');
   $('main').innerHTML = PAGES[state.page].draw();
+  document.body.dataset.page = state.page;
+  bodies().forEach((b, i) => scrolls[i] && ([b.scrollTop, b.scrollLeft] = scrolls[i]));
   $('current-place').textContent = placeLabel(state.design);
   $('current-name').textContent = state.design.name;
   $('current').title = fullTitle(state.design);
@@ -9960,6 +10741,80 @@ const reportFile = analysis => `<!DOCTYPE html>
 ${reportBody(analysis)}
 <p class="note">Produced with BasilWET version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
 </html>`;
+function showDrawing() {
+  scrollTo({
+    top: $('drawing').getBoundingClientRect().top + scrollY - document.querySelector('nav').offsetHeight - 8,
+  });
+}
+// ---------- what the palettes do ----------
+const PALETTE_ACTIONS = {
+  foldPalette(id) {
+    if (isPhone() && id !== 'result') return PALETTE_ACTIONS.dockPalette(id);
+    state.palettes.folded[id] = !state.palettes.folded[id];
+    store.set('folded', state.palettes.folded);
+    const box = $('palette-' + id);
+    box.classList.toggle('folded', state.palettes.folded[id]);
+    box.querySelector('[data-action=foldPalette]').setAttribute('aria-expanded', !state.palettes.folded[id]);
+    drawCharts();
+  },
+  dockPalette(id) {
+    state.palettes.open = state.palettes.open === id ? null : id;
+    for (const box of document.querySelectorAll('.palette'))
+      box.classList.toggle('out', box.dataset.palette === state.palettes.open);
+    for (const tab of $('dock').children) tab.setAttribute('aria-pressed', tab.dataset.value === state.palettes.open);
+    document.querySelector('.workspace').classList.toggle('has-out', !!state.palettes.open);
+    if (state.palettes.open) $('palette-' + id).querySelector('.palette-body').scrollTop = 0;
+    if (state.palettes.open === 'layers') showDrawing();
+    drawCharts();
+  },
+  showChart(key) {
+    state.palettes.chart = key;
+    const body = $('palette-charts').querySelector('.palette-body'),
+      from = body.querySelector('.tabbar').scrollLeft;
+    body.innerHTML = chartsBody(state.analysis);
+    const bar = body.querySelector('.tabbar'),
+      tab = bar.querySelector('[aria-selected=true]');
+    bar.scrollLeft = from;
+    bar.scrollLeft +=
+      Math.max(0, tab.offsetLeft + tab.offsetWidth + 24 - bar.scrollLeft - bar.clientWidth) -
+      Math.max(0, bar.scrollLeft - tab.offsetLeft + 24);
+    tab.focus({ preventScroll: true });
+    drawCharts();
+  },
+  pickLayer(index) {
+    state.pickedLayer = state.pickedLayer === +index ? null : +index;
+    $('palette-layers').querySelector('.palette-body').innerHTML = layersBody(state.analysis.design);
+    $('palette-layers').querySelector(`[data-value="${index}"][data-action=pickLayer]`).focus({ preventScroll: true });
+    drawSection();
+  },
+};
+// A palette is dragged by its title bar, with a mouse or pen on a wide screen
+let drag = null,
+  dragged = false;
+document.addEventListener('pointerdown', event => {
+  dragged = false;
+  const bar = event.target.closest('.workspace .titlebar');
+  if (!bar || event.button || event.pointerType === 'touch' || isPhone() || event.target.closest('a')) return;
+  const box = bar.parentNode,
+    [x, y] = state.palettes.moved[box.dataset.palette] || [0, 0];
+  drag = { box, x: event.clientX - x, y: event.clientY - y, fromX: event.clientX, fromY: event.clientY };
+});
+document.addEventListener('pointermove', event => {
+  if (!drag || (!dragged && Math.hypot(event.clientX - drag.fromX, event.clientY - drag.fromY) < 4)) return;
+  dragged = true;
+  const at = (state.palettes.moved[drag.box.dataset.palette] = [event.clientX - drag.x, event.clientY - drag.y]);
+  drag.box.classList.add('moved');
+  drag.box.style.transform = `translate(${at.join('px,')}px)`;
+});
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => (drag = null));
+document.addEventListener(
+  'click',
+  event => {
+    if (dragged && event.target.closest('.titlebar')) event.stopPropagation();
+    dragged = false;
+  },
+  true,
+);
 // ---------- what the buttons do ----------
 function showPage(name) {
   state.page = Object.hasOwn(PAGES, name) ? name : 'results';
@@ -9971,6 +10826,7 @@ function showPage(name) {
     }
   }
   render();
+  $('nav').querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function showResultsFromTop() {
   showPage('results');
@@ -10131,6 +10987,7 @@ const ACTIONS = {
   },
 
   // results
+  ...PALETTE_ACTIONS,
   togglePlay,
   selectPosition(index) {
     const y = scrollY;
@@ -10380,7 +11237,15 @@ document.addEventListener('keydown', event => {
   if (event.shiftKey) redo();
   else undo();
 });
-addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+addEventListener('hashchange', () => {
+  showPage(location.hash.slice(1));
+  scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); // to the top of the page, under the tabs
+});
+// A readout goes once its chart scrolls, or something else is touched. A finger sends no pointerleave when a chart is replaced under it.
+addEventListener('scroll', dropTip, { capture: true, passive: true });
+addEventListener('pointercancel', dropTip);
+addEventListener('pointerdown', ({ target }) => !tipOwner?.contains(target) && dropTip());
+matchMedia('(max-width: 760px)').addEventListener('change', render); // charts of palettes in the dock are drawn when they open
 
 // ---------- redraw when the width or the theme changes ----------
 let drawnWidth = 0;
@@ -10419,6 +11284,7 @@ function start(kept) {
   const isUsed = kept?.set || kept?.design || store.get('set', null) || store.get('current', null),
     isFirstVisit = !isUsed && !store.get('seen', 0);
   state.set = firstSet(kept);
+  state.palettes.folded = store.get('folded', {});
   showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {

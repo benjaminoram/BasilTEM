@@ -91,6 +91,7 @@ mw35|Mineral wool, 0.035|Insulation|30|0.035|1030|1|1|0.8|45|0|0.98|2|i|I
 mw40|Mineral wool roll, 0.040|Insulation|15|0.040|1030|1|1|0.6|45|0|0.98|2|i|I
 mw44|Loft roll, 0.044|Insulation|12|0.044|1030|1|1|0.5|45|0|0.98|2|i|I
 rw38|Rock wool slab, dense 0.037|Insulation|110|0.037|1030|1|1|1.5|45|0|0.95|2|i|I
+rw35r|Rock wool rainscreen slab, 0.035|Insulation|50|0.035|1030|1|1|1|45|0|0.97|2|i|P
 mwb|Blown mineral wool, cavity|Insulation|25|0.036|1030|1|1|0.8|45|0|0.98|2|i|I
 eps38|EPS, white 0.038|Insulation|15|0.038|1450|60|60|0.5|20|0|0.97|2|i|I
 eps31|EPS, graphite 0.031|Insulation|15|0.031|1450|60|60|0.5|20|0|0.97|2|i|I
@@ -125,6 +126,9 @@ tile_c|Clay roof tile|Roofing and cladding|2000|1.00|800|40|30|8|200|0.03|0.25|2
 tile_k|Concrete roof tile|Roofing and cladding|2100|1.50|1000|100|60|40|150|0.008|0.18|2|m|I
 tile_s|Slate roof covering|Roofing and cladding|2400|2.20|1000|1000|800|4|15|0.001|0.03|3|m|I
 thatch|Thatch (water reed)|Roofing and cladding|190|0.090|1800|3|2|20|200|0.001|0.80|1|h|P
+acm|Aluminium composite panel, mineral core|Roofing and cladding|1900|0.44|1000|1000000|1000000|0.1|1|0|0.001|3|x|P
+hpl|High-pressure laminate panel (HPL)|Roofing and cladding|1400|0.30|1500|200|150|20|70|0.0005|0.08|2||P
+terra|Terracotta rainscreen panel|Roofing and cladding|2000|1.00|800|40|30|8|150|0.02|0.20|2|m|P
 bit|Bitumen felt|Roofing and cladding|1100|0.23|1000|50000|50000|0.5|3|0|0.01|3|x|I
 asph|Mastic asphalt|Roofing and cladding|2100|0.70|1000|50000|50000|0.5|3|0|0.01|3|x|I
 epdm|EPDM membrane|Roofing and cladding|1200|0.25|1000|60000|60000|0.5|3|0|0.01|3|x|P
@@ -224,6 +228,23 @@ w_clad|Built-up steel cladding|wall|Steel and panel walls|steel:0.7,mw40:180,vcl
 w_cont|Shipping container, spray foam lined|wall|Steel and panel walls|steel:2,spf_c:75,gyp:12.5|q50=5|Closed-cell foam bonded straight to the steel.
 w_cont_mw|Shipping container, mineral wool lined|wall|Steel and panel walls|steel:2,mw35:75*,vcl_pe:0,ply:12|q50=7,frame=.1|Condensation runs down the steel unless the vapour layer is perfect.
 w_curt|Curtain wall spandrel panel|wall|Steel and panel walls|glass:8,air:20,rw38:120,steel:1.5,gyp:12.5|q50=3|Opaque spandrel with a steel back pan.
+w_rs_tf|Timber frame, fibre cement rainscreen on battens|wall|Rainscreen walls|fcb:8,air:38~50,brm:0,osb:9,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.15|Panels on vertical battens with a drained and ventilated cavity. No brackets.
+w_rs_tf_pir|Timber frame, insulated sheathing, HPL rainscreen|wall|Rainscreen walls|hpl:8,air:38~50,brm:0,wf_sark:60,osb:9,mw35:140*,vcl_pe:0,gyp:12.5|q50=3,frame=.15|Wood fibre outside the frame keeps the OSB warmer. Battens are screwed through it.
+w_rs_zinc|Timber frame, zinc rainscreen on boards|wall|Rainscreen walls|zinc:0.8,sarking:18,air:50~50,brm:0,osb:9,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.15|Standing-seam zinc on boards, with the ventilated cavity behind the boards.
+w_rs_block|Block wall, rainscreen on battens, wool between|wall|Rainscreen walls|fcb:8,air:38~50,brm:0,rw35r:100*,block_dense:215,gyp:12.5|q50=5,frame=.1|Timber battens fixed to the block with insulation between them. They bridge the wool.
+w_rs_steel|Composite steel panel, rainscreen on rails|wall|Rainscreen walls|acm:4,air:50~50,steel:0.6,pir:120,steel:0.5|q50=3|Rails fix to the outer steel skin only, so no brackets pass through the insulation.
+w_hh_conc|Concrete, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:180,conc_r:200,gyp:12.5|q50=3,bk=alu_c,bn=2|The common new-build detail. The brackets add a large share of the heat loss.
+w_hh_conc_ss|Concrete, aluminium panels, stainless brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:180,conc_r:200,gyp:12.5|q50=3,bk=ss,bn=2|The same wall with stainless steel brackets, which conduct far less heat.
+w_hh_conc_tb|Concrete, terracotta, thermally broken brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:200,conc_r:200,gyp:12.5|q50=3,bk=tb,bn=2|Polymer or composite brackets. Check their fire and load ratings with the supplier.
+w_hh_block|Dense block, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:150,block_dense:215,gyp:12.5|q50=5,bk=alu_m,bn=2|Blockwork inner leaf. Brackets into block lose less heat than into dense concrete.
+w_hh_sfs|Steel frame infill, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:120,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=alu_m,bn=2|Light steel framing with sheathing board. Brackets must land on the studs.
+w_hh_sfs_ss|Steel frame infill, terracotta, stainless brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:150,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=ss,bn=2.5|Heavier cladding needs closer brackets.
+w_hh_sfs_warm|Steel frame infill, all insulation outside|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:200,vcl_pe:0,gyp_sh:12.5,air:100,gyp:12.5|q50=3,bk=ss,bn=2|Empty stud zone kept warm. Vapour control sits on the sheathing.
+w_hh_clt|CLT, timber cladding, stainless brackets|wall|Rainscreen on helping hand brackets|larch:21,air:50~50,brm:0,rw35r:180,clt:100,gyp_f:15|q50=2,bk=ss,bn=2|Structure stays warm. Check the fire rules for combustible walls on taller buildings.
+w_hh_brick|Solid brick overclad, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:120,brick_soft:215,pl_lime:15|q50=6,bk=alu_m,bn=2|Retrofit that keeps rain off the old brick. Test the fixings in weak masonry.
+w_hh_tower|1960s concrete panel, overclad|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:150,conc_r:180,pl_gyp:10|q50=5,bk=ss,bn=2.5|Tower block retrofit with non-combustible wool and stainless brackets.
+w_hh_nofines|No-fines concrete, overclad|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:120,pl_cl:20,no_fines:250,pl_gyp:13|q50=6,bk=alu_m,bn=2|System-built housing, overclad with the old render left in place.
+w_hh_stone|Concrete, granite panels, large aluminium brackets|wall|Rainscreen on helping hand brackets|granite:30,air:50~50,brm:0,rw35r:200,conc_r:200,gyp:12.5|q50=3,bk=alu_l,bn=2|Heavy stone needs large brackets, which lose the most heat.
 w_log|Solid log wall|wall|Timber and natural walls|log:220|q50=8,coat=wood|Joints between logs leak air. They are not part of this model.
 w_cabin|Garden room / cabin, 95 mm|wall|Timber and natural walls|larch:19,air:25~30,brm:0,osb:11,pir_f:50*,vcl_pe:0,gyp:12.5|q50=8,frame=.15|Garden office with partial-fill PIR.
 w_park|Park home or static caravan wall|wall|Timber and natural walls|ply:9,mw40:50*,vcl_pe:0,ply:4|q50=12,frame=.2,coat=wood|Thin insulated wall with a painted ply face.
@@ -315,6 +336,18 @@ const RAIN = { no: ['Protected from rain', 0, 0, 'Deep eaves, porch, balcony abo
 const ORI = { S: ['South', 0], SW: ['South-west', 45], W: ['West', 90], NW: ['North-west', 135], N: ['North', 180], NE: ['North-east', -135], E: ['East', -90], SE: ['South-east', -45] };
 const SOLAR = { light: ['Light', .3], mid: ['Medium, such as red brick', .6], dark: ['Dark, such as slate or felt', .8], shade: ['Always shaded', .05] };
 const AIRT = { 1: 'Very airtight, tested (q50 = 1)', 3: 'Good new build (q50 = 3)', 5: 'Typical new build (q50 = 5)', 7: 'Average (q50 = 7)', 10: 'Leaky older building (q50 = 10)', 15: 'Very draughty (q50 = 15)' };
+// Cladding brackets ("helping hand"): name, point thermal transmittance chi W/K, hint. BR 443 (2019) clause 4.8.5: U = U0 + n chi, or U0 + 0.30 when unknown.
+// Aluminium and stainless: published manufacturer results on concrete (Hilti MFT). Brick, block or framed wall: URSA rainscreen tables, 0.036 W/K. Large and polymer types: published ranges.
+const BRK = {
+  none: ['No brackets through the insulation', 0, 'Choose this for battens or rails that stay outside the insulation.'],
+  alu_c: ['Aluminium with isolator pad, on concrete', .064, 'Medium bracket fixed to dense concrete.'],
+  alu_l: ['Aluminium, large, on concrete', .108, 'Large load-bearing bracket for heavy cladding.'],
+  alu_m: ['Aluminium with isolator pad, on brick, block or frame', .036, 'Walls that conduct less heat than concrete.'],
+  ss: ['Stainless steel', .017, 'Conducts about a tenth as much as aluminium.'],
+  tb: ['Polymer or composite, thermally broken', .0035, 'Confirm the value with the supplier.'],
+  unk: ['Not known, use the BR 443 default', 0, 'Adds 0.30 W/m²K to the U-value, as BR 443 asks when no calculation exists. This is severe on purpose.'],
+  own: ['Own value from the supplier', .03, 'Use a 3D calculation to BS EN ISO 10211 for your wall and insulation thickness.']
+};
 const JUNC = [['Plain wall only, no weak spot', 0], ['Behind a wardrobe or sofa on an outside wall', -1], ['Well-designed new junction', .85], ['UK design target for homes', .75], ['Corner of an uninsulated cavity wall', .62], ['Unlined window reveal in an insulated solid wall', .55], ['Concrete lintel or balcony slab passing through', .5], ['Corner of an uninsulated solid wall', .45]];
 const FIN = { std: ['Emulsion paint', .1, 1], open: ['Mineral or clay paint', .02, 2], paper: ['Wallpaper', .15, 0], vinyl: ['Vinyl wallpaper', 2, 0], gloss: ['Gloss or oil paint', 3, 1], tiles: ['Ceramic tiles', 2, 3], bare: ['No coating', 0, 3] };
 const COAT = { none: ['Bare or as built', 1, 0], paint: ['Masonry paint', .15, .1], cream: ['Water-repellent cream', .1, .02], wood: ['Exterior wood paint or stain', .015, .5] };

@@ -243,6 +243,31 @@ function setupLayers(des) {
   });
   return { layers: out, vent };
 }
+// Cladding brackets that pass through the outer insulation (BR 443 clause 4.8.5: U = U0 + n chi).
+function bracketZone(layers) { // first and last insulation layer the bracket crosses, or null
+  let v = -1; layers.forEach((L, i) => { if (L.m.air && L.vent > 0) v = i; }); let a = -1, b = -1;
+  for (let i = v + 1; i < layers.length; i++) { const L = layers[i]; if (L.m.ins && !L.br) { if (a < 0) a = i; b = i; } else if (a >= 0 && !L.m.mem) break; else if (a < 0 && L.m.ins) break; }
+  return a < 0 ? null : { a, b, v };
+}
+// Drop of the temperature factor on the room surface right behind one bracket. Axisymmetric steady conduction through the
+// layers inside the bracket foot, scaled so that the extra heat flow from the room equals chi. Returns null for insulated
+// frames: the studs spread the heat in a way that this simple shape cannot show.
+function bracketDrop(layers, z, chi, n, Rout) {
+  if (layers.slice(z.b + 1).some(L => L.m.ins)) return null;
+  const pad = .05, nr = 26, Rm = Math.max(1 / Math.sqrt(Math.PI * Math.max(n, .2)), .15), r = [0, pad / 3, pad * 2 / 3, pad]; for (let j = 1; j <= nr - 3; j++) r.push(pad * Math.pow(Rm / pad, j / (nr - 3)));
+  const zs = []; layers.slice(z.b + 1).forEach(L => { if (L.m.mem) return; const d = L.d / 1000, c = Math.max(1, Math.min(6, Math.ceil(d / .02))); for (let i = 0; i < c; i++) zs.push({ d: d / c, k: L.m.k }); });
+  const nz = zs.length; if (!nz) return 0; const N = nr * nz, w = nz, A = Array.from({ length: N }, () => new Float64Array(2 * w + 1)), q = new Float64Array(N), hi = 1 / .25, he = 1 / Rout, id = (i, j) => i * nz + j, K = (i, j) => zs[j].k;
+  const link = (a, b, g) => { A[a][w] += g; A[b][w] += g; A[a][w + b - a] -= g; A[b][w + a - b] -= g; };
+  for (let i = 0; i < nr; i++) { const area = Math.PI * (r[i + 1] ** 2 - r[i] ** 2); for (let j = 0; j < nz; j++) {
+    const c = id(i, j); if (j < nz - 1) link(c, id(i, j + 1), area / (zs[j].d / 2 / K(i, j) + zs[j + 1].d / 2 / K(i, j + 1)));
+    if (i < nr - 1) { const m = (r[i] + r[i + 1]) / 2, p = (r[i + 1] + r[i + 2]) / 2, lg = (x, y) => Math.log(y / Math.max(x, 1e-4)); link(c, id(i + 1, j), 2 * Math.PI * zs[j].d / (lg(m, r[i + 1]) / K(i, j) + lg(r[i + 1], p) / K(i + 1, j))); }
+    if (j === 0) { A[c][w] += area / (zs[0].d / 2 / K(i, 0) + 1 / he); if (r[i + 1] <= pad + 1e-9) q[c] = area / (Math.PI * pad * pad); }
+    if (j === nz - 1) A[c][w] += area / (zs[j].d / 2 / K(i, j) + 1 / hi); } }
+  for (let c = 0; c < N; c++) for (let k = 1; k <= w && c + k < N; k++) { const f = A[c + k][w - k] / A[c][w]; if (!f) continue; for (let m = 0; m <= w; m++) A[c + k][w - k + m] -= f * A[c][w + m]; q[c + k] -= f * q[c]; }
+  for (let c = N - 1; c >= 0; c--) { for (let k = 1; k <= w && c + k < N; k++) q[c] -= A[c][w + k] * q[c + k]; q[c] /= A[c][w]; }
+  let flow = 0, top = 0; for (let i = 0; i < nr; i++) { const t = q[id(i, nz - 1)], ts = t / hi / (zs[nz - 1].d / 2 / K(i, nz - 1) + 1 / hi); if (i === 0) top = ts; flow += Math.PI * (r[i + 1] ** 2 - r[i] ** 2) * hi * ts; }
+  return top * chi / flow;
+}
 function steady(des) { // resistances and U-value, ISO 6946
   const { layers, vent } = setupLayers(des), Rsi = RSI[des.flow] , Rse = vent >= 0 ? Rsi : des.ext === 'ground' ? 0 : des.ext === 'void' ? Rsi : .04;
   const L = layers.slice(vent + 1).map(l => ({ l, R: l.m.mem ? 0 : l.d / 1000 / l.m.k, sd: l.m.mem ? memSd(l.m.sd, .45) : l.m.air ? .01 : l.d / 1000 * l.m.mu }));
@@ -250,7 +275,9 @@ function steady(des) { // resistances and U-value, ISO 6946
   // timber or steel bridging through the main insulation, upper and lower limit method for one bridged layer
   let U = Uid; const k = L.reduce((b, x, i) => x.l.m.ins && x.l.br && (b < 0 || x.R > L[b].R) ? i : b, -1);
   if (fr > 0 && k >= 0) { const d = L[k].l.d / 1000, Rt = d / .13, Ra = R - L[k].R + Rsi + Rse, up = 1 / (fr / (Ra + Rt) + (1 - fr) / (Ra + L[k].R)), lo = Ra + 1 / (fr / Rt + (1 - fr) / L[k].R); U = 2 / (up + lo); }
-  return { L, R, Uid, U, Rsi, Rse, vent, fsi: 1 - .25 / (R + .25 + Rse) };
+  const fsi = 1 - .25 / (R + .25 + Rse), out = { L, R, Uid, U, U0: U, dU: 0, Rsi, Rse, vent, fsi, fbr: null }, z = des.bk && des.bk.n > 0 && des.bk.chi > 0 ? bracketZone(layers) : null;
+  if (z) { out.dU = des.bk.n * des.bk.chi; out.U = U + out.dU; let Ro = Rse; for (let i = z.v + 1; i <= z.b; i++) if (!layers[i].m.mem) Ro += layers[i].d / 1000 / layers[i].m.k; const drop = bracketDrop(layers, z, des.bk.chi, des.bk.n, Ro); if (drop != null) out.fbr = Math.max(0, fsi - drop); }
+  return out;
 }
 function glaser(des, clim) { // ISO 13788 monthly method. clim: {T[12], p[12], Ti[12], pi[12]}
   const st = steady(des), nodes = []; // from outside: cumulative R and sd
@@ -300,7 +327,7 @@ function assess(des, onProgress) {
     p.cls = p.k === 'if' ? (p.ext ? cls(p.r) : A.air ? cls(p.r) : B.air ? cls(p.l) : Math.min(cls(p.l), cls(p.r))) : Math.min(cls(p.l), des.finCls ?? 3);
     if (p.k === 'if' && p.r != null) for (let i = p.l + 1; i < p.r; i++) p.cls = Math.min(p.cls, layers[i].m.sens ?? 3);
     // information only: bonded mineral contact, or the back of the outermost skin where nothing organic is present
-    p.info = p.k === 'if' && !!(A.min && B && B.min || p.l === 0 && A.sens >= 2 && B.sens >= 2 && p.cls >= 2);
+    p.info = p.k === 'if' && !!(A.min && B && B.min || p.l === 0 && A.sens >= 2 && B.sens >= 2 && p.cls >= 2 || B && (A.tight && B.ins && B.mu >= 30 || B.tight && A.ins && A.mu >= 30)); // metal bonded to foam has no air space
     const foam = m => m.ins && m.mu >= 30 || m.tight; p.side = p.k !== 'if' ? '' : p.ext ? 'b' : foam(A) && !foam(B) ? 'b' : foam(B) && !foam(A) ? 'a' : ''; p.s = { M: 0, dry: 0 }; p.M = []; p.T = []; p.RH = []; p.max = 0; p.maxLast = 0; p.hot = 0;
   });
   const days = nY * 365, wl = layers.map(() => []), tot = [], film = [], indo = { T: [], RH: [] }, out = { T: [], RH: [] }, ft = { n: 0, st: 0 }; let fluxQ = 0, wdHeat = 0;
@@ -361,7 +388,7 @@ function assess(des, onProgress) {
   const clim = { T: gT, p: des.ext === 'ground' ? gT.map(t => .99 * psat(t)) : mp.map((p, m) => Math.min(p, psat(gT[m]))), Ti: io.map(x => x[0]), pi: io.map(x => x[1]), Tair: mT };
   const gl = glaser(des, clim);
   const lastY = a => a.slice(-365), avg = a => a.reduce((s, x) => s + x, 0) / a.length, drift = yr > 1 ? avg(lastY(tot)) - avg(tot.slice(-730, -365)) : null;
-  return { start, years: yr, fails: X.fails(), balErr, n, pts: pts.map(({ s, a, b, ...p }) => p), wl, tot, film, cells: cells.map(c => ({ x: c.x, dx: c.dx, L: c.L })), span: X.G.span, len: X.G.len, vent, av, ins, wood: wood.map(({ _d, ...q }) => q), indo, out, ft: ft.n, drift, clim, gl, U: gl.U, driv: driv / yr, q: fluxQ / N, cls: layers.map(L => L.m.sens) };
+  return { start, years: yr, fails: X.fails(), balErr, n, pts: pts.map(({ s, a, b, ...p }) => p), wl, tot, film, cells: cells.map(c => ({ x: c.x, dx: c.dx, L: c.L })), span: X.G.span, len: X.G.len, vent, av, ins, wood: wood.map(({ _d, ...q }) => q), indo, out, ft: ft.n, drift, clim, gl, U: gl.U, U0: gl.U0, dU: gl.dU, fbr: gl.fbr, driv: driv / yr, q: fluxQ / N, cls: layers.map(L => L.m.sens) };
 }
 // ---------- EN 15026 Annex B benchmark: 20 m slab at 20 C and 50 % meets 30 C and 95 % ----------
 const BENCH = { w: { 7: [[.01, 52.4], [.02, 43.4], [.03, 42.9], [.04, 42.9], [.05, 42.9], [.06, 42.9], [.08, 42.9], [.1, 42.9]], 30: [[.01, 83.1], [.02, 53.3], [.03, 45.7], [.04, 43.6], [.05, 43], [.06, 42.9], [.08, 42.9], [.1, 42.9]], 365: [[.01, 119.7], [.02, 106.6], [.03, 90.8], [.04, 75.7], [.05, 64.9], [.06, 57.8], [.08, 50], [.1, 46.3]] }, T: { 7: [[.5, 26.64], [1, 23.84], [1.5, 21.91], [2, 20.82], [2.5, 20.3], [3, 20.09], [4, 20.01], [5, 20]], 30: [[.5, 28.35], [1, 26.75], [1.5, 25.29], [2, 24.01], [2.5, 22.93], [3, 22.07], [4, 20.92], [5, 20.35]], 365: [[.5, 29.54], [1, 29.06], [1.5, 28.58], [2, 28.11], [2.5, 27.64], [3, 27.19], [4, 26.3], [5, 25.47]] } };
@@ -376,6 +403,6 @@ function benchmark() {
   for (let d = 1; d <= 365; d++) { for (let h = 0; h < 24; h++) X.step(B, 3600, 0); if (BENCH.w[d]) { for (const [x, r] of BENCH.w[d]) { const v = at(x, X.w); out.push({ q: 'w', d, x, r, v, ok: Math.abs(v - r) <= .0251 * r }); } for (const [x, r] of BENCH.T[d]) { const v = at(x, i => X.T[i]); out.push({ q: 'T', d, x, r, v, ok: Math.abs(v - r) <= .0101 * r }); } } }
   return out;
 }
-return { benchmark, kcl, psat, tdew, makeWeather, planeSun, parseEPW, monthly, indoor, prep, grid, transient, steady, glaser, assess, VTT, rhCrit, mouldStep, memSd, airR, DIM, MON0, RSI, clamp, D0 };
+return { benchmark, kcl, psat, tdew, makeWeather, planeSun, parseEPW, monthly, indoor, prep, grid, transient, steady, bracketZone, glaser, assess, VTT, rhCrit, mouldStep, memSd, airR, DIM, MON0, RSI, clamp, D0 };
 })();
 if (typeof module !== 'undefined') module.exports = HX;

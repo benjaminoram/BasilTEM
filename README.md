@@ -31,6 +31,8 @@ There are no build dependencies. The app is `index.html`, which `build.sh` makes
 | --- | --- |
 | `src/engine.js` | Simulation, weather, mould model and benchmark |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
+| `src/weather.js` | Weather background of the header and navigation |
+| `VERSION` | Release number, date and checksum of `src/`. `build.sh` writes it |
 | `src/app.js`, `app.css`, `head.html`, `body.html` | Interface |
 | `src/logo.svg` | Header logo, built into the page |
 | `icons/`, `manifest.webmanifest` | Browser tab and home screen icons |
@@ -40,12 +42,14 @@ There are no build dependencies. The app is `index.html`, which `build.sh` makes
 ./build.sh
 node tests/engine.js          # benchmark and weather checks
 node tests/constructions.js   # runs every construction, or only the ids you name
-node tests/ui.js              # browser test, needs Playwright. Add general, brackets or posts to run one part
+node tests/ui.js              # browser test, needs Playwright. Add general, old, sky, brackets or posts to run one part
 ```
 
 ## Publishing
 
 GitHub Pages serves the `main` branch from the root folder, so each push to `main` updates the site.
+
+The version label at the top right goes up by one, with the day's date, whenever `src/` has changed since the last commit. Run `build.sh` before each commit and commit `VERSION` with it.
 
 ## Climate data
 

@@ -14,14 +14,15 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select,textarea{width:100%;min-height:44px;border:1px solid var(--mut);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px}
 input[type=range]{padding:0;border:0;accent-color:var(--acc);min-height:36px}input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--field)}
-header{background:var(--field);color:var(--onf)}
-header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-block:12px}
+header,nav{background:var(--field);color:var(--onf);isolation:isolate}header{position:relative}.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#ver{position:fixed;top:0;right:0;z-index:6;padding:3px 12px 4px;border-bottom-left-radius:8px;background:#072a32;color:#fff;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-block:30px 12px}#sky{flex:none;width:44px;padding:0;display:grid;place-items:center}#sky svg{width:20px;height:20px;fill:currentColor}
 header h1{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;font-stretch:115%;margin-right:auto}
 header h1 img{flex:none;margin-block:-4px}
-header button{background:transparent;border-color:#ffffff66;color:#fff}header button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header button{background:#072a3266;border-color:#ffffff66;color:#fff}header button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+nav{position:sticky;top:0;z-index:5;border-block:1px solid #ffffff2e}
 nav .wrap{display:flex;overflow-x:auto;gap:2px;scrollbar-width:none}
-nav a{flex:none;color:var(--ink);text-decoration:none;padding:13px 12px;font-weight:600;border-bottom:4px solid transparent}nav a[aria-current=page]{border-color:var(--acc)}
+nav a{flex:none;color:#fff;text-decoration:none;padding:13px 12px;font-weight:600;border-bottom:4px solid transparent}nav a[aria-current=page]{border-color:var(--acc)}
 #verdict{background:var(--field);color:#fff;padding-block:26px 30px}
 #verdict .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:end}
 #verdict h2{font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:750;text-wrap:balance}
@@ -57,6 +58,6 @@ dialog>.mid{flex:1;overflow-y:auto;padding:20px 22px;overscroll-behavior:contain
 .note{color:var(--mut);font-size:15px;max-width:80ch}
 .rep{max-width:900px}.rep h3{margin:26px 0 8px}.rep table{font-size:14px}
 @media(max-width:900px){#verdict .wrap,.pic,.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.L{grid-template-columns:26px 44px minmax(0,1fr) minmax(0,1fr)}.L .nm{grid-column:3/5}.L .thk{grid-column:1/4}.L .vt{grid-column:4}.L .ops{grid-column:1/5}.L .ops button{flex:1}dialog{height:100dvh;border-radius:0}table{font-size:14px}header .wrap{padding-block:10px}header h1{flex-basis:100%}header button{flex:1;padding-inline:6px}dialog>.mid,dialog>.bot,dialog>.top{padding-inline:16px}.steps{padding-inline:16px}.time{grid-template-columns:auto minmax(0,1fr) 62px;gap:10px}}
+@media(max-width:640px){.L{grid-template-columns:26px 44px minmax(0,1fr) minmax(0,1fr)}.L .nm{grid-column:3/5}.L .thk{grid-column:1/4}.L .vt{grid-column:4}.L .ops{grid-column:1/5}.L .ops button{flex:1}dialog{height:100dvh;border-radius:0}table{font-size:14px}header .wrap{padding-block:10px}#ver{padding-inline:9px}#ver .vd{display:none}nav .wrap{margin-right:42px}header #sky{position:absolute;top:10px;right:52px;flex:none}header h1{flex-basis:100%}header button{flex:1;padding-inline:6px}dialog>.mid,dialog>.bot,dialog>.top{padding-inline:16px}.steps{padding-inline:16px}.time{grid-template-columns:auto minmax(0,1fr) 62px;gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-@media print{nav,header button,.busy,.noprint{display:none!important}}
+@media print{nav,.sky,#ver,header button,.busy,.noprint{display:none!important}}

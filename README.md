@@ -43,6 +43,7 @@ There are no build dependencies. The app is `index.html`, which `build.sh` makes
 node tests/engine.js          # benchmark and weather checks
 node tests/constructions.js   # runs every construction, or only the ids you name
 node tests/ui.js              # browser test, needs Playwright. Add general, old, sky, brackets or posts to run one part
+node tests/regressions.js     # one browser check for each fault fixed so far
 ```
 
 ## Publishing

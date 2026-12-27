@@ -289,6 +289,7 @@ function growthConditionsChart() {
   box.onpointerleave = hideTip;
 }
 
+const HALO_TEXT = 'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"';
 // Humidity in every layer through the final year. Outside is at the top.
 const HUMIDITY_COLOURS = {
   light: ['#f4f8fd', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'],
@@ -349,15 +350,7 @@ function humidityChart() {
     if (material(l.id, design).mem) return '';
     const [from, to] = spans[i];
     number++;
-    const label =
-      to - from > 14
-        ? svgText(
-            6,
-            (from + to) / 2 + 5,
-            number,
-            'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"',
-          )
-        : '';
+    const label = to - from > 14 ? svgText(6, (from + to) / 2 + 5, number, HALO_TEXT) : '';
     return gridLine(to, 0, W, 'stroke="var(--bg)" stroke-width="1.5"') + label;
   });
   const months = film.map(({ day }, i) => {
@@ -386,7 +379,7 @@ function humidityChart() {
   canvas.onpointerleave = hideTip;
   canvas.onclick = event => {
     state.filmDay = filmDayAt(event);
-    drawSection();
+    drawDay();
   };
 }
 
@@ -437,7 +430,8 @@ function drawCharts() {
     { startMonth, timber, totalWater } = result,
     shown = shownPositions(),
     highestIndex = Math.max(3.4, ...shown.map(({ position }) => position.max + 0.3));
-  drawSection();
+  drawDay();
+  studProfileChart();
   growthConditionsChart();
   humidityChart();
   condensationChart();
@@ -464,7 +458,7 @@ function drawCharts() {
       high: Math.max(24, Math.ceil(wettest / 5) * 5),
       limit: { value: 20, text: '20%, solid timber' },
       series: timber.map((t, i) => ({
-        name: shortName(design.layers[t.layer].id, design),
+        name: capitalise(timberName(t, design)),
         colour: SERIES_COLOURS[i],
         data: t.moisture,
       })),

@@ -10,12 +10,17 @@ const mouldStatus = index => (index >= GROWTH_VISIBLE ? 'fail' : index >= GROWTH
 function placeName(position, design) {
   const name = i => shortName(design.layers[i].id, design).toLowerCase(),
     isAir = i => material(design.layers[i].id, design).air,
-    { kind, left, right } = position;
+    { kind, left, right } = position,
+    studs = studName(design) + 's';
   if (kind === 'surface') return 'on the room surface';
   if (kind === 'junction') {
     if (design.conditions.weakSpot !== 0) return 'at cold corners and junctions';
     return hasBridge(windPost, design) ? 'behind the wind posts' : 'behind the cladding brackets';
   }
+  if (kind === 'studFace') return `on the side of the ${studs}, ${formatNumber(position.depth)} mm from the outer edge`;
+  if (kind === 'studOutside') return `where the ${studs} meet the ${isAir(left) ? 'outer cavity' : name(left)}`;
+  if (kind === 'studInside') return `where the ${studs} meet the ${isAir(right) ? 'inner cavity' : name(right)}`;
+  if (kind === 'studSurface') return `on the room surface in front of the ${studs}`;
   if (right == null) return `at the inner face of the ${name(left)}`;
   if (isAir(left)) return `on the outer face of the ${name(right)}`;
   if (isAir(right)) return `on the inner face of the ${name(left)}`;
@@ -45,15 +50,15 @@ function mouldCheck(kind, title, positions, design) {
   if (max > 0.05) text = `${placeTitle(position, design)}. ${text}`;
   return { kind, status, title, value: 'Index ' + formatNumber(last, 1), text, position };
 }
-function timberCheck({ layer, max, decayDays }, design) {
-  const { id } = design.layers[layer],
-    solid = material(id, design).wood === 1,
+function timberCheck(timber, design) {
+  const { max, decayDays } = timber,
+    solid = timberMaterial(timber, design).wood === 1,
     limit = solid ? 20 : 18, // % by mass
     decay = decayDays ? ` The decay-risk humidity curve is exceeded on ${decayDays} days a year.` : '';
   return {
     kind: 'timber',
     status: max > limit + 5 || decayDays > 60 ? 'fail' : max > limit ? 'warn' : 'ok',
-    title: `Moisture in the ${shortName(id, design).toLowerCase()}`,
+    title: `Moisture in the ${timberName(timber, design).toLowerCase()}`,
     value: formatNumber(max) + '%',
     text: `Highest daily value in the wettest 10 mm, final year. Limit ${limit}% by mass for ${solid ? 'solid timber' : 'wood-based panels'}.${decay}`,
   };
@@ -73,6 +78,27 @@ function wetInsulationChecks(result, design) {
       text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
     };
   });
+}
+// Condensation against the studs: how long, where, and the water that the insulation beside them holds
+function studCondensationCheck({ studs }, design) {
+  const layer = studs.places[0].left,
+    m = material(design.layers[layer].id, design),
+    canAbsorb = m.h || m.min,
+    longest = studs.places
+      .filter(p => p.kind !== 'studSurface')
+      .reduce((a, p) => (p.saturatedHours > a.saturatedHours ? p : a)),
+    hours = longest.saturatedHours,
+    grams = canAbsorb ? 0 : Math.max(...finalYear(studs.water)) * 1000,
+    held = grams > 100 ? ` The insulation beside them holds up to ${formatNumber(grams)} g/m². Above about 200 g/m² water can run off or drip.` : ''; // prettier-ignore
+  return {
+    kind: 'studCondensation',
+    status: grams > 500 ? 'fail' : grams > 200 ? 'warn' : hours ? 'info' : 'ok',
+    title: `Condensation along the ${studName(design)}s`,
+    value: hours ? `${formatNumber(hours)} hours a year` : 'None',
+    text: hours
+      ? `Longest ${placeName(longest, design)}, in the final year.${held}`
+      : `The air beside the ${studName(design)}s never reaches saturation in the final year.${held}`,
+  };
 }
 function balanceCheck({ drift, totalWater, years }) {
   const gain = drift * 1000, // g/m2 in the last year
@@ -132,10 +158,15 @@ const errorCheck = percent => ({
 });
 
 function allChecks(result, design, input) {
-  const surfaces = result.positions.filter(p => p.kind !== 'interface'),
+  const surfaces = result.positions.filter(p => ['surface', 'junction', 'studSurface'].includes(p.kind)),
+    beside = result.positions.filter(p => isStudPlace(p) && p.kind !== 'studSurface' && !p.info),
     inside = result.positions.filter(p => p.kind === 'interface' && !p.info),
     checks = [mouldCheck('surfaceMould', 'Mould on room surfaces', surfaces, design)];
   if (inside.length) checks.push(mouldCheck('insideMould', 'Mould inside the construction', inside, design));
+  if (result.studs) {
+    checks.push(mouldCheck('studMould', `Mould along the ${studName(design)}s`, beside, design));
+    checks.push(studCondensationCheck(result, design));
+  }
   checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
   checks.push(balanceCheck(result), dewPointCheck(result));
   if (input.weakSpotFactor > 0) checks.push(surfaceFactorCheck(input.weakSpotFactor, result.monthly));
@@ -146,7 +177,8 @@ function allChecks(result, design, input) {
     checks.push({ kind: bridge.id, status: 'info', value, ...bridge.check(effect, result) });
   }
   if (result.frostCycles > 0) checks.push(frostCheck(result.frostCycles));
-  if (result.balanceError > 1) checks.push(errorCheck(result.balanceError));
+  const error = Math.max(result.balanceError, result.studs?.balanceError ?? 0);
+  if (error > 1) checks.push(errorCheck(error));
   return checks;
 }
 
@@ -166,6 +198,8 @@ const mouldHeadline = (worst, { result, design, checks }) => {
 const HEADLINES = {
   surfaceMould: mouldHeadline,
   insideMould: mouldHeadline,
+  studMould: mouldHeadline,
+  studCondensation: c => ({ headline: `${c.title} wets the insulation`, detail: c.text }),
   timber: c => ({ headline: 'Timber gets too wet', detail: `${c.title} reaches ${c.value}. ${c.text}` }),
   wetInsulation: c => ({
     headline: 'Water collects in the insulation',

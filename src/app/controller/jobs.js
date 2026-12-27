@@ -8,7 +8,8 @@ function workerMain() {
   onmessage = ({ data: { kind, inputs } }) => {
     try {
       const share = (done, i) => postMessage({ progress: (i + done) / inputs.length }),
-        results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => HX.assess(input, p => share(p, i)));
+        run = kind === 'studs' ? HX.assessStuds : HX.assess,
+        results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => run(input, p => share(p, i)));
       postMessage({ results });
     } catch (error) {
       postMessage({ error: error.message });
@@ -21,18 +22,19 @@ function newWorker() {
   );
   return new Worker(workerUrl);
 }
-// kind: 'main' for the design in use, which replaces the calculation before it, 'benchmark', or 'side'
+// kind: 'main' or 'studs' for the design in use, which replace the calculation before them, 'benchmark', or 'side'
 function runJob(kind, inputs = [], onProgress = () => {}) {
   let worker;
   try {
     worker = newWorker();
   } catch {
     // no workers here, such as in some previews: calculate in the page
-    return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => HX.assess(i))));
+    const run = kind === 'studs' ? HX.assessStuds : HX.assess;
+    return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i))));
   }
   return new Promise((resolve, reject) => {
     const stop = () => worker.terminate();
-    if (kind === 'main') {
+    if (kind === 'main' || kind === 'studs') {
       stopMain();
       stopMain = stop;
     }
@@ -70,11 +72,34 @@ async function calculate() {
     const [result] = await runJob('main', [input], p => isLatest() && showBusy('Calculating, ' + percent(p)));
     if (!isLatest()) return;
     setAnalysis(analysisOf(design, input, result));
+    state.studs = input.studs ? 'running' : null;
     showBusy();
     render();
+    if (input.studs) await calculateStuds({ ...input, years: result.years }, isLatest);
   } catch (error) {
     if (isLatest()) showBusy('The calculation stopped: ' + error.message);
   }
+}
+
+// The section across a stud takes several times as long as the plain area, so it follows once those results are shown.
+async function calculateStuds(input, isLatest) {
+  const isWanted = () => isLatest() && state.studs === 'running',
+    name = studName(state.analysis.design);
+  showBusy(`Checking along the ${name}s…`);
+  try {
+    const [studs] = await runJob('studs', [input], p => {
+      if (isWanted()) showBusy(`Checking along the ${name}s, ${percent(p)}`);
+    });
+    if (!isWanted()) return;
+    addStuds(studs);
+    state.studs = null;
+  } catch (error) {
+    if (!isWanted()) return;
+    state.studs = 'failed';
+    console.warn(error);
+  }
+  showBusy();
+  render();
 }
 
 // ---------- suggested changes ----------

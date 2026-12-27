@@ -16,7 +16,7 @@ const run = name =>
     });
   });
 (async () => {
-  await Promise.all(['engine', 'model'].map(run));
+  await Promise.all(['engine', 'model', 'studs'].map(run));
   await run('constructions');
   await Promise.all(['regressions', 'ui'].map(run));
   console.log(process.exitCode ? 'Some tests FAILED' : 'All tests passed');

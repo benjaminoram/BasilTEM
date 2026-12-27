@@ -82,6 +82,30 @@ function positionRow(position, design) {
   ];
   return `<tr><td>${escapeHtml(placeTitle(position, design))}${position.info ? ' (information only)' : ''}</td><td>${MOULD_CLASSES[position.mouldClass].name}</td>${numberCells(numbers)}</tr>`;
 }
+function studFacts({ design, input, result }) {
+  if (!input.studs) return [];
+  const name = capitalise(studName(design)) + 's',
+    heat = isSteelFrame(design)
+      ? 'U-value from a steady two-dimensional calculation of the same section, without tracks and fixings'
+      : `${formatNumber(design.frameShare * 100)}% timber in the U-value (BS EN ISO 6946)`,
+    drawn = isSteelFrame(design) ? '. C-section drawn as an I of the same thickness, flange and depth' : '';
+  return [
+    [
+      name,
+      `${studSummary(design)}${drawn}. ${heat}. ${result.studs ? '' : 'Moisture beside them not yet calculated.'}`,
+    ],
+  ];
+}
+function studSimulationFacts({ design, result: { studs } }) {
+  if (!studs) return [];
+  const { widths, rows } = studs.section;
+  return [
+    [
+      `Section across a ${studName(design)}`,
+      `${widths.length} by ${rows.length} cells from its middle to halfway to the next, ${studs.years} years from the same start and under the same conditions. Moisture balance error ${formatNumber(studs.balanceError, 3)}%, ${formatNumber(studs.failedSteps)} steps without full convergence`,
+    ],
+  ];
+}
 // The report itself, also used for the downloaded file
 function reportBody(analysis) {
   const { design, result, judgement } = analysis,
@@ -107,17 +131,19 @@ function reportBody(analysis) {
   )}
   <p class="note">Units: ρ kg/m³, λ W/mK, c J/kgK, w kg/m³, A kg/m²√s. U-value ${formatNumber(result.U, 3)} W/m²K.</p>
   <h3>Boundary and initial conditions</h3>
-  ${factTable([...climateFacts(analysis), ...outsideFacts(analysis), ...bridges, ...insideFacts(analysis)])}
+  ${factTable([...climateFacts(analysis), ...outsideFacts(analysis), ...studFacts(analysis), ...bridges, ...insideFacts(analysis)])}
   <h3>Simulation</h3>
   ${factTable([
     [
       'Method',
-      'One-dimensional coupled heat and moisture transfer, finite volumes, fully implicit, iterated each step',
+      'One-dimensional coupled heat and moisture transfer, finite volumes, fully implicit, iterated each step' +
+        (result.studs ? `. A two-dimensional section across one ${studName(design)} is solved in the same way` : ''),
     ],
     ['Grid and time step', `${result.cells.length} cells, 1 hour, halved automatically when a step does not converge`],
     ['Length', `${result.years} years, results from the final year unless stated`],
     ['Moisture balance error', `${formatNumber(result.balanceError, 3)}% of the moisture exchanged`],
     ['Steps accepted without full convergence', formatNumber(result.failedSteps)],
+    ...studSimulationFacts(analysis),
   ])}
   <h3>Positions assessed</h3>
   ${scrollTable(
@@ -201,7 +227,7 @@ function reportPage() {
     <section class="rep">${heading('How it follows BS EN 15026:2023')}<table>${clauses.join('')}</table></section>
     <section class="rep">
       ${heading('Limits of this tool')}
-      <p>It works in one dimension through the plain area of a wall, roof or floor. Studs, joist ends, mortar joints, corners and leaks around windows need a 2D or 3D study. The weak-spot check uses a temperature factor that you choose.</p>
+      <p>It works in one dimension through the plain area of a wall, roof or floor, and in two dimensions across studs, rafters and joists. Those are taken as tightly insulated, with no gaps beside them. Joist ends, sole plates, mortar joints, corners and leaks around windows need a separate 2D or 3D study. The weak-spot check uses a temperature factor that you choose.</p>
       <p style="margin-top:10px">Mould is judged with the VTT model and its four sensitivity classes (Ojanen and others, 2010), with an index of 3 as the usual limit. BS EN 15026 itself sets no pass marks. Timber is judged at 20% for solid wood and 18% for panels, and against a decay curve falling from 95% humidity at 0 °C to 86% at 30 °C.</p>
       <p style="margin-top:10px">Results depend on the material data and weather used. For warranty, building control or health decisions, have a qualified person review the inputs against the full standard.</p>
     </section>

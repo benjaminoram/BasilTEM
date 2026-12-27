@@ -10,6 +10,8 @@
 //   ownLabel            text for a number that is not among the options
 //   effect              what else changes when the user changes the setting
 const ELEMENT = design => ELEMENTS[design.element];
+const usualStuds = ({ element, stud }) =>
+  STUD_MATERIALS[stud.material][['wall', 'bwall'].includes(element) ? 'wall' : 'other'];
 const isOutdoorWall = design => ELEMENT(design).tilt > 60 && !ELEMENT(design).outside;
 const CLIMATE_CHOICES = Object.fromEntries(CLIMATES.map(c => [c.name, c]));
 const climateOf = design => CLIMATE_CHOICES[design.conditions.climate] || CLIMATES[0];
@@ -38,11 +40,50 @@ const SETTINGS = {
     label: 'Timber share of the insulated layer',
     unit: '%',
     percent: true, // stored as 0 to 1
-    help: 'Applies to layers marked “Between studs”. Typical UK walls 15%, roofs 8 to 10%, floors 10 to 12%.',
+    help: 'For the U-value. Includes plates and noggins, so it is more than the studs alone. Typical UK walls 15%, roofs 8 to 10%, floors 10 to 12%.',
     default: 0,
     min: 0,
     max: 0.5,
     step: 0.01,
+  },
+  'stud.material': {
+    label: 'Studs, rafters or joists',
+    help: design => STUD_MATERIALS[design.stud.material].hint,
+    // before version 12 a share of 1% stood for steel
+    default: ({ frameShare }) => (frameShare > 0 && frameShare <= 0.01 ? 'steel' : 'timber'),
+    choices: STUD_MATERIALS,
+    effect(design) {
+      Object.assign(design.stud, usualStuds(design));
+      if (!isSteelFrame(design) && design.frameShare <= 0.01) design.frameShare = TYPICAL_FRAME_SHARE;
+    },
+  },
+  'stud.width': {
+    label: 'Width of each one',
+    unit: 'mm',
+    help: design =>
+      isSteelFrame(design)
+        ? 'Width of the flange, the side that touches the board.'
+        : 'The side that touches the board.',
+    default: design => usualStuds(design).width,
+    min: 20,
+    max: 300,
+  },
+  'stud.thickness': {
+    label: 'Steel thickness',
+    unit: 'mm',
+    help: 'Infill walls usually have 1.2 to 1.6 mm studs, up to 3.2 mm where loads are high.',
+    default: 1.6,
+    min: 0.4,
+    max: 6,
+    step: 0.1,
+  },
+  'stud.spacing': {
+    label: 'Spacing, centre to centre',
+    unit: 'mm',
+    help: 'Usually 400 or 600 mm.',
+    default: design => usualStuds(design).spacing,
+    min: 100,
+    max: 2000,
   },
 
   'bracket.type': {

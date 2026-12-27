@@ -53,14 +53,15 @@ function layerRow(design, index, resistance) {
 }
 
 function heatLossText(design, wall) {
-  const studs = design.frameShare > 0 && design.layers.some(l => l.bridged),
+  const studs = hasStuds(design) && (isSteelFrame(design) || design.frameShare > 0),
     bridges = BRIDGES.map(bridge => {
       const effect = effectOf(bridge, wall);
       if (effect) return bridge.added(effect, wall.U);
       return hasBridge(bridge, design) && bridge.ignored(design);
     });
   return [
-    studs && `${formatNumber(wall.plainU, 2)} between the studs.`,
+    studs && `${formatNumber(wall.plainU, 2)} between the ${studName(design)}s.`,
+    studs && isSteelFrame(design) && 'Their effect comes from a two-dimensional calculation.',
     ...bridges,
     `Surface temperature factor of the plain area: ${formatNumber(wall.factor, 2)}.`,
     wall.vented >= 0 && 'Layers outside the ventilated gap do not count towards the U-value.',
@@ -88,9 +89,9 @@ function buildUpPage() {
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
     </section>
     <section>
-      ${heading('Heat loss and brackets')}
+      ${heading(hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets')}
       <div class="form">
-        ${fields.setting('frameShare')}
+        ${studFields(fields)}
         ${bridges.join('')}
         ${design.element === 'wall' ? bracketWallsButton() : ''}
         <div><p><b style="font-size:27px">${formatNumber(wall.U, 2)}</b> W/m²K overall U-value (BS EN ISO 6946)</p><p class="note">${heatLossText(design, wall)}</p></div>

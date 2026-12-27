@@ -43,7 +43,7 @@ function dailyCsv({ design, result }) {
       const name = placeName(p, design).replace(/,/g, '');
       return [`${name} T`, `${name} RH`, `${name} mould index`];
     }),
-    timberColumns = timber.map(t => `${shortName(design.layers[t.layer].id, design)} moisture %`),
+    timberColumns = timber.map(t => `${timberName(t, design)} moisture %`),
     head = ['day', 'date', 'outdoor_T', 'outdoor_RH', 'room_T', 'room_RH', 'water_kg_m2'];
   const rows = totalWater.map((water, day) => [
     day + 1,
@@ -67,5 +67,5 @@ const reportFile = analysis => `<!DOCTYPE html>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis)}
-<p class="note">Produced with BasilWET version ${APP_VERSION}. One-dimensional simulation following BS EN 15026:2023.</p>
+<p class="note">Produced with BasilWET version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
 </html>`;

@@ -5,6 +5,7 @@ const state = {
   stale: true, // the design has changed since the analysis
   past: [], // earlier designs as text, for undo
   future: [], // undone designs, for redo
+  studs: null, // of the analysis: null, 'running' or 'failed'. Its result is in analysis.result.studs
   weatherFile: null, // hourly year from the user's own file
   fixes: null, // null, 'running' or [{ title, why, analysis }]
   gridCheck: null, // null, 'running' or the outcome as text
@@ -26,7 +27,7 @@ const onChange = []; // functions of the controller that run after every edit
 
 function designChanged(options) {
   store.set('current', state.design);
-  Object.assign(state, { fixes: null, gridCheck: null, stale: true });
+  Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
   onChange.forEach(run => run(options));
 }
 function rememberForUndo() {
@@ -61,6 +62,14 @@ function choosePosition(index) {
   const { result, design } = state.analysis;
   state.position = index;
   state.chosenPosition = positionKey(result.positions[index], design);
+}
+// Adds the results along the studs, once they are there. The analysis stays the same object, so that work that was started
+// from it carries on.
+function addStuds(studs) {
+  const { analysis } = state,
+    { design, input, result } = analysis;
+  Object.assign(analysis, analysisOf(design, input, withStuds(result, studs)));
+  setAnalysis(analysis);
 }
 function setAnalysis(analysis) {
   const { result, design } = analysis,

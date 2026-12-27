@@ -127,6 +127,64 @@ async function windPosts(open, device) {
   assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
 }
 
+// A preset with steel studs, other studs, saving, and the guided setup
+async function studs(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'library');
+  await press(page, 'useConstruction', 'w_iwi_mwn');
+  await page.waitForSelector('#verdict >> text=so far', { timeout: 30000 }); // the plain area comes first
+  await page.waitForSelector('#stud-map canvas', { timeout: 120000 });
+  await settled(page);
+  await assertFits(page, 'results page');
+  await page.locator('#stud-map').scrollIntoViewIfNeeded();
+  await screenshot(page, `studs-results-${device}`, { fullPage: true });
+  assert.match(await page.innerText('#verdict h2'), /where the studs meet/);
+  assert.ok(await page.isVisible('h3 >> text=Mould along the studs'));
+  assert.ok(await page.isVisible('text=Moisture in the timber studs'));
+  const label = await page.innerText('#stud-day-label');
+  await page.locator('#stud-day').fill('30');
+  assert.notEqual(await page.innerText('#stud-day-label'), label);
+  assert.equal(await page.innerText('#film-day-label'), await page.innerText('#stud-day-label'));
+
+  await show(page, 'build');
+  await assertFits(page, 'build-up page');
+  await screenshot(page, `studs-build-up-${device}`, { fullPage: true });
+  const U = async () => +(await page.innerText('.form p b'));
+  const timber = await U();
+  await page.selectOption('#stud-material', 'steel');
+  assert.equal(await page.inputValue('#stud-width'), '50');
+  assert.equal(await page.locator('#frameShare').count(), 0);
+  assert.ok((await U()) > timber);
+  await type(page, '#stud-spacing', '400');
+  await page.click('#save'); // refused until the studs are checked
+  assert.equal(((await stored(page, 'saved').catch(() => null)) || []).length, 0);
+  await settled(page);
+  await page.waitForFunction(() => !/Checking|Calculating/.test(document.querySelector('#busy').textContent), null, {
+    timeout: 120000,
+  });
+  await show(page, 'report');
+  await screenshot(page, `studs-report-${device}`, { fullPage: true });
+  assert.match(await page.innerText('.rep'), /Light steel C-section, 50 mm wide of 1.6 mm steel, 400 mm apart/);
+  assert.match(await page.innerText('.rep'), /Section across a steel stud/);
+  await assertFits(page, 'report page');
+  const { stud } = await roundTrip(page);
+  assert.deepEqual(stud, { material: 'steel', width: 50, thickness: 1.6, spacing: 400 });
+
+  await page.click('header >> text=Guided setup');
+  await next(page, 2);
+  await press(page, 'setupConstruction', 'w_solid9');
+  assert.equal(await page.locator('#setup-stud-material').count(), 0, 'studs are offered on a solid wall');
+  await page.selectOption('#added-where', 'inside');
+  await page.selectOption('#added-type', 'mw35');
+  await type(page, '#setup-stud-spacing', '400');
+  await type(page, '#added-thickness', '80');
+  assert.equal(await page.inputValue('#setup-stud-spacing'), '400');
+  await assertDialogFits(page, 'studs in the setup');
+  await screenshot(page, `studs-setup-${device}`);
+  await next(page, 4);
+  assert.ok(await page.isVisible('#setup >> text=400 mm apart'));
+}
+
 // Share of the weather background on which white text has a contrast below 4.5 to 1
 function lowContrastShare(scene) {
   SKY.show(scene);
@@ -349,6 +407,8 @@ const CHECKS = {
   'brackets on a phone': open => brackets(open, 'phone'),
   'wind posts on a desktop': open => windPosts(open, 'desktop'),
   'wind posts on a phone': open => windPosts(open, 'phone'),
+  'studs on a desktop': open => studs(open, 'desktop'),
+  'studs on a phone': open => studs(open, 'phone'),
   'sky and version on a desktop, light': open => skyAndVersion(open, DESKTOP),
   'sky and version on a desktop, dark': open => skyAndVersion(open, { ...DESKTOP, colorScheme: 'dark' }),
   'sky and version on a phone, light': open => skyAndVersion(open, { ...PHONE, colorScheme: 'light' }),

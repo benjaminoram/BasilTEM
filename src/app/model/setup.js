@@ -1,6 +1,6 @@
 // ---------- guided setup ----------
 // The setup works on its own copy of the design, so the design in use is untouched until the last step.
-// draft: { design, step, goal, construction (id or null), added: { where, type, thickness }, query, postsFrom }
+// draft: { design, step, goal, construction (id or null), added: { where, type, thickness }, query, partsFrom }
 const GOALS = {
   new: {
     name: 'Design something new',
@@ -123,7 +123,7 @@ const startSetup = design => ({
   construction: null,
   added: { ...NOTHING_ADDED },
   query: '',
-  postsFrom: null,
+  partsFrom: null,
 });
 const isExistingWall = draft => draft.design.element === 'wall' && !!construction(draft.construction)?.existing;
 
@@ -186,10 +186,11 @@ function applyConstruction(draft) {
   design.layers = way.build(preset.layers, added.type, added.thickness);
   design.bracket = { ...design.bracket, type: preset.bracket.type, density: preset.bracket.density };
   if (added.where === 'rainscreen') design.bracket.type = added.type;
-  if (draft.postsFrom !== c.id) {
-    // the user's choice of posts is kept while the added insulation changes
+  if (draft.partsFrom !== c.id) {
+    // the user's choice of posts and studs is kept while the added insulation changes
     design.post = { ...design.post, type: preset.post.type, spacing: preset.post.spacing };
-    draft.postsFrom = c.id;
+    design.stud = preset.stud;
+    draft.partsFrom = c.id;
   }
   design.frameShare = added.type === 'mw35' ? 0.1 : preset.frameShare;
   design.name = way.title ? `${c.name.replace(/, un\w+(ed)?\b.*$/, '')}, ${way.title}` : c.name;

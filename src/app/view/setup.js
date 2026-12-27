@@ -50,6 +50,7 @@ function constructionStep(draft) {
   if (isExistingWall(draft)) parts.push(addedInsulationFields(draft));
   else if (hasBridge(cladding, design))
     parts.push(`<h3 class="grp">Helping hand brackets</h3>${form(bridgeFields(cladding, fields))}`);
+  if (hasStuds(design)) parts.push(`<h3 class="grp">${capitalise(studName(design))}s</h3>${form(studFields(fields))}`);
   if (crossing(windPost, design)) parts.push(`<h3 class="grp">Wind posts</h3>${form(bridgeFields(windPost, fields))}`);
   parts.push(
     searchFields({
@@ -159,6 +160,7 @@ function checkStep({ design }) {
     ['Element', ELEMENT(design).name, 'element'],
     ['Construction', design.name, 'construction'],
     ...BRIDGES.filter(bridge => hasBridge(bridge, design)).map(bridge => [...bridge.summary(design), 'construction']),
+    ...(hasStuds(design) ? [[capitalise(studName(design)) + 's', studSummary(design), 'construction']] : []),
     ['Place', `${c.climate}, ${lowerFirst(DESIGN_YEARS[c.designYear].name)}`, 'place'],
     ...(isOutdoorWall(design) ? [['Exposure', exposure, 'place']] : []),
     ['Room', ROOMS[c.room].name, 'room'],

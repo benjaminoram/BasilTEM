@@ -2,6 +2,8 @@
 // eslint-disable-next-line no-unused-vars -- build.sh returns it from the joined engine
 const HX = {
   assess,
+  assessStuds,
+  studZone,
   steady,
   benchmark,
   parseEPW,
@@ -21,4 +23,6 @@ const HX = {
   monthlyMeans,
   gridLines,
   solveSection,
+  studSection,
+  transient,
 };

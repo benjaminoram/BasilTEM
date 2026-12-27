@@ -4,7 +4,7 @@ const METHOD = 'BS EN 15026:2023',
 const STATUSES = ['ok', 'warn', 'fail'];
 
 const savedAnalyses = () => store.get('saved', []);
-const isCurrent = () => !!state.analysis && !state.stale;
+const isCurrent = () => !!state.analysis && !state.stale && state.studs !== 'running';
 
 // Main figures, for the list of saved analyses and for other programs
 function resultSummary({ result, judgement }) {

@@ -20,11 +20,14 @@ function placeSummary(design) {
     .map(text => text + '.')
     .join(' ');
 }
-function verdict({ result, judgement: j }) {
+function verdict({ design, result, judgement: j }) {
   const surface = result.positions.find(p => p.kind === 'surface'),
-    advice = j.status === 'ok' ? '' : ' See what would help below.';
+    waiting = state.studs === 'running',
+    advice =
+      (j.status === 'ok' ? '' : ' See what would help below.') +
+      (waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : '');
   return `<div id="verdict"><div class="wrap">
-    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
+    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
     <div class="kpi">
       ${figure(formatNumber(j.mouldIndex, 1), 'Highest mould index, 0 to 6')}
       ${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}
@@ -89,6 +92,8 @@ function mouldPanel({ design }) {
     <details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>
   </section>`;
 }
+const humidityKey = () =>
+  `<div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>`;
 function conditionsPanels() {
   return `<div class="two">
     <section>
@@ -97,18 +102,18 @@ function conditionsPanels() {
     </section>
     <section>
       ${heading('Humidity through the year', 'Outside is at the top, the room at the bottom. Tap a date to show it in the section.')}
-      <div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>
+      ${humidityKey()}
       <div id="chart-humidity"></div>
     </section>
   </div>`;
 }
 function timberPanel({ design, result: { timber } }) {
   if (!timber.length) return '';
-  const names = timber.map(t => escapeHtml(shortName(design.layers[t.layer].id, design))),
+  const names = timber.map(t => escapeHtml(capitalise(timberName(t, design)))),
     several = names.length > 1,
     key = `<div class="key">${names.map((name, i) => swatch(SERIES_COLOURS[i], name)).join('')}</div>`;
   return `<section>
-    ${heading('Timber moisture', `Wettest 10 mm of each timber layer, by mass.${several ? '' : ` ${names[0]}.`}`)}
+    ${heading('Timber moisture', `Wettest 10 mm of the timber, by mass.${several ? '' : ` ${names[0]}.`}`)}
     ${several ? key : ''}
     <div id="chart-timber"></div>
   </section>`;
@@ -137,7 +142,8 @@ function waterPanels(analysis) {
 // Panel that offers to simulate changes to the design
 function fixesPanel() {
   const { fixes, analysis } = state,
-    { judgement, result } = analysis,
+    { judgement, design, result, input } = analysis,
+    plain = result.studs ? judge(withoutStuds(result), design, input) : judgement,
     passes = judgement.status === 'ok';
   if (!fixes)
     return (
@@ -153,10 +159,10 @@ function fixesPanel() {
     (fix, i) =>
       `<tr><td><b>${escapeHtml(fix.title)}</b><br><span class="note">${escapeHtml(fix.why)}</span></td>${cells(fix.analysis)}<td>${button('Use this', 'applyFix', { value: i })}</td></tr>`,
   );
-  return `${heading('What would help', 'Each change was simulated on its own against the current design. Best first.')}
+  return `${heading('What would help', `Each change was simulated on its own against the current design. Best first.${input.studs ? ` This compares the area between the ${studName(design)}s. Use a change to check along them too.` : ''}`)}
   <div class="scroll"><table>
     <thead><tr><th>Change</th><th class="n">Mould index</th><th class="n">U-value</th><th>Result</th><th></th></tr></thead>
-    <tbody><tr><td><b>Current design</b></td>${cells({ judgement, result })}<td></td></tr>${rows.join('')}</tbody>
+    <tbody><tr><td><b>Current design</b></td>${cells({ judgement: plain, result })}<td></td></tr>${rows.join('')}</tbody>
   </table></div>`;
 }
 
@@ -168,6 +174,7 @@ function resultsPage() {
     ${sectionPanel(analysis)}
     <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
     <section id="fixes">${fixesPanel()}</section>
+    ${studPanel(analysis)}
     ${mouldPanel(analysis)}
     ${conditionsPanels()}
     ${waterPanels(analysis)}

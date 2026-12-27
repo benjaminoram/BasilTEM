@@ -6,5 +6,6 @@ bridges.js
 steady.js
 transient.js
 assess.js
+studs.js
 benchmark.js
 exports.js

@@ -4,7 +4,8 @@
 //   flow         side, up or down. tilt and azimuth in degrees. outside: ground, void or null for open air
 //   climate      monthly station values, with altitude and temperature shift, or weather: an hourly year
 //   indoor       room climate. loft: true if the ventilated layer is a loft
-//   bridges      brackets and wind posts, see bridges.js. frameShare: timber share of layers marked bridged
+//   bridges      brackets and wind posts, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
+//                null. frameShare: timber share of those layers
 //   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
 //   airtightness q50, stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
@@ -38,7 +39,7 @@ function findSources(design, layers, vented, spans) {
     isVented = L => L.m.air && L.airChanges > 0,
     sources = { vented: [], leak: -1, loft: -1, wet: -1 };
   layers.forEach((L, i) => {
-    if (isVented(L)) sources.vented.push({ cell: firstCell(i), rate: (L.airChanges * L.d) / 1000 });
+    if (isVented(L)) sources.vented.push({ row: firstCell(i), rate: (L.airChanges * L.d) / 1000 });
   });
   let main = -1; // insulation layer with the most resistance
   const R = i => layers[i].d / layers[i].m.k;
@@ -53,51 +54,77 @@ function findSources(design, layers, vented, spans) {
   }
   return sources;
 }
+const isFoam = m => (m.ins && m.mu >= 30) || m.tight;
+// Where two materials touch, humidity is read on the open side of a tight foam: left, right, or undefined for the more
+// humid side
+function interfaceSide(left, right) {
+  if (isFoam(left) && !isFoam(right)) return 'right';
+  return isFoam(right) && !isFoam(left) ? 'left' : undefined;
+}
+// How an interface between two layers is assessed: { mouldClass, info, side }. behindCavity: on its inner side only
+function interfaceTraits(layers, left, right, behindCavity) {
+  const A = layers[left].m,
+    B = right != null ? layers[right].m : null,
+    classOf = m => (m ? (m.sens ?? 2) : 3);
+  let mouldClass = Math.min(classOf(A), classOf(B));
+  if (behindCavity || A.air) mouldClass = classOf(B);
+  else if (B?.air) mouldClass = classOf(A);
+  for (let i = left + 1; i < right; i++) mouldClass = Math.min(mouldClass, layers[i].m.sens ?? 3);
+  // information only: bonded mineral contact, the back of the outermost skin where nothing organic is present, or
+  // metal bonded to foam, which has no air space
+  const info = !!(
+    B &&
+    ((A.min && B.min) ||
+      (left === 0 && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
+      (A.tight && B.ins && B.mu >= 30) ||
+      (B.tight && A.ins && A.mu >= 30))
+  );
+  return { mouldClass, info, side: behindCavity ? 'right' : B ? interfaceSide(A, B) : undefined };
+}
+// Follows temperature, humidity and mould at one place. The place collects the daily series and the highest index.
+function recorder(place) {
+  Object.assign(place, { max: 0, maxFinalYear: 0, M: [], T: [], RH: [] });
+  const mould = { M: 0, dry: 0 };
+  let sumT = 0,
+    sumRH = 0;
+  return {
+    place,
+    hour(t, rh) {
+      mouldStep(mould, t, rh * 100, VTT[place.mouldClass]);
+      sumT += t;
+      sumRH += rh;
+      place.max = Math.max(place.max, mould.M);
+      place.maxFinalYear = Math.max(place.maxFinalYear, mould.M);
+    },
+    closeDay() {
+      place.T.push(sumT / 24);
+      place.RH.push((sumRH / 24) * 100);
+      place.M.push(mould.M);
+      sumT = sumRH = 0;
+    },
+    startYear() {
+      place.maxFinalYear = 0;
+    },
+  };
+}
 // Places where mould is assessed: each interface inside the outermost assessed layer, the room surface and a cold
-// junction. Each has the more sensitive class of the materials it touches.
+// junction. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
 function assessedPositions(design, layers, outer, spans) {
   const solid = layers.map((L, i) => i).filter(i => !layers[i].m.mem),
     first = solid.indexOf(outer),
     roomLayer = solid[solid.length - 1],
-    classOf = i => (i == null ? 3 : (layers[i].m.sens ?? 2)),
-    foam = m => (m.ins && m.mu >= 30) || m.tight,
     list = [];
-  const add = (kind, left, right) => list.push({ kind, left, right, max: 0, maxFinalYear: 0, M: [], T: [], RH: [] });
-  if (first >= 0) add('interface', solid[first], solid[first + 1]);
-  for (let j = Math.max(first + 1, 0); j < solid.length - 1; j++) add('interface', solid[j], solid[j + 1]);
-  add('surface', roomLayer);
-  if (design.weakSpotFactor > 0) add('junction', roomLayer);
-
-  const states = list.map((p, index) => {
-    const A = layers[p.left].m,
-      B = p.right != null ? layers[p.right].m : null,
-      state = { mould: { M: 0, dry: 0 }, sumT: 0, sumRH: 0 };
-    if (p.kind !== 'interface') {
-      p.mouldClass = Math.min(classOf(p.left), design.finishClass ?? 3);
-      return state;
-    }
-    const behindCavity = index === 0 && first >= 0; // assessed on its inner side only
-    if (behindCavity || A.air) p.mouldClass = classOf(p.right);
-    else if (B.air) p.mouldClass = classOf(p.left);
-    else p.mouldClass = Math.min(classOf(p.left), classOf(p.right));
-    for (let i = p.left + 1; i < p.right; i++) p.mouldClass = Math.min(p.mouldClass, layers[i].m.sens ?? 3);
-    // information only: bonded mineral contact, the back of the outermost skin where nothing organic is present, or
-    // metal bonded to foam, which has no air space
-    p.info = !!(
-      B &&
-      ((A.min && B.min) ||
-        (p.left === 0 && A.sens >= 2 && B.sens >= 2 && p.mouldClass >= 2) ||
-        (A.tight && B.ins && B.mu >= 30) ||
-        (B.tight && A.ins && A.mu >= 30))
-    );
-    // humidity is read on the open side of a tight foam, otherwise on the more humid side
-    if (behindCavity || (foam(A) && !foam(B))) state.side = 'right';
-    else if (foam(B) && !foam(A)) state.side = 'left';
-    state.leftCell = spans[p.left][3];
-    state.rightCell = spans[p.right ?? p.left][2];
-    return state;
-  });
-  return { list, states };
+  function addInterface(left, right, behindCavity) {
+    const { mouldClass, info, side } = interfaceTraits(layers, left, right, behindCavity),
+      cells = { leftCell: spans[left][3], rightCell: spans[right ?? left][2], side };
+    list.push({ ...recorder({ kind: 'interface', left, right, mouldClass, info }), ...cells });
+  }
+  if (first >= 0) addInterface(solid[first], solid[first + 1], true);
+  for (let j = Math.max(first + 1, 0); j < solid.length - 1; j++) addInterface(solid[j], solid[j + 1], false);
+  const mouldClass = Math.min(layers[roomLayer].m.sens ?? 2, design.finishClass ?? 3);
+  list.push(recorder({ kind: 'surface', left: roomLayer, mouldClass }));
+  if (design.weakSpotFactor > 0) list.push(recorder({ kind: 'junction', left: roomLayer, mouldClass }));
+  return list;
 }
 // Conditions at both surfaces for hour i of the year, see transient()
 function boundaryConditions(design, weather) {
@@ -173,32 +200,39 @@ function monthlyClimate(design, weather, ground) {
   const To = design.outside === 'void' ? T.map((t, m) => t + 0.2 * (Ti[m] - t)) : T;
   return { T: To, p: p.map((x, m) => Math.min(x, psat(To[m]))), Ti, pi };
 }
-// Moisture of one timber layer from daily mean cell values: the wettest 10 mm strip, % by mass, and whether any strip is
-// above the decay-risk humidity curve.
-function timberDay(layer, span, sim, dayT, dayF) {
-  const [, , firstCell, lastCell] = span,
-    { cells } = sim.mesh,
-    { dx } = sim;
-  let start = firstCell,
-    wettest = 0,
+// Moisture of timber from the daily means of its slices { d, water, T, f }: the wettest 10 mm, % by mass, and whether any
+// 10 mm is above the decay-risk humidity curve.
+function wettestTimber(slices, density) {
+  let wettest = 0,
     decay = false;
-  if (layer.outermost) while (cells[start].x < 0.01 && start < lastCell) start++; // weathering zone of exposed timber
-  for (let c0 = start; c0 <= lastCell; c0++) {
+  for (let from = 0; from < slices.length; from++) {
     let d = 0,
       water = 0,
       f = 0,
       t = 0;
-    for (let c = c0; c <= lastCell && d < 0.01; c++) {
-      d += dx[c];
-      water += sim.water(c) * dx[c];
-      f += (dayF[c] / 24) * dx[c];
-      t += (dayT[c] / 24) * dx[c];
+    for (let i = from; i < slices.length && d < 0.01; i++) {
+      const s = slices[i];
+      d += s.d;
+      water += s.water * s.d;
+      f += s.f * s.d;
+      t += s.T * s.d;
     }
-    if (d < 0.0099 && c0 !== start) break;
-    wettest = Math.max(wettest, (water / d / layer.density) * 100);
+    if (d < 0.0099 && from > 0) break;
+    wettest = Math.max(wettest, (water / d / density) * 100);
     if (t / d > 0 && (f / d) * 100 > 95 - 0.3 * clamp(t / d, 0, 30)) decay = true;
   }
   return { wettest, decay };
+}
+// The slices of a timber layer. The weathering zone of exposed timber is left out.
+function timberSlices(span, outermost, sim, dayT, dayF) {
+  const [, , firstCell, lastCell] = span,
+    { cells } = sim.mesh,
+    slices = [];
+  let start = firstCell;
+  if (outermost) while (cells[start].x < 0.01 && start < lastCell) start++;
+  for (let c = start; c <= lastCell; c++)
+    slices.push({ d: sim.dx[c], water: sim.water(c), T: dayT[c] / 24, f: dayF[c] / 24 });
+  return slices;
 }
 // Counts freezes in the outer masonry while the cell 5 mm in is more than 85 % saturated
 function frostCounter(design, layers, sim) {
@@ -224,8 +258,11 @@ function frostCounter(design, layers, sim) {
 }
 const ROOFING = 'Roofing and cladding'; // material group that is not checked for frost
 
+const weatherOf = design =>
+  design.weather || makeWeather(design.climate, { altitude: design.altitude, shift: design.shift });
+
 function assess(design, onProgress) {
-  const weather = design.weather || makeWeather(design.climate, { altitude: design.altitude, shift: design.shift }),
+  const weather = weatherOf(design),
     { layers, vented } = resolveAirLayers(design),
     mesh = buildMesh(layers, design.refine),
     maxYears = design.years === 'auto' ? 10 : design.years,
@@ -235,7 +272,7 @@ function assess(design, onProgress) {
     { n, dx, T, f } = sim,
     boundary = boundaryConditions(design, weather);
   const outerAssessed = design.loft ? layers.findIndex(L => L.m.air && L.airChanges > 0) : vented,
-    { list: positions, states } = assessedPositions(design, layers, outerAssessed, mesh.spans),
+    recorders = assessedPositions(design, layers, outerAssessed, mesh.spans),
     frost = frostCounter(design, layers, sim);
   const timber = layers
     .map((L, layer) => ({ layer, moisture: [], decayDays: 0, max: 0 }))
@@ -255,23 +292,6 @@ function assess(design, onProgress) {
     for (let c = from; c <= to; c++) m += sim.water(c) * dx[c];
     return m;
   };
-  const e = n - 1; // room-side cell
-
-  function roomSurface(B) {
-    const q = (B.Ti - T[e]) / (1 / B.hi + dx[e] / 2 / sim.mat[e].lam(sim.water(e))),
-      t = B.Ti - q / B.hi,
-      g = (B.pi - f[e] * psat(T[e])) / (1 / B.bi + B.sdi / D0 + dx[e] / 2 / sim.mat[e].del(f[e]));
-    return [t, clamp((B.pi - g / B.bi) / psat(t), 0, 1)];
-  }
-  // face temperature between the two half cells, then humidity on each side of the face
-  function atInterface({ leftCell: l, rightCell: r, side }) {
-    const Rl = dx[l] / sim.mat[l].lam(sim.water(l)),
-      Rr = dx[r] / sim.mat[r].lam(sim.water(r)),
-      t = T[r] + ((T[l] - T[r]) * Rr) / (Rl + Rr),
-      left = (f[l] * psat(T[l])) / psat(t),
-      right = (f[r] * psat(T[r])) / psat(t);
-    return [t, side === 'left' ? left : side === 'right' ? right : Math.max(left, right)];
-  }
   function atJunction(B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
     let t = between(boundary.airT[i], design.weakSpotFactor);
@@ -279,16 +299,16 @@ function assess(design, onProgress) {
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
-    const surface = roomSurface(B);
-    positions.forEach((p, j) => {
-      const s = states[j],
-        [t, humidity] = p.kind === 'interface' ? atInterface(s) : p.kind === 'surface' ? surface : atJunction(B, i),
-        rh = clamp(humidity, 0, 1);
-      mouldStep(s.mould, t, rh * 100, VTT[p.mouldClass]);
-      s.sumT += t;
-      s.sumRH += rh;
-      p.max = Math.max(p.max, s.mould.M);
-      p.maxFinalYear = Math.max(p.maxFinalYear, s.mould.M);
+    const surface = sim.roomSurface(B);
+    recorders.forEach(p => {
+      const { kind } = p.place,
+        [t, humidity] =
+          kind === 'interface'
+            ? sim.atFace(p.leftCell, p.rightCell, p.side)
+            : kind === 'surface'
+              ? surface
+              : atJunction(B, i);
+      p.hour(t, clamp(humidity, 0, 1));
     });
     frost.check();
     for (let c = 0; c < n; c++) {
@@ -312,16 +332,10 @@ function assess(design, onProgress) {
       if (l > vented) total += m;
     });
     totalWater.push(total);
-    positions.forEach((p, j) => {
-      const s = states[j];
-      p.T.push(s.sumT / 24);
-      p.RH.push((s.sumRH / 24) * 100);
-      p.M.push(s.mould.M);
-      s.sumT = s.sumRH = 0;
-    });
+    recorders.forEach(p => p.closeDay());
     timber.forEach(q => {
-      const layer = { density: layers[q.layer].m.rho, outermost: q.layer === 0 },
-        { wettest, decay } = timberDay(layer, mesh.spans[q.layer], sim, dayT, dayF);
+      const slices = timberSlices(mesh.spans[q.layer], q.layer === 0, sim, dayT, dayF),
+        { wettest, decay } = wettestTimber(slices, layers[q.layer].m.rho);
       q.moisture.push(wettest);
       q.max = Math.max(q.max, wettest);
       if (decay) q.decayDays++;
@@ -343,7 +357,7 @@ function assess(design, onProgress) {
   function startYear() {
     film.length = 0;
     frost.reset();
-    positions.forEach(p => (p.maxFinalYear = 0));
+    recorders.forEach(p => p.startYear());
     timber.forEach(q => (q.max = q.decayDays = 0));
   }
   const yearMean = back => {
@@ -352,7 +366,7 @@ function assess(design, onProgress) {
   };
   const cycleRepeats = () => Math.abs(yearMean(0) - yearMean(1)) < Math.max(0.02, 0.005 * yearMean(1));
 
-  const waterAtStart = waterIn(0, e),
+  const waterAtStart = sim.totalWater(),
     substeps = design.substeps || 1;
   let years = 0;
   while (years < maxYears) {
@@ -373,11 +387,11 @@ function assess(design, onProgress) {
 
   const wall = steady(design),
     { balance } = sim,
-    waterGained = waterIn(0, e) - waterAtStart;
+    waterGained = sim.totalWater() - waterAtStart;
   return {
     startMonth,
     years,
-    positions,
+    positions: recorders.map(p => p.place),
     layerWater,
     totalWater,
     film,

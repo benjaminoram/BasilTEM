@@ -2,6 +2,7 @@ util.js
 model/settings.js
 model/design.js
 model/bridges.js
+model/studs.js
 model/judge.js
 model/fixes.js
 model/setup.js
@@ -13,6 +14,7 @@ view/forms.js
 view/bridges.js
 view/drawing.js
 view/charts.js
+view/studs.js
 view/library.js
 view/results.js
 view/build-up.js

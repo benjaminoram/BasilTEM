@@ -12,7 +12,19 @@ const parts = folder =>
 const engine = `const HX = (() => { 'use strict';\n${parts('engine').map(read).join('\n')}\nreturn HX; })();`;
 const rules = parts('app').filter(file => file.includes('/model/') || file.endsWith('util.js'));
 const names = [
-  ...['HX', 'MATERIALS', 'CONSTRUCTIONS', 'CLIMATES', 'ELEMENTS', 'SETTINGS', 'BRIDGES', 'state', 'GOALS'],
+  ...[
+    'HX',
+    'MATERIALS',
+    'CONSTRUCTIONS',
+    'CLIMATES',
+    'ELEMENTS',
+    'SETTINGS',
+    'BRIDGES',
+    'STUD_MATERIALS',
+    'withStuds',
+    'state',
+    'GOALS',
+  ],
   ...['newDesign', 'cleanDesign', 'changeSetting', 'changeLayer', 'putConstruction', 'setLayerMaterial', 'clone'],
   ...['engineInput', 'analysisOf', 'possibleFixes', 'placeName', 'getPath', 'cleanSetting', 'warningSigns'],
   ...['startSetup', 'chooseGoal', 'chooseElement', 'chooseConstruction', 'chooseAddedInsulation'],

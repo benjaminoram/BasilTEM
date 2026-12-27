@@ -927,8 +927,8 @@ dialog > .bot {
   }
 }
 </style></head><body>
-<div id="ver" title="BasilWET version 11, updated 27 Dec 2026">
-  <b>v<span id="version-number">11</span></b
+<div id="ver" title="BasilWET version 12, updated 27 Dec 2026">
+  <b>v<span id="version-number">12</span></b
   ><span class="vd"> updated 27 Dec 2026</span>
 </div>
 <header>
@@ -1788,14 +1788,18 @@ function steady(design) {
   }));
   const R = L.reduce((s, x) => s + x.R, 0),
     plainU = 1 / (R + Rsi + Rse);
-  let U = framedU(L, R + Rsi + Rse, clamp(design.frameShare || 0, 0, 0.5)) ?? plainU;
+  const { studs, frameShare } = design,
+    framed = studs?.thickness
+      ? steelStudU(layers.slice(vented + 1), studs, Rse, Rsi)
+      : framedU(L, R + Rsi + Rse, clamp(frameShare || 0, 0, 0.5));
+  let U = framed ?? plainU;
   const factor = 1 - 0.25 / (R + 0.25 + Rse),
     bridges = bridgeEffects(design.bridges || [], layers, { Rse, Rsi, factor }),
     unbridgedU = U;
   for (const b of bridges) U += b.added;
   return { layers: L, R, Rsi, Rse, vented, plainU, unbridgedU, U, factor, bridges };
 }
-// Timber or steel framing through the main insulation: mean of the upper and lower limits for one bridged layer.
+// Timber framing through the main insulation: mean of the upper and lower limits for one bridged layer.
 function framedU(L, total, share) {
   const k = L.reduce((b, x, i) => (x.layer.m.ins && x.layer.bridged && (b < 0 || x.R > L[b].R) ? i : b), -1);
   if (!(share > 0) || k < 0) return null;
@@ -1891,7 +1895,7 @@ function monthlyCondensation(wall, clim) {
   });
   return { hist, peak: Math.max(...hist.map(h => h.held)), left: hist[11].held, requiredFactor, worstMonth };
 }
-// ---------- transient solver (EN 15026: coupled heat and moisture in one dimension) ----------
+// ---------- transient solver (EN 15026: coupled heat and moisture, in one or two dimensions) ----------
 // Divides the layers into cells, finest at the layer faces. Membranes have no cells and sit on the faces between them.
 // spans: for each layer its start and end (m), first and last cell (-1 for membranes).
 function buildMesh(layers, refine = 1) {
@@ -1940,27 +1944,52 @@ function cellWidths(d, refine) {
 const phiIce = t => Math.exp(0.00972 * t);
 const vapourDensity = (p, t) => p / (RV * (t + 273.15)); // kg/m3
 
-// Simulates layers [{ m, d }] step by step. Options: mesh, refine, T0 and f0 (start), sources (cells that take part in air
-// or water exchange): { vented: [{ cell, rate m3/m2h }], leak, loft, wet }.
+// Simulates layers [{ m, d }] step by step. Options: mesh, refine, T0 and f0 (start), sources (rows that take part in air
+// or water exchange): { vented: [{ row, rate m3/m2h }], leak, loft, wet }.
+//
+// Without a section the calculation is one-dimensional: one column of cells, one for each row of the mesh. A section adds
+// columns side by side, for a stud that crosses some of the layers: { widths (m), stud: its material, isStud(column, layer) }.
+// Cells are numbered along each row, and no heat or moisture passes the two sides of the section.
 //
 // Conditions B for a step, outside: Te, pe, he (W/m2K), be (kg/m2sPa), sde (coating), sol (W/m2), rain and wet (kg/m2s).
 // Inside: Ti, pi, hi, bi, sdi (finish), leak (room air into the construction, m3/m2h). Cavity air: Tv, pv.
 //
 // Each step is implicit. It repeats a heat balance and a moisture balance until both settle, and is halved if they do not.
-function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refine), T0 = 20, f0 = 0.8 }) {
-  const { cells, faces } = mesh,
-    n = cells.length,
-    last = n - 1,
+function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refine), T0 = 20, f0 = 0.8, section }) {
+  const { cells: meshRows, faces } = mesh,
+    widths = section ? section.widths : [1], // of each column, m
+    columns = widths.length,
+    rows = meshRows.length,
+    n = rows * columns,
+    top = n - columns, // first cell of the room-side row
     { vented = [], leak = -1, loft = -1, wet = -1 } = sources,
     byLayer = layers.map(L => (L.m.mem ? null : moistureFunctions(L.m))),
-    mat = cells.map(c => byLayer[c.layer]);
+    studFunctions = section && moistureFunctions(section.stud);
   const field = (size = n) => new Float64Array(size);
-  const dx = Float64Array.from(cells, c => c.dx),
+  const dx = Float64Array.from(meshRows, c => c.dx),
+    height = field(), // of each cell, outside to room
+    width = field(), // of each cell, along the wall
+    part = new Int32Array(n), // layer of each cell, or -1 for a stud
+    mat = [],
     T = field().fill(T0),
     f = field().fill(f0);
+  for (let i = 0; i < n; i++) {
+    const column = i % columns,
+      { layer } = meshRows[(i - column) / columns],
+      isStud = !!section && section.isStud(column, layer);
+    height[i] = dx[(i - column) / columns];
+    width[i] = widths[column];
+    part[i] = isStud ? -1 : layer;
+    mat.push(isStud ? studFunctions : byLayer[layer]);
+  }
+  // room air leaks through the insulation, not through a stud
+  const cellsInRow = row => (row < 0 ? [] : widths.map((_, column) => row * columns + column)),
+    leakCells = cellsInRow(leak).filter(i => part[i] >= 0),
+    loftCells = cellsInRow(loft),
+    wetCells = cellsInRow(wet),
+    ventedCells = vented.flatMap(({ row, rate }) => cellsInRow(row).map(cell => ({ cell, rate: rate * width[cell] })));
   // start of the step, and last iteration
   const To = field(),
-    fo = field(),
     wo = field(),
     Tk = field(),
     fk = field();
@@ -1973,29 +2002,123 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
     lam = field(),
     del = field(),
     Dl = field();
-  // conductances across the face before each cell: heat, vapour, liquid
-  const heatG = field(n + 1),
-    vapourG = field(n + 1),
-    liquidG = field(n + 1);
-  // tridiagonal system
-  const a = field(),
-    b = field(),
-    c = field(),
-    r = field();
-  let he, hi, ge, gi; // surface conductances for heat and vapour, to the middle of the end cells
-  let wetInflow, rainAbsorbed; // cladding leak taken in; whether the surface takes all the rain (1), or is saturated (0)
+  // conductances between a cell and the one before it: heat, vapour, liquid. Across a row face and along the row
+  const heatG = field(),
+    vapourG = field(),
+    liquidG = field(),
+    heatS = field(),
+    vapourS = field(),
+    liquidS = field();
+  // equations: diagonal, right-hand side, and the cells before and after across the rows and along the row
+  const b = field(),
+    r = field(),
+    before = field(),
+    after = field(),
+    left = field(),
+    right = field();
+  const solve = columns === 1 ? solveChain : solveBand,
+    span = 2 * columns + 1,
+    factorsFor = limit => (columns === 1 ? null : { ready: false, limit, A: field(n * span) }),
+    heatFactors = factorsFor(1e-4), // K
+    moistureFactors = factorsFor(1e-7),
+    q = field();
+  // surface conductances for heat and vapour, to the middle of the end cells of each column
+  const he = field(columns),
+    hi = field(columns),
+    ge = field(columns),
+    gi = field(columns);
+  const wetInflow = field(columns), // cladding leak taken in
+    rainAbsorbed = new Int8Array(columns); // whether the surface takes all the rain (1), or is saturated (0)
   let failedSteps = 0;
   const balance = { net: 0, exchanged: 0 };
   const RAIN_LINK = 0.02; // ties a rain-soaked surface to saturation
 
-  function solve(x) {
+  function solveChain(x) {
     for (let i = 1; i < n; i++) {
-      const m = a[i] / b[i - 1];
-      b[i] -= m * c[i - 1];
+      const m = before[i] / b[i - 1];
+      b[i] -= m * after[i - 1];
       r[i] -= m * r[i - 1];
     }
-    x[last] = r[last] / b[last];
-    for (let i = n - 2; i >= 0; i--) x[i] = (r[i] - c[i] * x[i + 1]) / b[i];
+    x[n - 1] = r[n - 1] / b[n - 1];
+    for (let i = n - 2; i >= 0; i--) x[i] = (r[i] - after[i] * x[i + 1]) / b[i];
+  }
+  // The equations of a section, by elimination within the band. That is most of the work, so the factors of an earlier
+  // iteration are used again for as long as they correct the last values quickly. factors: { ready, limit, A }, where
+  // A[i * span + columns + k] links cell i with cell i + k and limit is the largest correction to leave out.
+  function solveBand(x, factors) {
+    if (factors.ready) {
+      let last = Infinity;
+      for (let pass = 0; pass < 5; pass++) {
+        const largest = correct(x, factors.A);
+        if (largest < factors.limit) return;
+        if (!(largest < last * 0.2)) break;
+        last = largest;
+      }
+    }
+    factorise(factors.A);
+    factors.ready = true;
+    q.set(r);
+    substitute(factors.A);
+    x.set(q);
+  }
+  function factorise(A) {
+    const size = columns,
+      step = span - 1; // from the equation of one cell to the next, for the same cell
+    A.fill(0);
+    for (let i = 0; i < n; i++) {
+      const at = i * span + size;
+      A[at] = b[i];
+      A[at - 1] = left[i];
+      A[at + 1] = right[i];
+      A[at - size] = before[i];
+      A[at + size] = after[i];
+    }
+    for (let i = 0; i < n; i++) {
+      const at = i * span + size,
+        end = Math.min(size, n - 1 - i),
+        pivot = 1 / A[at];
+      for (let k = 1; k <= end; k++) {
+        const row = at + k * step,
+          m = A[row] * pivot;
+        A[row] = m;
+        if (m !== 0) for (let j = 1; j <= size; j++) A[row + j] -= m * A[at + j];
+      }
+    }
+  }
+  function substitute(A) {
+    const y = q,
+      size = columns;
+    for (let i = 1; i < n; i++) {
+      const at = i * span + size;
+      let s = y[i];
+      for (let k = Math.min(size, i); k > 0; k--) s -= A[at - k] * y[i - k];
+      y[i] = s;
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      const at = i * span + size,
+        end = Math.min(size, n - 1 - i);
+      let s = y[i];
+      for (let k = 1; k <= end; k++) s -= A[at + k] * y[i + k];
+      y[i] = s / A[at];
+    }
+  }
+  // Adds to x the correction that the factors give for what x leaves over. Returns the largest one.
+  function correct(x, A) {
+    for (let i = 0; i < n; i++) {
+      let s = r[i] - b[i] * x[i];
+      if (i > 0) s -= left[i] * x[i - 1];
+      if (i < n - 1) s -= right[i] * x[i + 1];
+      if (i >= columns) s -= before[i] * x[i - columns];
+      if (i < top) s -= after[i] * x[i + columns];
+      q[i] = s;
+    }
+    substitute(A);
+    let largest = 0;
+    for (let i = 0; i < n; i++) {
+      x[i] += q[i];
+      largest = Math.max(largest, Math.abs(q[i]));
+    }
+    return largest;
   }
   function membraneResistance(face, fBefore, fAfter) {
     const list = faces[face];
@@ -2021,28 +2144,44 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
       Dl[i] = m.Dl ? Math.max(m.Dl(Math.min(unfrozen, m.wf), B.rain > 0), 1e-30) : 0;
     }
   }
-  function liquidConductance(i) {
-    const membranes = faces[i];
-    if (!Dl[i - 1] || !Dl[i] || (membranes && membranes.length)) return 0;
-    if (cells[i - 1].layer !== cells[i].layer)
-      return 1 / (dx[i - 1] / 2 / (Dl[i - 1] * dw[i - 1]) + dx[i] / 2 / (Dl[i] * dw[i]));
-    const l = Math.log(Dl[i] / Dl[i - 1]),
-      D = Math.abs(l) < 1e-6 ? Dl[i] : (Dl[i] - Dl[i - 1]) / l,
-      df = fk[i] - fk[i - 1],
-      slope = Math.abs(df) < 1e-7 ? (dw[i] + dw[i - 1]) / 2 : Math.max(0, (w[i] - w[i - 1]) / df);
-    return (D * slope * 2) / (dx[i] + dx[i - 1]);
+  // between neighbours p and i of thickness dp and di
+  function liquidConductance(p, i, dp, di) {
+    if (!Dl[p] || !Dl[i]) return 0;
+    if (part[p] !== part[i]) return 1 / (dp / 2 / (Dl[p] * dw[p]) + di / 2 / (Dl[i] * dw[i]));
+    const l = Math.log(Dl[i] / Dl[p]),
+      D = Math.abs(l) < 1e-6 ? Dl[i] : (Dl[i] - Dl[p]) / l,
+      df = fk[i] - fk[p],
+      slope = Math.abs(df) < 1e-7 ? (dw[i] + dw[p]) / 2 : Math.max(0, (w[i] - w[p]) / df);
+    return (D * slope * 2) / (di + dp);
   }
   function updateConductances(B) {
-    for (let i = 1; i < n; i++) {
-      heatG[i] = 1 / (dx[i - 1] / 2 / lam[i - 1] + dx[i] / 2 / lam[i]);
-      vapourG[i] = 1 / (dx[i - 1] / 2 / del[i - 1] + dx[i] / 2 / del[i] + membraneResistance(i, fk[i - 1], fk[i]));
-      liquidG[i] = liquidConductance(i);
+    for (let i = columns; i < n; i++) {
+      const p = i - columns,
+        face = columns === 1 ? i : (i / columns) | 0,
+        membranes = faces[face],
+        area = width[i];
+      heatG[i] = area / (height[p] / 2 / lam[p] + height[i] / 2 / lam[i]);
+      vapourG[i] = area / (height[p] / 2 / del[p] + height[i] / 2 / del[i] + membraneResistance(face, fk[p], fk[i]));
+      liquidG[i] = membranes && membranes.length ? 0 : area * liquidConductance(p, i, height[p], height[i]);
     }
-    he = 1 / (1 / B.he + dx[0] / 2 / lam[0]);
-    hi = 1 / (1 / B.hi + dx[last] / 2 / lam[last]);
-    const halfCell = i => dx[i] / 2 / (del[i] + (Dl[i] * dw[i]) / ps[i]);
-    ge = 1 / (1 / B.be + halfCell(0) + (B.sde || 0) / D0 + membraneResistance(0, B.pe / psat(B.Te), fk[0]));
-    gi = 1 / (1 / B.bi + halfCell(last) + (B.sdi || 0) / D0 + membraneResistance(n, fk[last], B.pi / psat(B.Ti)));
+    if (columns > 1)
+      for (let i = 1; i < n; i++) {
+        if (i % columns === 0) continue;
+        const p = i - 1,
+          area = height[i];
+        heatS[i] = area / (width[p] / 2 / lam[p] + width[i] / 2 / lam[i]);
+        vapourS[i] = area / (width[p] / 2 / del[p] + width[i] / 2 / del[i]);
+        liquidS[i] = area * liquidConductance(p, i, width[p], width[i]);
+      }
+    const halfCell = i => height[i] / 2 / (del[i] + (Dl[i] * dw[i]) / ps[i]);
+    for (let j = 0; j < columns; j++) {
+      const e = top + j,
+        area = width[j];
+      he[j] = area / (1 / B.he + height[j] / 2 / lam[j]);
+      hi[j] = area / (1 / B.hi + height[e] / 2 / lam[e]);
+      ge[j] = area / (1 / B.be + halfCell(j) + (B.sde || 0) / D0 + membraneResistance(0, B.pe / psat(B.Te), fk[j]));
+      gi[j] = area / (1 / B.bi + halfCell(e) + (B.sdi || 0) / D0 + membraneResistance(rows, fk[e], B.pi / psat(B.Ti)));
+    }
   }
   // extra heat capacity while pore water freezes or thaws
   function freezingCapacity(i, dt) {
@@ -2050,98 +2189,102 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
     if (m.m.air || !(Tk[i] < 0 || To[i] < 0)) return 0;
     const ice = t => (t < 0 ? Math.max(0, w[i] - m.w(phiIce(t))) : 0),
       other = Math.abs(Tk[i] - To[i]) > 0.002 ? To[i] : Tk[i] + 0.01;
-    return (HF * Math.max(0, (ice(other) - ice(Tk[i])) / (Tk[i] - other)) * dx[i]) / dt;
+    return (HF * Math.max(0, (ice(other) - ice(Tk[i])) / (Tk[i] - other)) * height[i] * width[i]) / dt;
+  }
+  // Heat and latent heat between neighbours p and i, linearised in temperature so that thin wet layers stay stable.
+  // toBefore and toAfter hold the links of i with p, and of p with i.
+  function linkHeat(p, i, heat, vapour, toBefore, toAfter) {
+    const latentP = HV * vapour * fk[p] * dps[p],
+      latentI = HV * vapour * fk[i] * dps[i],
+      source = HV * vapour * (fk[p] * ps[p] - fk[i] * ps[i]) - latentP * Tk[p] + latentI * Tk[i];
+    toBefore[i] = -heat - latentP;
+    toAfter[p] = -heat - latentI;
+    b[p] += heat + latentP;
+    b[i] += heat + latentI;
+    r[p] -= source;
+    r[i] += source;
   }
   function solveHeat(B, dt) {
     for (let i = 0; i < n; i++) {
-      const C = ((mat[i].C + CW * w[i]) * dx[i]) / dt,
-        freezing = freezingCapacity(i, dt),
-        p = fk[i] * ps[i];
-      let d = C + freezing,
-        q = C * To[i] + freezing * To[i],
-        vapour = 0; // net vapour flow into the cell
-      if (i > 0) vapour += vapourG[i] * (fk[i - 1] * ps[i - 1] - p);
-      if (i < last) vapour += vapourG[i + 1] * (fk[i + 1] * ps[i + 1] - p);
-      a[i] = i ? -heatG[i] : 0;
-      c[i] = i < last ? -heatG[i + 1] : 0;
-      d -= a[i] + c[i];
-      // latent heat, linearised in temperature so that thin wet layers stay stable
-      const before = i ? vapourG[i] : ge,
-        after = i < last ? vapourG[i + 1] : gi,
-        own = HV * fk[i] * dps[i] * (before + after);
-      d += own;
-      q += own * Tk[i];
-      if (i) {
-        const h = HV * before * fk[i - 1] * dps[i - 1];
-        a[i] -= h;
-        q -= h * Tk[i - 1];
-      }
-      if (i < last) {
-        const h = HV * after * fk[i + 1] * dps[i + 1];
-        c[i] -= h;
-        q -= h * Tk[i + 1];
-      }
-      if (i === 0) {
-        vapour += ge * (B.pe - p);
-        d += he;
-        q += he * B.Te + (he / B.he) * B.sol;
-      }
-      if (i === last) {
-        vapour += gi * (B.pi - p);
-        d += hi;
-        q += hi * B.Ti;
-      }
-      for (const v of vented)
-        if (v.cell === i) {
-          const g = (v.rate / 3600) * RHOA * CPA;
-          d += g;
-          q += g * B.Tv;
-        }
-      if (leak === i && B.leak > 0) vapour += leakInflow(B, ps[i], Tk[i]);
-      b[i] = d;
-      r[i] = q + HV * vapour;
+      const C = ((mat[i].C + CW * w[i]) * height[i] * width[i]) / dt + freezingCapacity(i, dt);
+      b[i] = C;
+      r[i] = C * To[i];
     }
-    solve(T);
+    for (let i = columns; i < n; i++) linkHeat(i - columns, i, heatG[i], vapourG[i], before, after);
+    if (columns > 1)
+      for (let i = 1; i < n; i++) {
+        if (i % columns) linkHeat(i - 1, i, heatS[i], vapourS[i], left, right);
+        else left[i] = right[i - 1] = 0;
+      }
+    for (let j = 0; j < columns; j++) {
+      const e = top + j,
+        latentOut = HV * ge[j] * fk[j] * dps[j],
+        latentIn = HV * gi[j] * fk[e] * dps[e];
+      b[j] += he[j] + latentOut;
+      r[j] += he[j] * (B.Te + B.sol / B.he) + latentOut * Tk[j] + HV * ge[j] * (B.pe - fk[j] * ps[j]);
+      b[e] += hi[j] + latentIn;
+      r[e] += hi[j] * B.Ti + latentIn * Tk[e] + HV * gi[j] * (B.pi - fk[e] * ps[e]);
+    }
+    for (const { cell, rate } of ventedCells) {
+      const g = (rate / 3600) * RHOA * CPA;
+      b[cell] += g;
+      r[cell] += g * B.Tv;
+    }
+    if (B.leak > 0) for (const i of leakCells) r[i] += HV * width[i] * leakInflow(B, ps[i], Tk[i]);
+    solve(T, heatFactors);
+  }
+  function linkMoisture(p, i, vapour, liquid, toBefore, toAfter) {
+    const fromP = vapour * ps[p] + liquid,
+      fromI = vapour * ps[i] + liquid;
+    toBefore[i] = -fromP;
+    toAfter[p] = -fromI;
+    b[p] += fromP;
+    b[i] += fromI;
   }
   function solveMoisture(B, dt, iteration) {
     for (let i = 0; i < n; i++) {
       ps[i] = psat(T[i]);
-      const C = (dw[i] * dx[i]) / dt;
+      const size = (height[i] * width[i]) / dt,
+        C = dw[i] * size;
       b[i] = C;
-      r[i] = C * fk[i] - ((w[i] - wo[i]) * dx[i]) / dt;
+      r[i] = C * fk[i] - (w[i] - wo[i]) * size;
     }
-    for (let i = 0; i < n; i++) {
-      a[i] = i ? -(vapourG[i] * ps[i - 1] + liquidG[i]) : 0;
-      c[i] = i < last ? -(vapourG[i + 1] * ps[i + 1] + liquidG[i + 1]) : 0;
-      if (i) b[i] += vapourG[i] * ps[i] + liquidG[i];
-      if (i < last) b[i] += vapourG[i + 1] * ps[i] + liquidG[i + 1];
+    for (let i = columns; i < n; i++) linkMoisture(i - columns, i, vapourG[i], liquidG[i], before, after);
+    if (columns > 1)
+      for (let i = 1; i < n; i++) if (i % columns) linkMoisture(i - 1, i, vapourS[i], liquidS[i], left, right);
+    for (let j = 0; j < columns; j++) {
+      const e = top + j;
+      b[j] += ge[j] * ps[j];
+      r[j] += ge[j] * B.pe;
+      b[e] += gi[j] * ps[e];
+      r[e] += gi[j] * B.pi;
     }
-    b[0] += ge * ps[0];
-    r[0] += ge * B.pe;
-    b[last] += gi * ps[last];
-    r[last] += gi * B.pi;
-    for (const { cell, rate } of vented) {
+    for (const { cell, rate } of ventedCells) {
       const g = rate / 3600 / (RV * (T[cell] + 273.15));
       b[cell] += g * ps[cell];
       r[cell] += g * B.pv;
     }
-    if (loft >= 0 && B.leak > 0) {
-      b[loft] += (B.leak / 3600) * vapourDensity(ps[loft], T[loft]);
-      r[loft] += (B.leak / 3600) * vapourDensity(B.pi, B.Ti);
-    }
-    if (leak >= 0 && B.leak > 0) r[leak] += leakInflow(B, ps[leak], T[leak]);
-    // no more than free saturation, the rest drains
-    if (wet >= 0 && B.wet > 0) r[wet] += wetInflow = B.wet * clamp((1 - fk[wet]) * 50, 0, 1);
-    if (B.rain > 0) {
-      if (iteration < 4 || rainAbsorbed < 0) rainAbsorbed = RAIN_LINK * (0.9995 - fk[0]) > B.rain ? 1 : 0;
-      else if (rainAbsorbed && fk[0] > 1) rainAbsorbed = 0;
-      if (rainAbsorbed) r[0] += B.rain;
-      else {
-        b[0] += RAIN_LINK;
-        r[0] += RAIN_LINK * 0.9995;
+    if (B.leak > 0) {
+      for (const i of loftCells) {
+        b[i] += ((width[i] * B.leak) / 3600) * vapourDensity(ps[i], T[i]);
+        r[i] += ((width[i] * B.leak) / 3600) * vapourDensity(B.pi, B.Ti);
       }
+      for (const i of leakCells) r[i] += width[i] * leakInflow(B, ps[i], T[i]);
     }
-    solve(f);
+    // no more than free saturation, the rest drains
+    if (B.wet > 0)
+      wetCells.forEach((i, j) => (r[i] += wetInflow[j] = width[i] * B.wet * clamp((1 - fk[i]) * 50, 0, 1)));
+    if (B.rain > 0)
+      for (let j = 0; j < columns; j++) {
+        if (iteration < 4 || rainAbsorbed[j] < 0) rainAbsorbed[j] = RAIN_LINK * (0.9995 - fk[j]) > B.rain ? 1 : 0;
+        else if (rainAbsorbed[j] && fk[j] > 1) rainAbsorbed[j] = 0;
+        if (rainAbsorbed[j]) r[j] += width[j] * B.rain;
+        else {
+          b[j] += width[j] * RAIN_LINK;
+          r[j] += width[j] * RAIN_LINK * 0.9995;
+        }
+      }
+    solve(f, moistureFactors);
   }
   // keeps humidity within bounds and returns the largest change since the last iteration
   function largestChange() {
@@ -2175,20 +2318,26 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
   }
   function recordBalance(B, dt) {
     const p = i => f[i] * ps[i];
-    let g = ge * (B.pe - p(0)) + gi * (B.pi - p(last)) + wetInflow;
-    if (B.rain > 0) g += rainAbsorbed ? B.rain : RAIN_LINK * (0.9995 - f[0]);
-    for (const { cell, rate } of vented) g += ((rate / 3600) * (B.pv - p(cell))) / (RV * (T[cell] + 273.15));
-    if (loft >= 0 && B.leak > 0) g += (B.leak / 3600) * (vapourDensity(B.pi, B.Ti) - vapourDensity(p(loft), T[loft]));
-    if (leak >= 0 && B.leak > 0) g += leakInflow(B, ps[leak], T[leak]);
+    let g = 0;
+    for (let j = 0; j < columns; j++) {
+      g += ge[j] * (B.pe - p(j)) + gi[j] * (B.pi - p(top + j)) + wetInflow[j];
+      if (B.rain > 0) g += width[j] * (rainAbsorbed[j] ? B.rain : RAIN_LINK * (0.9995 - f[j]));
+    }
+    for (const { cell, rate } of ventedCells) g += ((rate / 3600) * (B.pv - p(cell))) / (RV * (T[cell] + 273.15));
+    if (B.leak > 0) {
+      for (const i of loftCells)
+        g += ((width[i] * B.leak) / 3600) * (vapourDensity(B.pi, B.Ti) - vapourDensity(p(i), T[i]));
+      for (const i of leakCells) g += width[i] * leakInflow(B, ps[i], T[i]);
+    }
     balance.net += g * dt;
     balance.exchanged += Math.abs(g) * dt;
   }
   function step(B, dt, halvings = 0) {
     To.set(T);
-    fo.set(f);
+    const fo = f.slice();
     for (let i = 0; i < n; i++) wo[i] = mat[i].w(fo[i]);
-    wetInflow = 0;
-    rainAbsorbed = -1;
+    wetInflow.fill(0);
+    rainAbsorbed.fill(-1);
     const settled = iterate(B, dt);
     if (!settled && halvings < 4) {
       T.set(To);
@@ -2200,7 +2349,35 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
     if (!settled) failedSteps++;
     recordBalance(B, dt);
   }
-  return { mesh, mat, T, f, dx, n, step, water: i => mat[i].w(f[i]), balance, failedSteps: () => failedSteps };
+  const water = i => mat[i].w(f[i]);
+  // water in the whole model, kg/m2, or kg for each metre of stud in a section
+  function totalWater() {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += water(i) * height[i] * width[i];
+    return s;
+  }
+  // temperature and humidity of the room surface of a column
+  function roomSurface(B, column = 0) {
+    const e = top + column,
+      q = (B.Ti - T[e]) / (1 / B.hi + height[e] / 2 / mat[e].lam(water(e))),
+      t = B.Ti - q / B.hi,
+      g = (B.pi - f[e] * psat(T[e])) / (1 / B.bi + B.sdi / D0 + height[e] / 2 / mat[e].del(f[e]));
+    return [t, clamp((B.pi - g / B.bi) / psat(t), 0, 1)];
+  }
+  // Temperature and humidity on the face between two neighbouring cells of thickness da and dc. side: the cell whose air
+  // counts (left or right), otherwise the more humid one.
+  function atFace(a, c, side, da = height[a], dc = height[c]) {
+    const Ra = da / mat[a].lam(water(a)),
+      Rc = dc / mat[c].lam(water(c)),
+      t = T[c] + ((T[a] - T[c]) * Rc) / (Ra + Rc),
+      fromA = (f[a] * psat(T[a])) / psat(t),
+      fromC = (f[c] * psat(T[c])) / psat(t);
+    return [t, side === 'left' ? fromA : side === 'right' ? fromC : Math.max(fromA, fromC)];
+  }
+  return {
+    ...{ mesh, mat, T, f, dx, n, columns, step, water, totalWater, roomSurface, atFace, balance },
+    failedSteps: () => failedSteps,
+  };
 }
 // ---------- full assessment of a design ----------
 // design, from engineInput() in the page code:
@@ -2208,7 +2385,8 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
 //   flow         side, up or down. tilt and azimuth in degrees. outside: ground, void or null for open air
 //   climate      monthly station values, with altitude and temperature shift, or weather: an hourly year
 //   indoor       room climate. loft: true if the ventilated layer is a loft
-//   bridges      brackets and wind posts, see bridges.js. frameShare: timber share of layers marked bridged
+//   bridges      brackets and wind posts, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
+//                null. frameShare: timber share of those layers
 //   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
 //   airtightness q50, stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
@@ -2242,7 +2420,7 @@ function findSources(design, layers, vented, spans) {
     isVented = L => L.m.air && L.airChanges > 0,
     sources = { vented: [], leak: -1, loft: -1, wet: -1 };
   layers.forEach((L, i) => {
-    if (isVented(L)) sources.vented.push({ cell: firstCell(i), rate: (L.airChanges * L.d) / 1000 });
+    if (isVented(L)) sources.vented.push({ row: firstCell(i), rate: (L.airChanges * L.d) / 1000 });
   });
   let main = -1; // insulation layer with the most resistance
   const R = i => layers[i].d / layers[i].m.k;
@@ -2257,51 +2435,77 @@ function findSources(design, layers, vented, spans) {
   }
   return sources;
 }
+const isFoam = m => (m.ins && m.mu >= 30) || m.tight;
+// Where two materials touch, humidity is read on the open side of a tight foam: left, right, or undefined for the more
+// humid side
+function interfaceSide(left, right) {
+  if (isFoam(left) && !isFoam(right)) return 'right';
+  return isFoam(right) && !isFoam(left) ? 'left' : undefined;
+}
+// How an interface between two layers is assessed: { mouldClass, info, side }. behindCavity: on its inner side only
+function interfaceTraits(layers, left, right, behindCavity) {
+  const A = layers[left].m,
+    B = right != null ? layers[right].m : null,
+    classOf = m => (m ? (m.sens ?? 2) : 3);
+  let mouldClass = Math.min(classOf(A), classOf(B));
+  if (behindCavity || A.air) mouldClass = classOf(B);
+  else if (B?.air) mouldClass = classOf(A);
+  for (let i = left + 1; i < right; i++) mouldClass = Math.min(mouldClass, layers[i].m.sens ?? 3);
+  // information only: bonded mineral contact, the back of the outermost skin where nothing organic is present, or
+  // metal bonded to foam, which has no air space
+  const info = !!(
+    B &&
+    ((A.min && B.min) ||
+      (left === 0 && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
+      (A.tight && B.ins && B.mu >= 30) ||
+      (B.tight && A.ins && A.mu >= 30))
+  );
+  return { mouldClass, info, side: behindCavity ? 'right' : B ? interfaceSide(A, B) : undefined };
+}
+// Follows temperature, humidity and mould at one place. The place collects the daily series and the highest index.
+function recorder(place) {
+  Object.assign(place, { max: 0, maxFinalYear: 0, M: [], T: [], RH: [] });
+  const mould = { M: 0, dry: 0 };
+  let sumT = 0,
+    sumRH = 0;
+  return {
+    place,
+    hour(t, rh) {
+      mouldStep(mould, t, rh * 100, VTT[place.mouldClass]);
+      sumT += t;
+      sumRH += rh;
+      place.max = Math.max(place.max, mould.M);
+      place.maxFinalYear = Math.max(place.maxFinalYear, mould.M);
+    },
+    closeDay() {
+      place.T.push(sumT / 24);
+      place.RH.push((sumRH / 24) * 100);
+      place.M.push(mould.M);
+      sumT = sumRH = 0;
+    },
+    startYear() {
+      place.maxFinalYear = 0;
+    },
+  };
+}
 // Places where mould is assessed: each interface inside the outermost assessed layer, the room surface and a cold
-// junction. Each has the more sensitive class of the materials it touches.
+// junction. Each has the more sensitive class of the materials it touches. Interfaces also have the cells at their face.
 function assessedPositions(design, layers, outer, spans) {
   const solid = layers.map((L, i) => i).filter(i => !layers[i].m.mem),
     first = solid.indexOf(outer),
     roomLayer = solid[solid.length - 1],
-    classOf = i => (i == null ? 3 : (layers[i].m.sens ?? 2)),
-    foam = m => (m.ins && m.mu >= 30) || m.tight,
     list = [];
-  const add = (kind, left, right) => list.push({ kind, left, right, max: 0, maxFinalYear: 0, M: [], T: [], RH: [] });
-  if (first >= 0) add('interface', solid[first], solid[first + 1]);
-  for (let j = Math.max(first + 1, 0); j < solid.length - 1; j++) add('interface', solid[j], solid[j + 1]);
-  add('surface', roomLayer);
-  if (design.weakSpotFactor > 0) add('junction', roomLayer);
-
-  const states = list.map((p, index) => {
-    const A = layers[p.left].m,
-      B = p.right != null ? layers[p.right].m : null,
-      state = { mould: { M: 0, dry: 0 }, sumT: 0, sumRH: 0 };
-    if (p.kind !== 'interface') {
-      p.mouldClass = Math.min(classOf(p.left), design.finishClass ?? 3);
-      return state;
-    }
-    const behindCavity = index === 0 && first >= 0; // assessed on its inner side only
-    if (behindCavity || A.air) p.mouldClass = classOf(p.right);
-    else if (B.air) p.mouldClass = classOf(p.left);
-    else p.mouldClass = Math.min(classOf(p.left), classOf(p.right));
-    for (let i = p.left + 1; i < p.right; i++) p.mouldClass = Math.min(p.mouldClass, layers[i].m.sens ?? 3);
-    // information only: bonded mineral contact, the back of the outermost skin where nothing organic is present, or
-    // metal bonded to foam, which has no air space
-    p.info = !!(
-      B &&
-      ((A.min && B.min) ||
-        (p.left === 0 && A.sens >= 2 && B.sens >= 2 && p.mouldClass >= 2) ||
-        (A.tight && B.ins && B.mu >= 30) ||
-        (B.tight && A.ins && A.mu >= 30))
-    );
-    // humidity is read on the open side of a tight foam, otherwise on the more humid side
-    if (behindCavity || (foam(A) && !foam(B))) state.side = 'right';
-    else if (foam(B) && !foam(A)) state.side = 'left';
-    state.leftCell = spans[p.left][3];
-    state.rightCell = spans[p.right ?? p.left][2];
-    return state;
-  });
-  return { list, states };
+  function addInterface(left, right, behindCavity) {
+    const { mouldClass, info, side } = interfaceTraits(layers, left, right, behindCavity),
+      cells = { leftCell: spans[left][3], rightCell: spans[right ?? left][2], side };
+    list.push({ ...recorder({ kind: 'interface', left, right, mouldClass, info }), ...cells });
+  }
+  if (first >= 0) addInterface(solid[first], solid[first + 1], true);
+  for (let j = Math.max(first + 1, 0); j < solid.length - 1; j++) addInterface(solid[j], solid[j + 1], false);
+  const mouldClass = Math.min(layers[roomLayer].m.sens ?? 2, design.finishClass ?? 3);
+  list.push(recorder({ kind: 'surface', left: roomLayer, mouldClass }));
+  if (design.weakSpotFactor > 0) list.push(recorder({ kind: 'junction', left: roomLayer, mouldClass }));
+  return list;
 }
 // Conditions at both surfaces for hour i of the year, see transient()
 function boundaryConditions(design, weather) {
@@ -2377,32 +2581,39 @@ function monthlyClimate(design, weather, ground) {
   const To = design.outside === 'void' ? T.map((t, m) => t + 0.2 * (Ti[m] - t)) : T;
   return { T: To, p: p.map((x, m) => Math.min(x, psat(To[m]))), Ti, pi };
 }
-// Moisture of one timber layer from daily mean cell values: the wettest 10 mm strip, % by mass, and whether any strip is
-// above the decay-risk humidity curve.
-function timberDay(layer, span, sim, dayT, dayF) {
-  const [, , firstCell, lastCell] = span,
-    { cells } = sim.mesh,
-    { dx } = sim;
-  let start = firstCell,
-    wettest = 0,
+// Moisture of timber from the daily means of its slices { d, water, T, f }: the wettest 10 mm, % by mass, and whether any
+// 10 mm is above the decay-risk humidity curve.
+function wettestTimber(slices, density) {
+  let wettest = 0,
     decay = false;
-  if (layer.outermost) while (cells[start].x < 0.01 && start < lastCell) start++; // weathering zone of exposed timber
-  for (let c0 = start; c0 <= lastCell; c0++) {
+  for (let from = 0; from < slices.length; from++) {
     let d = 0,
       water = 0,
       f = 0,
       t = 0;
-    for (let c = c0; c <= lastCell && d < 0.01; c++) {
-      d += dx[c];
-      water += sim.water(c) * dx[c];
-      f += (dayF[c] / 24) * dx[c];
-      t += (dayT[c] / 24) * dx[c];
+    for (let i = from; i < slices.length && d < 0.01; i++) {
+      const s = slices[i];
+      d += s.d;
+      water += s.water * s.d;
+      f += s.f * s.d;
+      t += s.T * s.d;
     }
-    if (d < 0.0099 && c0 !== start) break;
-    wettest = Math.max(wettest, (water / d / layer.density) * 100);
+    if (d < 0.0099 && from > 0) break;
+    wettest = Math.max(wettest, (water / d / density) * 100);
     if (t / d > 0 && (f / d) * 100 > 95 - 0.3 * clamp(t / d, 0, 30)) decay = true;
   }
   return { wettest, decay };
+}
+// The slices of a timber layer. The weathering zone of exposed timber is left out.
+function timberSlices(span, outermost, sim, dayT, dayF) {
+  const [, , firstCell, lastCell] = span,
+    { cells } = sim.mesh,
+    slices = [];
+  let start = firstCell;
+  if (outermost) while (cells[start].x < 0.01 && start < lastCell) start++;
+  for (let c = start; c <= lastCell; c++)
+    slices.push({ d: sim.dx[c], water: sim.water(c), T: dayT[c] / 24, f: dayF[c] / 24 });
+  return slices;
 }
 // Counts freezes in the outer masonry while the cell 5 mm in is more than 85 % saturated
 function frostCounter(design, layers, sim) {
@@ -2428,8 +2639,11 @@ function frostCounter(design, layers, sim) {
 }
 const ROOFING = 'Roofing and cladding'; // material group that is not checked for frost
 
+const weatherOf = design =>
+  design.weather || makeWeather(design.climate, { altitude: design.altitude, shift: design.shift });
+
 function assess(design, onProgress) {
-  const weather = design.weather || makeWeather(design.climate, { altitude: design.altitude, shift: design.shift }),
+  const weather = weatherOf(design),
     { layers, vented } = resolveAirLayers(design),
     mesh = buildMesh(layers, design.refine),
     maxYears = design.years === 'auto' ? 10 : design.years,
@@ -2439,7 +2653,7 @@ function assess(design, onProgress) {
     { n, dx, T, f } = sim,
     boundary = boundaryConditions(design, weather);
   const outerAssessed = design.loft ? layers.findIndex(L => L.m.air && L.airChanges > 0) : vented,
-    { list: positions, states } = assessedPositions(design, layers, outerAssessed, mesh.spans),
+    recorders = assessedPositions(design, layers, outerAssessed, mesh.spans),
     frost = frostCounter(design, layers, sim);
   const timber = layers
     .map((L, layer) => ({ layer, moisture: [], decayDays: 0, max: 0 }))
@@ -2459,23 +2673,6 @@ function assess(design, onProgress) {
     for (let c = from; c <= to; c++) m += sim.water(c) * dx[c];
     return m;
   };
-  const e = n - 1; // room-side cell
-
-  function roomSurface(B) {
-    const q = (B.Ti - T[e]) / (1 / B.hi + dx[e] / 2 / sim.mat[e].lam(sim.water(e))),
-      t = B.Ti - q / B.hi,
-      g = (B.pi - f[e] * psat(T[e])) / (1 / B.bi + B.sdi / D0 + dx[e] / 2 / sim.mat[e].del(f[e]));
-    return [t, clamp((B.pi - g / B.bi) / psat(t), 0, 1)];
-  }
-  // face temperature between the two half cells, then humidity on each side of the face
-  function atInterface({ leftCell: l, rightCell: r, side }) {
-    const Rl = dx[l] / sim.mat[l].lam(sim.water(l)),
-      Rr = dx[r] / sim.mat[r].lam(sim.water(r)),
-      t = T[r] + ((T[l] - T[r]) * Rr) / (Rl + Rr),
-      left = (f[l] * psat(T[l])) / psat(t),
-      right = (f[r] * psat(T[r])) / psat(t);
-    return [t, side === 'left' ? left : side === 'right' ? right : Math.max(left, right)];
-  }
   function atJunction(B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
     let t = between(boundary.airT[i], design.weakSpotFactor);
@@ -2483,16 +2680,16 @@ function assess(design, onProgress) {
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
-    const surface = roomSurface(B);
-    positions.forEach((p, j) => {
-      const s = states[j],
-        [t, humidity] = p.kind === 'interface' ? atInterface(s) : p.kind === 'surface' ? surface : atJunction(B, i),
-        rh = clamp(humidity, 0, 1);
-      mouldStep(s.mould, t, rh * 100, VTT[p.mouldClass]);
-      s.sumT += t;
-      s.sumRH += rh;
-      p.max = Math.max(p.max, s.mould.M);
-      p.maxFinalYear = Math.max(p.maxFinalYear, s.mould.M);
+    const surface = sim.roomSurface(B);
+    recorders.forEach(p => {
+      const { kind } = p.place,
+        [t, humidity] =
+          kind === 'interface'
+            ? sim.atFace(p.leftCell, p.rightCell, p.side)
+            : kind === 'surface'
+              ? surface
+              : atJunction(B, i);
+      p.hour(t, clamp(humidity, 0, 1));
     });
     frost.check();
     for (let c = 0; c < n; c++) {
@@ -2516,16 +2713,10 @@ function assess(design, onProgress) {
       if (l > vented) total += m;
     });
     totalWater.push(total);
-    positions.forEach((p, j) => {
-      const s = states[j];
-      p.T.push(s.sumT / 24);
-      p.RH.push((s.sumRH / 24) * 100);
-      p.M.push(s.mould.M);
-      s.sumT = s.sumRH = 0;
-    });
+    recorders.forEach(p => p.closeDay());
     timber.forEach(q => {
-      const layer = { density: layers[q.layer].m.rho, outermost: q.layer === 0 },
-        { wettest, decay } = timberDay(layer, mesh.spans[q.layer], sim, dayT, dayF);
+      const slices = timberSlices(mesh.spans[q.layer], q.layer === 0, sim, dayT, dayF),
+        { wettest, decay } = wettestTimber(slices, layers[q.layer].m.rho);
       q.moisture.push(wettest);
       q.max = Math.max(q.max, wettest);
       if (decay) q.decayDays++;
@@ -2547,7 +2738,7 @@ function assess(design, onProgress) {
   function startYear() {
     film.length = 0;
     frost.reset();
-    positions.forEach(p => (p.maxFinalYear = 0));
+    recorders.forEach(p => p.startYear());
     timber.forEach(q => (q.max = q.decayDays = 0));
   }
   const yearMean = back => {
@@ -2556,7 +2747,7 @@ function assess(design, onProgress) {
   };
   const cycleRepeats = () => Math.abs(yearMean(0) - yearMean(1)) < Math.max(0.02, 0.005 * yearMean(1));
 
-  const waterAtStart = waterIn(0, e),
+  const waterAtStart = sim.totalWater(),
     substeps = design.substeps || 1;
   let years = 0;
   while (years < maxYears) {
@@ -2577,11 +2768,11 @@ function assess(design, onProgress) {
 
   const wall = steady(design),
     { balance } = sim,
-    waterGained = waterIn(0, e) - waterAtStart;
+    waterGained = sim.totalWater() - waterAtStart;
   return {
     startMonth,
     years,
-    positions,
+    positions: recorders.map(p => p.place),
     layerWater,
     totalWater,
     film,
@@ -2600,6 +2791,342 @@ function assess(design, onProgress) {
     plainFactor: wall.factor,
     bridges: wall.bridges,
     monthly: monthlyCondensation(wall, monthlyClimate(design, weather, boundary.ground)),
+  };
+}
+// ---------- studs, joists and rafters: a two-dimensional section ----------
+// Steel or timber that crosses the layers marked "bridged". studs: { m material, width, spacing, thickness of steel or 0 },
+// in mm. The section runs from the middle of a stud (column 0) to halfway to the next one. A steel C-stud is drawn as an I
+// of the same steel thickness, flange width and depth, so that half of it can stand for the whole.
+
+// Bridged layers around the one with the most resistance, inside any ventilated cavity: { first, last }, or null
+function studZone(layers) {
+  const vented = layers.findLastIndex(L => L.m.air && L.airChanges > 0),
+    R = L => L.d / L.m.k,
+    crossed = i => i > vented && !!layers[i] && !!layers[i].m.ins && !!layers[i].bridged;
+  let main = -1;
+  layers.forEach((L, i) => {
+    if (crossed(i) && (main < 0 || R(L) > R(layers[main]))) main = i;
+  });
+  if (main < 0) return null;
+  let first = main,
+    last = main;
+  while (crossed(first - 1)) first--;
+  while (crossed(last + 1)) last++;
+  return { first, last };
+}
+// Column widths that double away from an edge, starting with the given one. The last takes what is left.
+function widening(smallest, total) {
+  const widths = [];
+  let left = total,
+    next = Math.min(smallest, total);
+  while (left > next * 1.6) {
+    widths.push(next);
+    left -= next;
+    next *= 2;
+  }
+  return [...widths, left];
+}
+// The layers with steel flanges split off, the columns, and what is a stud. origin: the layer that each new one came from.
+function studSection(layers, studs, refine = 1) {
+  const zone = studZone(layers);
+  if (!zone) return null;
+  const { first, last } = zone,
+    mm = 1e-3,
+    halfSpacing = (Math.max(studs.spacing, studs.width * 1.5) / 2) * mm,
+    halfWidth = (studs.width / 2) * mm,
+    smallest = (3 * mm) / refine,
+    steel = studs.thickness > 0,
+    halfWeb = steel ? Math.min((studs.thickness / 2) * mm, halfWidth / 4) : halfWidth,
+    split = [],
+    origin = [],
+    flanges = new Set();
+  layers.forEach((L, i) => {
+    const flange = Math.min(studs.thickness, L.d / 4),
+      outer = steel && i === first ? flange : 0,
+      inner = steel && i === last ? flange : 0;
+    const add = (d, isFlange) => {
+      if (isFlange) flanges.add(split.length);
+      split.push({ ...L, d });
+      origin.push(i);
+    };
+    if (outer) add(outer, true);
+    add(L.d - outer - inner, false);
+    if (inner) add(inner, true);
+  });
+  const isCrossed = split.map((_, i) => origin[i] >= first && origin[i] <= last),
+    bay = widening(smallest, halfSpacing - halfWidth);
+  let studColumns, widths;
+  if (steel) {
+    const flange = halfWidth - halfWeb,
+      half = widening(smallest * 1.3, flange / 2);
+    widths = [halfWeb, ...half, ...[...half].reverse(), ...bay];
+    studColumns = 1 + 2 * half.length;
+  } else {
+    const inStud = widening(smallest, halfWidth).reverse();
+    widths = [...inStud, ...bay];
+    studColumns = inStud.length;
+  }
+  return {
+    layers: split,
+    origin,
+    first: isCrossed.indexOf(true),
+    last: isCrossed.lastIndexOf(true),
+    steel,
+    widths,
+    studColumns, // as far as the edge of the stud, or of its flange
+    faceColumn: steel ? 1 : studColumns, // first column beside the web, or beside the timber
+    stud: studs.m,
+    isStud: (column, layer) =>
+      isCrossed[layer] && (steel ? column === 0 || (flanges.has(layer) && column < studColumns) : column < studColumns),
+  };
+}
+
+const steelStudResults = {}; // already worked out, by geometry
+// U-value of a wall with steel studs, from steady heat flow through the section. The mean of upper and lower limits in
+// ISO 6946 does not hold for steel. inside: the layers that count, Rse and Rsi the surface resistances.
+function steelStudU(inside, studs, Rse, Rsi) {
+  const section = studSection(inside, studs);
+  if (!section) return null;
+  const L = section.layers.map((layer, index) => ({ layer, index })).filter(x => !x.layer.m.mem),
+    key = JSON.stringify([L.map(x => [x.layer.d, x.layer.m.k]), section.widths, section.first, studs.m.k, Rse, Rsi]);
+  if (steelStudResults[key]) return steelStudResults[key];
+  const depth = [0],
+    xs = [0];
+  L.forEach(x => depth.push(depth[depth.length - 1] + x.layer.d / 1000));
+  section.widths.forEach(w => xs.push(xs[xs.length - 1] + w));
+  const ys = gridLines(depth);
+  const K = (i, j) => {
+    const y = (ys[j] + ys[j + 1]) / 2;
+    let l = 0;
+    while (l < L.length - 1 && y > depth[l + 1]) l++;
+    return section.isStud(i, L[l].index) ? studs.m.k : L[l].layer.m.k;
+  };
+  return (steelStudResults[key] = solveSection(xs, ys, K, Rse, Rsi).flow / xs[xs.length - 1]);
+}
+
+const SATURATED = 0.995, // humidity that counts as condensation
+  BESIDE = 3; // columns next to the stud, about 20 mm, in which held water is reported
+
+// Simulates the section hour by hour under the same conditions as assess(). design.years must be a number.
+// Returns null without studs, otherwise
+//   places    like the positions of assess(), next to the stud. Kinds: studFace (the worst point of its side),
+//             studOutside and studInside (corners with the neighbouring layers), studSurface (room surface in front of it).
+//             left and right are layers of the design, depth in mm from the outer edge of the stud
+//   profile   side of the stud from outside to room: { depth, max, maxFinalYear, peakRH (daily), saturatedHours }
+//   timber    { moisture daily, max, decayDays } of the stud, or null for steel
+//   water     most water held in the insulation beside the stud, kg/m2 by day
+//   film      every fifth day of the final year: { day, T, f } of every cell, by rows
+//   section   { widths, studColumns, rows: [{ dx, x, layer }], stud: 1 for each cell of a stud }
+function assessStuds(design, onProgress) {
+  const section = design.studs && studSection(design.layers, design.studs, design.refine);
+  if (!section) return null;
+  const { layers, vented } = resolveAirLayers({ ...design, layers: section.layers }),
+    weather = weatherOf(design),
+    mesh = buildMesh(layers, design.refine),
+    { spans } = mesh,
+    sources = findSources(design, layers, vented, spans),
+    sim = transient({ layers, sources, mesh, section, f0: design.startHumidity ?? 0.8 }),
+    { n, columns, T, f, dx } = sim,
+    boundary = boundaryConditions(design, weather),
+    startMonth = design.start ?? 9,
+    { origin, first, last, steel, widths, studColumns, faceColumn, stud } = section,
+    cell = (row, column) => row * columns + column,
+    firstRow = spans[first][2],
+    lastRow = spans[last][3],
+    outerEdge = mesh.cells[firstRow].x - dx[firstRow] / 2;
+
+  // ---------- points to follow. read(B) gives temperature and humidity ----------
+  const faceClass = L => Math.min(stud.sens ?? 2, L.m.sens ?? 2),
+    point = (place, read) => ({
+      ...recorder(place),
+      depth: null,
+      saturated: 0, // hours in the final year
+      read,
+    });
+  const facePoint = (row, a, c, side, da, dc, depth) => {
+    const left = mesh.cells[row].layer;
+    return {
+      ...point({ kind: 'studFace', left: origin[left], mouldClass: faceClass(layers[left]) }, () =>
+        sim.atFace(a, c, side, da, dc),
+      ),
+      depth: depth * 1000,
+    };
+  };
+  const face = [],
+    faceTraits = layer => interfaceSide(stud, layers[layer].m);
+  for (let row = firstRow; row <= lastRow; row++) {
+    const { layer, x } = mesh.cells[row],
+      tip = studColumns - 1;
+    if (!steel || !section.isStud(tip, layer))
+      face.push(
+        facePoint(
+          row,
+          cell(row, faceColumn - 1),
+          cell(row, faceColumn),
+          faceTraits(layer),
+          widths[faceColumn - 1],
+          widths[faceColumn],
+          x - outerEdge,
+        ),
+      );
+    // the insulation side of the two steel flanges, at their tips
+    else if (row === firstRow)
+      face.push(facePoint(row + 1, cell(row, tip), cell(row + 1, tip), 'right', undefined, undefined, dx[row]));
+    else
+      face.push(
+        facePoint(
+          row - 1,
+          cell(row - 1, tip),
+          cell(row, tip),
+          'left',
+          undefined,
+          undefined,
+          x - dx[row] / 2 - outerEdge,
+        ),
+      );
+  }
+  const isSolid = L => L && !L.m.mem,
+    outside = layers.findLastIndex((L, i) => i < first && isSolid(L)),
+    inside = layers.findIndex((L, i) => i > last && isSolid(L)),
+    places = [];
+  const corner = (kind, left, right, behindCavity) => {
+    const { side, mouldClass, info } = interfaceTraits(layers, left, right, behindCavity),
+      a = cell(spans[left][3], studColumns),
+      c = cell(spans[right][2], studColumns);
+    places.push(
+      point(
+        {
+          kind,
+          left: origin[left],
+          right: origin[right],
+          mouldClass: behindCavity ? mouldClass : Math.min(mouldClass, stud.sens ?? 2),
+          info,
+        },
+        () => sim.atFace(a, c, side),
+      ),
+    );
+  };
+  if (outside >= 0) corner('studOutside', outside, first, outside === vented);
+  if (inside >= 0) corner('studInside', last, inside, false);
+  const roomLayer = layers.findLastIndex(isSolid);
+  places.push(
+    point(
+      {
+        kind: 'studSurface',
+        left: origin[roomLayer],
+        mouldClass: Math.min(layers[roomLayer].m.sens ?? 2, design.finishClass ?? 3),
+      },
+      B => sim.roomSurface(B, 0),
+    ),
+  );
+  const points = [...face, ...places];
+
+  // ---------- daily values ----------
+  const dayT = new Float64Array(n),
+    dayF = new Float64Array(n),
+    timber = stud.wood ? { moisture: [], max: 0, decayDays: 0 } : null,
+    water = [],
+    film = [];
+  // the 10 mm of timber next to the insulation, which gets wettest
+  const strip = [];
+  for (let j = studColumns - 1, d = 0; j >= 0 && d < 0.0099; j--) {
+    strip.push(j);
+    d += widths[j];
+  }
+  function closeDay(day) {
+    points.forEach(p => p.closeDay());
+    if (timber) {
+      const total = strip.reduce((s, j) => s + widths[j], 0),
+        acrossStrip = (row, value) => strip.reduce((s, j) => s + value(cell(row, j)) * widths[j], 0) / total,
+        slices = [];
+      for (let row = firstRow; row <= lastRow; row++)
+        slices.push({
+          d: dx[row],
+          water: acrossStrip(row, sim.water),
+          T: acrossStrip(row, i => dayT[i] / 24),
+          f: acrossStrip(row, i => dayF[i] / 24),
+        });
+      const { wettest, decay } = wettestTimber(slices, stud.rho);
+      timber.moisture.push(wettest);
+      timber.max = Math.max(timber.max, wettest);
+      if (decay) timber.decayDays++;
+    }
+    let most = 0;
+    for (let j = faceColumn; j < Math.min(columns, studColumns + BESIDE); j++) {
+      let held = 0;
+      for (let row = firstRow; row <= lastRow; row++)
+        if (!section.isStud(j, mesh.cells[row].layer)) held += sim.water(cell(row, j)) * dx[row];
+      most = Math.max(most, held);
+    }
+    water.push(most);
+    if (day % 5 === 0) film.push({ day: day % 365, T: Float32Array.from(dayT, t => t / 24), f: Float32Array.from(dayF, x => x / 24) }); // prettier-ignore
+    dayT.fill(0);
+    dayF.fill(0);
+  }
+  function startYear() {
+    film.length = 0;
+    points.forEach(p => {
+      p.startYear();
+      p.saturated = 0;
+    });
+    if (timber) timber.max = timber.decayDays = 0;
+  }
+
+  const substeps = design.substeps || 1,
+    waterAtStart = sim.totalWater();
+  for (let year = 0; year < design.years; year++) {
+    startYear();
+    for (let k = 0; k < HOURS; k++) {
+      const B = boundary.at((MON0[startMonth] * 24 + k) % HOURS);
+      for (let z = 0; z < substeps; z++) sim.step(B, 3600 / substeps);
+      for (const p of points) {
+        const [t, rh] = p.read(B);
+        p.hour(t, clamp(rh, 0, 1));
+        if (rh >= SATURATED) p.saturated++;
+      }
+      for (let i = 0; i < n; i++) {
+        dayT[i] += T[i];
+        dayF[i] += f[i];
+      }
+      if (k % 24 !== 23) continue;
+      const day = year * 365 + (k - 23) / 24;
+      closeDay(day);
+      if (onProgress && day % 10 === 0) onProgress(day / (design.years * 365));
+    }
+  }
+
+  const { balance } = sim,
+    gained = sim.totalWater() - waterAtStart,
+    peakOf = p => p.place.RH.slice(-365).reduce((a, b) => Math.max(a, b)),
+    concern = p => p.place.maxFinalYear * 1000 + p.place.max * 100 + peakOf(p) / 10 + p.saturated / 1e4,
+    worst = face.reduce((a, p) => (concern(p) > concern(a) ? p : a)),
+    result = p => ({ ...p.place, saturatedHours: p.saturated, ...(p.depth == null ? {} : { depth: p.depth }) });
+  return {
+    startMonth,
+    years: design.years,
+    steel,
+    places: [worst, ...places].map(result),
+    profile: face.map(p => ({
+      depth: p.depth,
+      max: p.place.max,
+      maxFinalYear: p.place.maxFinalYear,
+      peakRH: peakOf(p),
+      saturatedHours: p.saturated,
+    })),
+    timber,
+    water,
+    film,
+    section: {
+      widths,
+      studColumns,
+      rows: mesh.cells.map(c => ({ dx: c.dx, x: c.x, layer: origin[c.layer] })),
+      stud: Array.from(
+        { length: n },
+        (_, i) => +section.isStud(i % columns, mesh.cells[Math.floor(i / columns)].layer),
+      ),
+    },
+    balanceError: balance.exchanged > 0 ? (Math.abs(balance.net - gained) / balance.exchanged) * 100 : 0, // %
+    failedSteps: sim.failedSteps(),
   };
 }
 // ---------- EN 15026 Annex B benchmark: 20 m slab at 20 C and 50 % meets 30 C and 95 % ----------
@@ -2758,6 +3285,8 @@ function benchmark() {
 // eslint-disable-next-line no-unused-vars -- build.sh returns it from the joined engine
 const HX = {
   assess,
+  assessStuds,
+  studZone,
   steady,
   benchmark,
   parseEPW,
@@ -2777,6 +3306,8 @@ const HX = {
   monthlyMeans,
   gridLines,
   solveSection,
+  studSection,
+  transient,
 };
 return HX;
 })();
@@ -3043,13 +3574,13 @@ w_tf_pir|Timber frame + PIR lining, brick skin|wall|Timber frame walls|brick_f:1
 w_tf_clad|Timber frame, ventilated timber cladding|wall|Timber frame walls|larch:21,air:38~50,brm:0,osb:9,mw35:140*,vcl_pe:0,gyp:12.5|q50=4,frame=.15|Rainscreen cladding on battens.
 w_tf_open|Timber frame, vapour open, wood fibre|wall|Timber frame walls|larch:21,air:38~50,wf_sark:60,cel:200*,osb:15,wf_flex:40,gyp:12.5|q50=1.5,frame=.12|Low-energy wall with the OSB as airtight layer on the warm side.
 w_tf_render|Timber frame, direct render on wood fibre|wall|Timber frame walls|pl_thin:8,wf_ext:80,wf_flex:160*,osb:15,gyp:12.5|q50=2,frame=.12|No ventilated cavity, so the render has to keep rain out.
-w_tf_usa|North American 2x6, vinyl siding|wall|Timber frame walls|fl_vinyl:1.2,air:10~10,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2|Standard cold-climate wood frame wall. Swap the interior polythene for paint in hot humid climates.
-w_tf_stucco|North American stucco on OSB|wall|Timber frame walls|pl_cem:22,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2|Stucco without a drainage gap, a build-up with a known damage record.
-w_tf_nz|New Zealand 90 mm frame, weatherboard|wall|Timber frame walls|sw:18,air:20~20,brm:0,mw35:90*,gyp:10|q50=7,frame=.18|Cavity-battened weatherboard with building wrap.
+w_tf_usa|North American 2x6, vinyl siding|wall|Timber frame walls|fl_vinyl:1.2,air:10~10,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2,ss=406|Standard cold-climate wood frame wall. Swap the interior polythene for paint in hot humid climates.
+w_tf_stucco|North American stucco on OSB|wall|Timber frame walls|pl_cem:22,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2,ss=406|Stucco without a drainage gap, a build-up with a known damage record.
+w_tf_nz|New Zealand 90 mm frame, weatherboard|wall|Timber frame walls|sw:18,air:20~20,brm:0,mw35:90*,gyp:10|q50=7,frame=.18,sw=45|Cavity-battened weatherboard with building wrap.
 w_sip|SIP panel, brick skin|wall|Timber frame walls|brick_f:102,air:50~10,brm:0,osb:11,eps38:140,osb:11,air:25,gyp:12.5|q50=2,frame=.04|Structural insulated panel. Joints between panels are the weak point.
 w_clt|CLT with external mineral wool|wall|Timber frame walls|larch:21,air:38~50,brm:0,rw38:180,clt:100,gyp:12.5|q50=1.5|Structure stays warm and dry.
 w_clt_int|CLT with internal PIR insulation|wall|Timber frame walls|larch:21,air:38~50,brm:0,clt:100,pir_f:80,gyp:12.5|q50=2|Structure is left on the cold side. Compare it with the external version.
-w_lsf|Light steel frame|wall|Steel and panel walls|brick_f:102,air:50~10,pir_f:80,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=5,frame=.01|Warm-frame light steel wall.
+w_lsf|Light steel frame|wall|Steel and panel walls|brick_f:102,air:50~10,pir_f:80,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=5,stud=steel|Warm-frame light steel wall.
 w_sand|Composite steel sandwich panel|wall|Steel and panel walls|steel:0.6,pir:100,steel:0.5|q50=5|Warehouse and cold-store panel. Vapour tight on both faces.
 w_clad|Built-up steel cladding|wall|Steel and panel walls|steel:0.7,mw40:180,vcl_pe:0,steel:0.5|q50=7|Condensation forms behind the outer sheet if the liner leaks.
 w_cont|Shipping container, spray foam lined|wall|Steel and panel walls|steel:2,spf_c:75,gyp:12.5|q50=5|Closed-cell foam bonded straight to the steel.
@@ -3064,8 +3595,8 @@ w_hh_conc|Concrete, aluminium panels, aluminium brackets|wall|Rainscreen on help
 w_hh_conc_ss|Concrete, aluminium panels, stainless brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:180,conc_r:200,gyp:12.5|q50=3,bk=ss,bn=2|The same wall with stainless steel brackets, which conduct far less heat.
 w_hh_conc_tb|Concrete, terracotta, thermally broken brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:200,conc_r:200,gyp:12.5|q50=3,bk=tb,bn=2|Polymer or composite brackets. Check their fire and load ratings with the supplier.
 w_hh_block|Dense block, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:150,block_dense:215,gyp:12.5|q50=5,bk=alu_m,bn=2|Blockwork inner leaf. Brackets into block lose less heat than into dense concrete.
-w_hh_sfs|Steel frame infill, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:120,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=alu_m,bn=2|Light steel framing with sheathing board. Brackets must land on the studs.
-w_hh_sfs_ss|Steel frame infill, terracotta, stainless brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:150,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=ss,bn=2.5|Heavier cladding needs closer brackets.
+w_hh_sfs|Steel frame infill, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:120,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,stud=steel,bk=alu_m,bn=2|Light steel framing with sheathing board. Brackets must land on the studs.
+w_hh_sfs_ss|Steel frame infill, terracotta, stainless brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:150,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,stud=steel,bk=ss,bn=2.5|Heavier cladding needs closer brackets.
 w_hh_sfs_warm|Steel frame infill, all insulation outside|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:200,vcl_pe:0,gyp_sh:12.5,air:100,gyp:12.5|q50=3,bk=ss,bn=2|Empty stud zone kept warm. Vapour control sits on the sheathing.
 w_hh_clt|CLT, timber cladding, stainless brackets|wall|Rainscreen on helping hand brackets|larch:21,air:50~50,brm:0,rw35r:180,clt:100,gyp_f:15|q50=2,bk=ss,bn=2|Structure stays warm. Check the fire rules for combustible walls on taller buildings.
 w_hh_brick|Solid brick overclad, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:120,brick_soft:215,pl_lime:15|q50=6,bk=alu_m,bn=2|Retrofit that keeps rain off the old brick. Test the fixings in weak masonry.
@@ -3127,6 +3658,9 @@ c_barn|Barn conversion, stone with inner frame|wall|Special buildings|rubble:500
 const OPTION_SETTINGS = {
   q50: 'conditions.airtightness',
   frame: 'frameShare',
+  stud: 'stud.material',
+  sw: 'stud.width',
+  ss: 'stud.spacing',
   room: 'conditions.room',
   coat: 'conditions.coating',
   bk: 'bracket.type',
@@ -3519,6 +4053,25 @@ const POSTS = {
     name: 'Own value from the supplier',
     shape: 'angle',
     hint: 'Use a 2D calculation to BS EN ISO 10211 for your wall and insulation thickness.',
+  },
+};
+// Studs, rafters and joists. id: the material they are made of. width and spacing in mm: usual sizes in walls, and in
+// roofs and floors
+const STUD_MATERIALS = {
+  timber: {
+    name: 'Softwood',
+    id: 'sw',
+    wall: { width: 38, spacing: 600 },
+    other: { width: 47, spacing: 400 },
+    hint: 'Timber conducts about four times as much as mineral wool and holds moisture itself.',
+  },
+  steel: {
+    name: 'Light steel C-section',
+    id: 'steel',
+    steel: true,
+    wall: { width: 50, spacing: 600 },
+    other: { width: 50, spacing: 600 },
+    hint: 'Steel carries far more heat, so the U-value comes from a two-dimensional calculation.',
   },
 };
 // conductivity in W/mK
@@ -4016,6 +4569,8 @@ function dateOfDay(startMonth, day) {
 //   ownLabel            text for a number that is not among the options
 //   effect              what else changes when the user changes the setting
 const ELEMENT = design => ELEMENTS[design.element];
+const usualStuds = ({ element, stud }) =>
+  STUD_MATERIALS[stud.material][['wall', 'bwall'].includes(element) ? 'wall' : 'other'];
 const isOutdoorWall = design => ELEMENT(design).tilt > 60 && !ELEMENT(design).outside;
 const CLIMATE_CHOICES = Object.fromEntries(CLIMATES.map(c => [c.name, c]));
 const climateOf = design => CLIMATE_CHOICES[design.conditions.climate] || CLIMATES[0];
@@ -4044,11 +4599,50 @@ const SETTINGS = {
     label: 'Timber share of the insulated layer',
     unit: '%',
     percent: true, // stored as 0 to 1
-    help: 'Applies to layers marked “Between studs”. Typical UK walls 15%, roofs 8 to 10%, floors 10 to 12%.',
+    help: 'For the U-value. Includes plates and noggins, so it is more than the studs alone. Typical UK walls 15%, roofs 8 to 10%, floors 10 to 12%.',
     default: 0,
     min: 0,
     max: 0.5,
     step: 0.01,
+  },
+  'stud.material': {
+    label: 'Studs, rafters or joists',
+    help: design => STUD_MATERIALS[design.stud.material].hint,
+    // before version 12 a share of 1% stood for steel
+    default: ({ frameShare }) => (frameShare > 0 && frameShare <= 0.01 ? 'steel' : 'timber'),
+    choices: STUD_MATERIALS,
+    effect(design) {
+      Object.assign(design.stud, usualStuds(design));
+      if (!isSteelFrame(design) && design.frameShare <= 0.01) design.frameShare = TYPICAL_FRAME_SHARE;
+    },
+  },
+  'stud.width': {
+    label: 'Width of each one',
+    unit: 'mm',
+    help: design =>
+      isSteelFrame(design)
+        ? 'Width of the flange, the side that touches the board.'
+        : 'The side that touches the board.',
+    default: design => usualStuds(design).width,
+    min: 20,
+    max: 300,
+  },
+  'stud.thickness': {
+    label: 'Steel thickness',
+    unit: 'mm',
+    help: 'Infill walls usually have 1.2 to 1.6 mm studs, up to 3.2 mm where loads are high.',
+    default: 1.6,
+    min: 0.4,
+    max: 6,
+    step: 0.1,
+  },
+  'stud.spacing': {
+    label: 'Spacing, centre to centre',
+    unit: 'mm',
+    help: 'Usually 400 or 600 mm.',
+    default: design => usualStuds(design).spacing,
+    min: 100,
+    max: 2000,
   },
 
   'bracket.type': {
@@ -4316,7 +4910,7 @@ function changeSetting(design, path, text) {
   s.effect?.(design);
 }
 // ---------- designs ----------
-// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, bracket, post, conditions }.
+// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -4357,6 +4951,10 @@ const TAKEN_FROM_PRESET = [
   'preset',
   'layers',
   'frameShare',
+  'stud.material',
+  'stud.width',
+  'stud.thickness',
+  'stud.spacing',
   'bracket.type',
   'bracket.density',
   'post.type',
@@ -4423,7 +5021,7 @@ function changeLayer(design, index, property, value) {
   if (property === 'bridged') {
     if (value) layer.bridged = 1;
     else delete layer.bridged;
-    if (value && !design.frameShare) design.frameShare = TYPICAL_FRAME_SHARE;
+    if (value && !design.frameShare && !isSteelFrame(design)) design.frameShare = TYPICAL_FRAME_SHARE;
   } else layer[property] = toNumber(value, layer[property], ...LAYER_LIMITS[property]);
 }
 
@@ -4600,6 +5198,7 @@ function engineInput(design, weatherFile, extra) {
     startHumidity: c.startHumidity / 100,
     indoor: roomClimate(design),
     bridges: bridgeInputs(design),
+    studs: studInput(design),
   };
   input.weakSpotFactor = weakSpotFactor(design, HX.steady(input));
   return Object.assign(input, extra);
@@ -4706,6 +5305,49 @@ const bridgeInputs = design =>
     const input = bridge.input(design);
     return input ? [{ id: bridge.id, kind: bridge.kind, ...input }] : [];
   });
+// ---------- studs, rafters and joists in the insulation ----------
+// Layers marked "Between studs" are crossed by the studs of design.stud: { material, width, spacing, thickness }. The engine
+// simulates a section across a stud (engine/studs.js) after the plain area, and its results are added to the others.
+const isStudPlace = position => position.kind.startsWith('stud');
+const hasStuds = design => !!HX.studZone(layersWithMaterials(design));
+const isSteelFrame = design => !!STUD_MATERIALS[design.stud.material].steel;
+const FRAME_NAMES = { wall: 'stud', bwall: 'stud', pitch: 'rafter' };
+// What the crossing parts are called in this element: stud, rafter or joist
+const studName = design => (isSteelFrame(design) ? 'steel stud' : FRAME_NAMES[design.element] || 'joist');
+
+function studInput(design) {
+  if (!hasStuds(design)) return null;
+  const { material: kind, width, spacing, thickness } = design.stud;
+  return {
+    m: MATERIALS[STUD_MATERIALS[kind].id],
+    width,
+    spacing,
+    thickness: isSteelFrame(design) ? thickness : 0,
+  };
+}
+// The results of the plain area together with those of the section, and without them
+const withStuds = (result, studs) => ({
+  ...result,
+  studs,
+  positions: [...result.positions, ...studs.places],
+  timber: studs.timber ? [...result.timber, { ...studs.timber, isStud: true }] : result.timber,
+});
+const withoutStuds = result => ({
+  ...result,
+  studs: null,
+  positions: result.positions.filter(p => !isStudPlace(p)),
+  timber: result.timber.filter(t => !t.isStud),
+});
+const studSummary = design => {
+  const { width, spacing, thickness } = design.stud,
+    steel = isSteelFrame(design) ? ` of ${thickness} mm steel` : '';
+  return `${STUD_MATERIALS[design.stud.material].name}, ${width} mm wide${steel}, ${spacing} mm apart`;
+};
+// Name and material id of a timber result, which is a layer or the studs
+const timberName = (t, design) =>
+  t.isStud ? `timber ${studName(design)}s` : shortName(design.layers[t.layer].id, design);
+const timberMaterial = (t, design) =>
+  t.isStud ? MATERIALS[STUD_MATERIALS[design.stud.material].id] : material(design.layers[t.layer].id, design);
 // ---------- judging the results ----------
 // Turns the engine's results into checks with a status, and one headline.
 // Status: ok, warn, fail or info.
@@ -4718,12 +5360,17 @@ const mouldStatus = index => (index >= GROWTH_VISIBLE ? 'fail' : index >= GROWTH
 function placeName(position, design) {
   const name = i => shortName(design.layers[i].id, design).toLowerCase(),
     isAir = i => material(design.layers[i].id, design).air,
-    { kind, left, right } = position;
+    { kind, left, right } = position,
+    studs = studName(design) + 's';
   if (kind === 'surface') return 'on the room surface';
   if (kind === 'junction') {
     if (design.conditions.weakSpot !== 0) return 'at cold corners and junctions';
     return hasBridge(windPost, design) ? 'behind the wind posts' : 'behind the cladding brackets';
   }
+  if (kind === 'studFace') return `on the side of the ${studs}, ${formatNumber(position.depth)} mm from the outer edge`;
+  if (kind === 'studOutside') return `where the ${studs} meet the ${isAir(left) ? 'outer cavity' : name(left)}`;
+  if (kind === 'studInside') return `where the ${studs} meet the ${isAir(right) ? 'inner cavity' : name(right)}`;
+  if (kind === 'studSurface') return `on the room surface in front of the ${studs}`;
   if (right == null) return `at the inner face of the ${name(left)}`;
   if (isAir(left)) return `on the outer face of the ${name(right)}`;
   if (isAir(right)) return `on the inner face of the ${name(left)}`;
@@ -4753,15 +5400,15 @@ function mouldCheck(kind, title, positions, design) {
   if (max > 0.05) text = `${placeTitle(position, design)}. ${text}`;
   return { kind, status, title, value: 'Index ' + formatNumber(last, 1), text, position };
 }
-function timberCheck({ layer, max, decayDays }, design) {
-  const { id } = design.layers[layer],
-    solid = material(id, design).wood === 1,
+function timberCheck(timber, design) {
+  const { max, decayDays } = timber,
+    solid = timberMaterial(timber, design).wood === 1,
     limit = solid ? 20 : 18, // % by mass
     decay = decayDays ? ` The decay-risk humidity curve is exceeded on ${decayDays} days a year.` : '';
   return {
     kind: 'timber',
     status: max > limit + 5 || decayDays > 60 ? 'fail' : max > limit ? 'warn' : 'ok',
-    title: `Moisture in the ${shortName(id, design).toLowerCase()}`,
+    title: `Moisture in the ${timberName(timber, design).toLowerCase()}`,
     value: formatNumber(max) + '%',
     text: `Highest daily value in the wettest 10 mm, final year. Limit ${limit}% by mass for ${solid ? 'solid timber' : 'wood-based panels'}.${decay}`,
   };
@@ -4781,6 +5428,27 @@ function wetInsulationChecks(result, design) {
       text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
     };
   });
+}
+// Condensation against the studs: how long, where, and the water that the insulation beside them holds
+function studCondensationCheck({ studs }, design) {
+  const layer = studs.places[0].left,
+    m = material(design.layers[layer].id, design),
+    canAbsorb = m.h || m.min,
+    longest = studs.places
+      .filter(p => p.kind !== 'studSurface')
+      .reduce((a, p) => (p.saturatedHours > a.saturatedHours ? p : a)),
+    hours = longest.saturatedHours,
+    grams = canAbsorb ? 0 : Math.max(...finalYear(studs.water)) * 1000,
+    held = grams > 100 ? ` The insulation beside them holds up to ${formatNumber(grams)} g/m². Above about 200 g/m² water can run off or drip.` : ''; // prettier-ignore
+  return {
+    kind: 'studCondensation',
+    status: grams > 500 ? 'fail' : grams > 200 ? 'warn' : hours ? 'info' : 'ok',
+    title: `Condensation along the ${studName(design)}s`,
+    value: hours ? `${formatNumber(hours)} hours a year` : 'None',
+    text: hours
+      ? `Longest ${placeName(longest, design)}, in the final year.${held}`
+      : `The air beside the ${studName(design)}s never reaches saturation in the final year.${held}`,
+  };
 }
 function balanceCheck({ drift, totalWater, years }) {
   const gain = drift * 1000, // g/m2 in the last year
@@ -4840,10 +5508,15 @@ const errorCheck = percent => ({
 });
 
 function allChecks(result, design, input) {
-  const surfaces = result.positions.filter(p => p.kind !== 'interface'),
+  const surfaces = result.positions.filter(p => ['surface', 'junction', 'studSurface'].includes(p.kind)),
+    beside = result.positions.filter(p => isStudPlace(p) && p.kind !== 'studSurface' && !p.info),
     inside = result.positions.filter(p => p.kind === 'interface' && !p.info),
     checks = [mouldCheck('surfaceMould', 'Mould on room surfaces', surfaces, design)];
   if (inside.length) checks.push(mouldCheck('insideMould', 'Mould inside the construction', inside, design));
+  if (result.studs) {
+    checks.push(mouldCheck('studMould', `Mould along the ${studName(design)}s`, beside, design));
+    checks.push(studCondensationCheck(result, design));
+  }
   checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
   checks.push(balanceCheck(result), dewPointCheck(result));
   if (input.weakSpotFactor > 0) checks.push(surfaceFactorCheck(input.weakSpotFactor, result.monthly));
@@ -4854,7 +5527,8 @@ function allChecks(result, design, input) {
     checks.push({ kind: bridge.id, status: 'info', value, ...bridge.check(effect, result) });
   }
   if (result.frostCycles > 0) checks.push(frostCheck(result.frostCycles));
-  if (result.balanceError > 1) checks.push(errorCheck(result.balanceError));
+  const error = Math.max(result.balanceError, result.studs?.balanceError ?? 0);
+  if (error > 1) checks.push(errorCheck(error));
   return checks;
 }
 
@@ -4874,6 +5548,8 @@ const mouldHeadline = (worst, { result, design, checks }) => {
 const HEADLINES = {
   surfaceMould: mouldHeadline,
   insideMould: mouldHeadline,
+  studMould: mouldHeadline,
+  studCondensation: c => ({ headline: `${c.title} wets the insulation`, detail: c.text }),
   timber: c => ({ headline: 'Timber gets too wet', detail: `${c.title} reaches ${c.value}. ${c.text}` }),
   wetInsulation: c => ({
     headline: 'Water collects in the insulation',
@@ -5082,7 +5758,7 @@ function possibleFixes(analysis) {
 }
 // ---------- guided setup ----------
 // The setup works on its own copy of the design, so the design in use is untouched until the last step.
-// draft: { design, step, goal, construction (id or null), added: { where, type, thickness }, query, postsFrom }
+// draft: { design, step, goal, construction (id or null), added: { where, type, thickness }, query, partsFrom }
 const GOALS = {
   new: {
     name: 'Design something new',
@@ -5205,7 +5881,7 @@ const startSetup = design => ({
   construction: null,
   added: { ...NOTHING_ADDED },
   query: '',
-  postsFrom: null,
+  partsFrom: null,
 });
 const isExistingWall = draft => draft.design.element === 'wall' && !!construction(draft.construction)?.existing;
 
@@ -5268,10 +5944,11 @@ function applyConstruction(draft) {
   design.layers = way.build(preset.layers, added.type, added.thickness);
   design.bracket = { ...design.bracket, type: preset.bracket.type, density: preset.bracket.density };
   if (added.where === 'rainscreen') design.bracket.type = added.type;
-  if (draft.postsFrom !== c.id) {
-    // the user's choice of posts is kept while the added insulation changes
+  if (draft.partsFrom !== c.id) {
+    // the user's choice of posts and studs is kept while the added insulation changes
     design.post = { ...design.post, type: preset.post.type, spacing: preset.post.spacing };
-    draft.postsFrom = c.id;
+    design.stud = preset.stud;
+    draft.partsFrom = c.id;
   }
   design.frameShare = added.type === 'mw35' ? 0.1 : preset.frameShare;
   design.name = way.title ? `${c.name.replace(/, un\w+(ed)?\b.*$/, '')}, ${way.title}` : c.name;
@@ -5377,6 +6054,7 @@ const state = {
   stale: true, // the design has changed since the analysis
   past: [], // earlier designs as text, for undo
   future: [], // undone designs, for redo
+  studs: null, // of the analysis: null, 'running' or 'failed'. Its result is in analysis.result.studs
   weatherFile: null, // hourly year from the user's own file
   fixes: null, // null, 'running' or [{ title, why, analysis }]
   gridCheck: null, // null, 'running' or the outcome as text
@@ -5398,7 +6076,7 @@ const onChange = []; // functions of the controller that run after every edit
 
 function designChanged(options) {
   store.set('current', state.design);
-  Object.assign(state, { fixes: null, gridCheck: null, stale: true });
+  Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
   onChange.forEach(run => run(options));
 }
 function rememberForUndo() {
@@ -5434,6 +6112,14 @@ function choosePosition(index) {
   state.position = index;
   state.chosenPosition = positionKey(result.positions[index], design);
 }
+// Adds the results along the studs, once they are there. The analysis stays the same object, so that work that was started
+// from it carries on.
+function addStuds(studs) {
+  const { analysis } = state,
+    { design, input, result } = analysis;
+  Object.assign(analysis, analysisOf(design, input, withStuds(result, studs)));
+  setAnalysis(analysis);
+}
 function setAnalysis(analysis) {
   const { result, design } = analysis,
     kept = result.positions.findIndex(p => positionKey(p, design) === state.chosenPosition);
@@ -5445,7 +6131,7 @@ const METHOD = 'BS EN 15026:2023',
 const STATUSES = ['ok', 'warn', 'fail'];
 
 const savedAnalyses = () => store.get('saved', []);
-const isCurrent = () => !!state.analysis && !state.stale;
+const isCurrent = () => !!state.analysis && !state.stale && state.studs !== 'running';
 
 // Main figures, for the list of saved analyses and for other programs
 function resultSummary({ result, judgement }) {
@@ -6068,6 +6754,7 @@ function growthConditionsChart() {
   box.onpointerleave = hideTip;
 }
 
+const HALO_TEXT = 'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"';
 // Humidity in every layer through the final year. Outside is at the top.
 const HUMIDITY_COLOURS = {
   light: ['#f4f8fd', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'],
@@ -6128,15 +6815,7 @@ function humidityChart() {
     if (material(l.id, design).mem) return '';
     const [from, to] = spans[i];
     number++;
-    const label =
-      to - from > 14
-        ? svgText(
-            6,
-            (from + to) / 2 + 5,
-            number,
-            'font-weight="700" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"',
-          )
-        : '';
+    const label = to - from > 14 ? svgText(6, (from + to) / 2 + 5, number, HALO_TEXT) : '';
     return gridLine(to, 0, W, 'stroke="var(--bg)" stroke-width="1.5"') + label;
   });
   const months = film.map(({ day }, i) => {
@@ -6165,7 +6844,7 @@ function humidityChart() {
   canvas.onpointerleave = hideTip;
   canvas.onclick = event => {
     state.filmDay = filmDayAt(event);
-    drawSection();
+    drawDay();
   };
 }
 
@@ -6216,7 +6895,8 @@ function drawCharts() {
     { startMonth, timber, totalWater } = result,
     shown = shownPositions(),
     highestIndex = Math.max(3.4, ...shown.map(({ position }) => position.max + 0.3));
-  drawSection();
+  drawDay();
+  studProfileChart();
   growthConditionsChart();
   humidityChart();
   condensationChart();
@@ -6243,7 +6923,7 @@ function drawCharts() {
       high: Math.max(24, Math.ceil(wettest / 5) * 5),
       limit: { value: 20, text: '20%, solid timber' },
       series: timber.map((t, i) => ({
-        name: shortName(design.layers[t.layer].id, design),
+        name: capitalise(timberName(t, design)),
         colour: SERIES_COLOURS[i],
         data: t.moisture,
       })),
@@ -6273,6 +6953,211 @@ function drawCharts() {
       { name: 'Outside', colour: 's1', data: finalYear(result.outdoor.RH) },
     ],
   });
+}
+// ---------- results along the studs ----------
+const STUD_FIELDS = design => [
+  'stud.material',
+  'stud.width',
+  ...(isSteelFrame(design) ? ['stud.thickness'] : []),
+  'stud.spacing',
+  ...(isSteelFrame(design) ? [] : ['frameShare']),
+];
+const studFields = ({ design, setting }) =>
+  hasStuds(design) ? STUD_FIELDS(design).map(path => setting(path)).join('') : ''; // prettier-ignore
+
+// Position of the plain area at the same place as a position beside the stud, if there is one
+function plainCounterpart(position, positions) {
+  if (position.kind === 'studSurface') return positions.find(p => p.kind === 'surface');
+  return positions.find(p => p.kind === 'interface' && p.left === position.left && p.right === position.right);
+}
+function studPlaceRow(position, { design, result }) {
+  const plain = position.kind === 'studFace' ? null : plainCounterpart(position, result.positions),
+    compared = show => show(position) + (plain ? `<br><small class="note">${show(plain)} away</small>` : '');
+  return `<tr><td>${escapeHtml(placeTitle(position, design))}</td>${numberCells([
+    compared(p => formatNumber(p.maxFinalYear, 1)),
+    compared(p => formatNumber(Math.max(...finalYear(p.RH))) + '%'),
+    formatNumber(position.saturatedHours),
+  ])}</tr>`;
+}
+function studPanel(analysis) {
+  const { design, result, input } = analysis,
+    name = studName(design),
+    title = `Along the ${name}s`;
+  if (!input.studs) return '';
+  if (!result.studs) {
+    const text =
+      state.studs === 'failed'
+        ? 'This calculation stopped. Change any setting to run it again.'
+        : `Simulating heat and moisture across a ${name}. This takes longer than the rest.`;
+    return `<section>${heading(title, text)}</section>`;
+  }
+  const columns = ['Place', '#Mould index', '#Peak humidity', '#Condensation, hours a year'],
+    drawnAs = isSteelFrame(design) ? ' The C-section is drawn as an I with the same steel.' : '';
+  return `<section>
+    ${heading(title, `Two-dimensional simulation of heat and moisture across one ${name}. ${escapeHtml(studSummary(design))}.`)}
+    <div class="two" style="gap:28px 44px;margin-bottom:24px">
+      <div>
+        <h3>Humidity around one ${name}</h3>
+        <p class="note">Seen from above or from its end. Outside is at the top, the room at the bottom.${drawnAs}</p>
+        ${humidityKey()}
+        <div id="stud-map"></div>
+        <div class="time">${button(state.playing ? 'Pause' : 'Play year', 'togglePlay', { id: 'stud-play' })}<input type="range" id="stud-day" min="0" max="${result.film.length - 1}" value="${state.filmDay}" aria-label="Day of the year, ${name}"><b id="stud-day-label"></b></div>
+      </div>
+      <div>
+        <h3>Peak humidity along its side</h3>
+        <p class="note">Highest daily value of the final year, from the outer edge of the ${name} to the room. Condensation forms at 100%.</p>
+        <div id="chart-stud"></div>
+      </div>
+    </div>
+    ${scrollTable(
+      columns,
+      result.studs.places.map(p => studPlaceRow(p, analysis)),
+    )}
+    <p class="note" style="margin-top:8px">“Away” is the same place between the ${name}s, from the main simulation.</p>
+  </section>`;
+}
+
+// ---------- humidity around the stud on one day ----------
+const STUD_MAP_REACH = 0.16; // m shown on each side of the middle of the stud
+// The rows of the section in the form of the cells and layer spans of the plain area
+function sectionRows({ section: { rows } }, design) {
+  const spans = design.layers.map(() => [0, 0, -1, -1]);
+  rows.forEach(({ x, dx, layer }, i) => {
+    const s = spans[layer];
+    if (s[2] < 0) [s[0], s[2]] = [x - dx / 2, i];
+    [s[1], s[3]] = [x + dx / 2, i];
+  });
+  return { cells: rows, spans };
+}
+function drawStudMap() {
+  const box = $('stud-map');
+  if (!box || !state.analysis?.result.studs) return;
+  const { design, result } = state.analysis,
+    { studs } = result,
+    { widths, stud } = studs.section,
+    day = studs.film[state.filmDay] || studs.film[0],
+    W = Math.round(box.clientWidth),
+    H = 260,
+    drawnSpans = layerSpans(design, H),
+    rows = cellsByRow(sectionRows(studs, design), drawnSpans, H),
+    reach = Math.min(
+      STUD_MAP_REACH,
+      widths.reduce((a, b) => a + b),
+    ),
+    colourOf = humidityScale();
+  const columns = Array.from({ length: W }, (_, x) => {
+    const distance = Math.abs((x + 0.5) / W - 0.5) * 2 * reach;
+    let column = 0;
+    for (let end = widths[0]; end < distance && column < widths.length - 1; end += widths[column]) column++;
+    return column;
+  });
+  const cellAt = (x, y) => rows[y] * widths.length + columns[x];
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.cssText = `width:100%;height:${H}px;display:block;border-radius:4px`;
+  const context = canvas.getContext('2d'),
+    image = context.createImageData(W, H),
+    colours = Array.from(day.f, colourOf);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) image.data.set([...colours[cellAt(x, y)], 255], (y * W + x) * 4);
+  context.putImageData(image, 0, 0);
+
+  // outline of the stud
+  const { first, last } = HX.studZone(layersWithMaterials(design)),
+    [upper, lower] = [drawnSpans[first][0], drawnSpans[last][1]],
+    half = (design.stud.width / 2000 / reach) * (W / 2),
+    middle = W / 2,
+    outline = isSteelFrame(design)
+      ? `M${middle - half} ${upper + 1}h${half * 2}M${middle} ${upper}V${lower}M${middle - half} ${lower - 1}h${half * 2}`
+      : `M${middle - half} ${upper}h${half * 2}V${lower}h${-half * 2}z`;
+  let number = 0;
+  const layers = design.layers.map((l, i) => {
+    if (material(l.id, design).mem) return '';
+    const [from, to] = drawnSpans[i];
+    number++;
+    const label = to - from > 14 ? svgText(6, (from + to) / 2 + 5, number, HALO_TEXT) : '';
+    return gridLine(to, 0, W, 'stroke="var(--bg)" stroke-width="1"') + label;
+  });
+  const overlay = document.createElement('div');
+  overlay.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" style="margin-top:-${H}px;pointer-events:none">${layers.join('')}<path d="${outline}" fill="none" stroke="var(--bg)" stroke-width="4"/><path d="${outline}" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>`;
+  box.replaceChildren(canvas, overlay);
+  $('stud-day-label').textContent = dateOfDay(studs.startMonth, day.day);
+  $('stud-day').value = state.filmDay;
+
+  canvas.onpointermove = event => {
+    const pointer = pointerIn(canvas, event),
+      x = clamp(Math.floor(pointer.x), 0, W - 1),
+      y = clamp(Math.floor(pointer.y), 0, H - 1),
+      cell = cellAt(x, y),
+      { layer } = studs.section.rows[rows[y]],
+      name = stud[cell] ? capitalise(studName(design)) : material(design.layers[layer].id, design).name;
+    showTip(
+      event,
+      `<b>${escapeHtml(name)}</b><br>${formatNumber(Math.min(1, day.f[cell]) * 100)}% humidity, ${formatNumber(day.T[cell], 1)} °C`,
+    );
+  };
+  canvas.onpointerleave = hideTip;
+}
+// Everything that shows the day of the slider
+function drawDay() {
+  drawSection();
+  drawStudMap();
+}
+
+// ---------- highest humidity by depth along the side of the stud ----------
+function studProfileChart() {
+  const box = $('chart-stud');
+  if (!box || !state.analysis?.result.studs) return;
+  const { profile } = state.analysis.result.studs,
+    W = box.clientWidth,
+    H = 260,
+    left = 40,
+    right = W - 12,
+    top = 12,
+    bottom = H - 44,
+    deepest = profile.at(-1).depth,
+    lowest = Math.min(60, Math.floor(Math.min(...profile.map(p => p.peakRH)) / 10) * 10),
+    x = depth => left + ((right - left) * depth) / deepest,
+    y = rh => top + (bottom - top) * (1 - (clamp(rh, lowest, 100) - lowest) / (100 - lowest)),
+    levels = [];
+  for (let rh = lowest; rh <= 100; rh += 10)
+    levels.push(gridLine(y(rh), left, right) + svgText(left - 6, y(rh) + 4, rh, 'class="m" text-anchor="end"'));
+  const step = NICE_STEPS.find(s => deepest / s <= (W < 420 ? 4 : 6)) || deepest,
+    ticks = [];
+  for (let depth = 0; depth <= deepest; depth += step)
+    ticks.push(svgText(x(depth), bottom + 18, formatNumber(depth), 'class="m" text-anchor="middle"'));
+  box.innerHTML = svg(
+    W,
+    H,
+    'Highest daily humidity along the side of the stud, from outside to the room',
+    [
+      ...levels,
+      ...ticks,
+      gridLine(y(80), left, right, 'stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="5 4"'),
+      svgText(right, y(80) - 5, 'Mould can start', 'text-anchor="end"'),
+      `<path d="${linePath(profile.map(p => [x(p.depth), y(p.peakRH)]))}" fill="none" stroke="var(--d)" stroke-width="3" stroke-linejoin="round"/>`,
+      svgText(left, H - 4, 'Outer edge', 'class="m"'),
+      svgText((left + right) / 2, H - 4, 'Depth, mm', 'class="m" text-anchor="middle"'),
+      svgText(right, H - 4, 'Room', 'class="m" text-anchor="end"'),
+      '<path class="cursor" stroke="var(--ink)" stroke-dasharray="3 3"/>',
+    ].join(''),
+  );
+  const cursor = box.querySelector('.cursor');
+  box.onpointermove = event => {
+    const pointer = pointerIn(box, event).x,
+      nearest = profile.reduce((a, p) => (Math.abs(x(p.depth) - pointer) < Math.abs(x(a.depth) - pointer) ? p : a));
+    cursor.setAttribute('d', `M${x(nearest.depth)} ${top}V${bottom}`);
+    showTip(
+      event,
+      `<b>${formatNumber(nearest.depth)} mm from the outer edge</b><br>Peak humidity ${formatNumber(nearest.peakRH)}%<br>Mould index ${formatNumber(nearest.maxFinalYear, 1)}<br>Condensation ${formatNumber(nearest.saturatedHours)} hours a year`,
+    );
+  };
+  box.onpointerleave = () => {
+    hideTip();
+    cursor.removeAttribute('d');
+  };
 }
 // ---------- lists of constructions and materials ----------
 // Shared by the library page, the picker dialog and the guided setup.
@@ -6502,11 +7387,14 @@ function placeSummary(design) {
     .map(text => text + '.')
     .join(' ');
 }
-function verdict({ result, judgement: j }) {
+function verdict({ design, result, judgement: j }) {
   const surface = result.positions.find(p => p.kind === 'surface'),
-    advice = j.status === 'ok' ? '' : ' See what would help below.';
+    waiting = state.studs === 'running',
+    advice =
+      (j.status === 'ok' ? '' : ' See what would help below.') +
+      (waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : '');
   return `<div id="verdict"><div class="wrap">
-    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
+    <div><div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div><h2>${escapeHtml(j.headline)}</h2><p>${escapeHtml(j.detail + advice)}</p></div>
     <div class="kpi">
       ${figure(formatNumber(j.mouldIndex, 1), 'Highest mould index, 0 to 6')}
       ${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}
@@ -6571,6 +7459,8 @@ function mouldPanel({ design }) {
     <details><summary>What the index numbers mean</summary><table>${meanings.join('')}</table></details>
   </section>`;
 }
+const humidityKey = () =>
+  `<div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>`;
 function conditionsPanels() {
   return `<div class="two">
     <section>
@@ -6579,18 +7469,18 @@ function conditionsPanels() {
     </section>
     <section>
       ${heading('Humidity through the year', 'Outside is at the top, the room at the bottom. Tap a date to show it in the section.')}
-      <div class="row" style="font-size:14px;margin-bottom:8px;gap:8px">40%<span style="width:130px;height:12px;border-radius:3px;background:linear-gradient(90deg,${humidityColours().join()})"></span>100%</div>
+      ${humidityKey()}
       <div id="chart-humidity"></div>
     </section>
   </div>`;
 }
 function timberPanel({ design, result: { timber } }) {
   if (!timber.length) return '';
-  const names = timber.map(t => escapeHtml(shortName(design.layers[t.layer].id, design))),
+  const names = timber.map(t => escapeHtml(capitalise(timberName(t, design)))),
     several = names.length > 1,
     key = `<div class="key">${names.map((name, i) => swatch(SERIES_COLOURS[i], name)).join('')}</div>`;
   return `<section>
-    ${heading('Timber moisture', `Wettest 10 mm of each timber layer, by mass.${several ? '' : ` ${names[0]}.`}`)}
+    ${heading('Timber moisture', `Wettest 10 mm of the timber, by mass.${several ? '' : ` ${names[0]}.`}`)}
     ${several ? key : ''}
     <div id="chart-timber"></div>
   </section>`;
@@ -6619,7 +7509,8 @@ function waterPanels(analysis) {
 // Panel that offers to simulate changes to the design
 function fixesPanel() {
   const { fixes, analysis } = state,
-    { judgement, result } = analysis,
+    { judgement, design, result, input } = analysis,
+    plain = result.studs ? judge(withoutStuds(result), design, input) : judgement,
     passes = judgement.status === 'ok';
   if (!fixes)
     return (
@@ -6635,10 +7526,10 @@ function fixesPanel() {
     (fix, i) =>
       `<tr><td><b>${escapeHtml(fix.title)}</b><br><span class="note">${escapeHtml(fix.why)}</span></td>${cells(fix.analysis)}<td>${button('Use this', 'applyFix', { value: i })}</td></tr>`,
   );
-  return `${heading('What would help', 'Each change was simulated on its own against the current design. Best first.')}
+  return `${heading('What would help', `Each change was simulated on its own against the current design. Best first.${input.studs ? ` This compares the area between the ${studName(design)}s. Use a change to check along them too.` : ''}`)}
   <div class="scroll"><table>
     <thead><tr><th>Change</th><th class="n">Mould index</th><th class="n">U-value</th><th>Result</th><th></th></tr></thead>
-    <tbody><tr><td><b>Current design</b></td>${cells({ judgement, result })}<td></td></tr>${rows.join('')}</tbody>
+    <tbody><tr><td><b>Current design</b></td>${cells({ judgement: plain, result })}<td></td></tr>${rows.join('')}</tbody>
   </table></div>`;
 }
 
@@ -6650,6 +7541,7 @@ function resultsPage() {
     ${sectionPanel(analysis)}
     <section>${heading('Checks')}<div class="chk">${checkList(analysis.judgement.checks)}</div></section>
     <section id="fixes">${fixesPanel()}</section>
+    ${studPanel(analysis)}
     ${mouldPanel(analysis)}
     ${conditionsPanels()}
     ${waterPanels(analysis)}
@@ -6710,14 +7602,15 @@ function layerRow(design, index, resistance) {
 }
 
 function heatLossText(design, wall) {
-  const studs = design.frameShare > 0 && design.layers.some(l => l.bridged),
+  const studs = hasStuds(design) && (isSteelFrame(design) || design.frameShare > 0),
     bridges = BRIDGES.map(bridge => {
       const effect = effectOf(bridge, wall);
       if (effect) return bridge.added(effect, wall.U);
       return hasBridge(bridge, design) && bridge.ignored(design);
     });
   return [
-    studs && `${formatNumber(wall.plainU, 2)} between the studs.`,
+    studs && `${formatNumber(wall.plainU, 2)} between the ${studName(design)}s.`,
+    studs && isSteelFrame(design) && 'Their effect comes from a two-dimensional calculation.',
     ...bridges,
     `Surface temperature factor of the plain area: ${formatNumber(wall.factor, 2)}.`,
     wall.vented >= 0 && 'Layers outside the ventilated gap do not count towards the U-value.',
@@ -6745,9 +7638,9 @@ function buildUpPage() {
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
     </section>
     <section>
-      ${heading('Heat loss and brackets')}
+      ${heading(hasStuds(design) ? 'Studs, heat loss and brackets' : 'Heat loss and brackets')}
       <div class="form">
-        ${fields.setting('frameShare')}
+        ${studFields(fields)}
         ${bridges.join('')}
         ${design.element === 'wall' ? bracketWallsButton() : ''}
         <div><p><b style="font-size:27px">${formatNumber(wall.U, 2)}</b> W/m²K overall U-value (BS EN ISO 6946)</p><p class="note">${heatLossText(design, wall)}</p></div>
@@ -6936,6 +7829,30 @@ function positionRow(position, design) {
   ];
   return `<tr><td>${escapeHtml(placeTitle(position, design))}${position.info ? ' (information only)' : ''}</td><td>${MOULD_CLASSES[position.mouldClass].name}</td>${numberCells(numbers)}</tr>`;
 }
+function studFacts({ design, input, result }) {
+  if (!input.studs) return [];
+  const name = capitalise(studName(design)) + 's',
+    heat = isSteelFrame(design)
+      ? 'U-value from a steady two-dimensional calculation of the same section, without tracks and fixings'
+      : `${formatNumber(design.frameShare * 100)}% timber in the U-value (BS EN ISO 6946)`,
+    drawn = isSteelFrame(design) ? '. C-section drawn as an I of the same thickness, flange and depth' : '';
+  return [
+    [
+      name,
+      `${studSummary(design)}${drawn}. ${heat}. ${result.studs ? '' : 'Moisture beside them not yet calculated.'}`,
+    ],
+  ];
+}
+function studSimulationFacts({ design, result: { studs } }) {
+  if (!studs) return [];
+  const { widths, rows } = studs.section;
+  return [
+    [
+      `Section across a ${studName(design)}`,
+      `${widths.length} by ${rows.length} cells from its middle to halfway to the next, ${studs.years} years from the same start and under the same conditions. Moisture balance error ${formatNumber(studs.balanceError, 3)}%, ${formatNumber(studs.failedSteps)} steps without full convergence`,
+    ],
+  ];
+}
 // The report itself, also used for the downloaded file
 function reportBody(analysis) {
   const { design, result, judgement } = analysis,
@@ -6961,17 +7878,19 @@ function reportBody(analysis) {
   )}
   <p class="note">Units: ρ kg/m³, λ W/mK, c J/kgK, w kg/m³, A kg/m²√s. U-value ${formatNumber(result.U, 3)} W/m²K.</p>
   <h3>Boundary and initial conditions</h3>
-  ${factTable([...climateFacts(analysis), ...outsideFacts(analysis), ...bridges, ...insideFacts(analysis)])}
+  ${factTable([...climateFacts(analysis), ...outsideFacts(analysis), ...studFacts(analysis), ...bridges, ...insideFacts(analysis)])}
   <h3>Simulation</h3>
   ${factTable([
     [
       'Method',
-      'One-dimensional coupled heat and moisture transfer, finite volumes, fully implicit, iterated each step',
+      'One-dimensional coupled heat and moisture transfer, finite volumes, fully implicit, iterated each step' +
+        (result.studs ? `. A two-dimensional section across one ${studName(design)} is solved in the same way` : ''),
     ],
     ['Grid and time step', `${result.cells.length} cells, 1 hour, halved automatically when a step does not converge`],
     ['Length', `${result.years} years, results from the final year unless stated`],
     ['Moisture balance error', `${formatNumber(result.balanceError, 3)}% of the moisture exchanged`],
     ['Steps accepted without full convergence', formatNumber(result.failedSteps)],
+    ...studSimulationFacts(analysis),
   ])}
   <h3>Positions assessed</h3>
   ${scrollTable(
@@ -7055,7 +7974,7 @@ function reportPage() {
     <section class="rep">${heading('How it follows BS EN 15026:2023')}<table>${clauses.join('')}</table></section>
     <section class="rep">
       ${heading('Limits of this tool')}
-      <p>It works in one dimension through the plain area of a wall, roof or floor. Studs, joist ends, mortar joints, corners and leaks around windows need a 2D or 3D study. The weak-spot check uses a temperature factor that you choose.</p>
+      <p>It works in one dimension through the plain area of a wall, roof or floor, and in two dimensions across studs, rafters and joists. Those are taken as tightly insulated, with no gaps beside them. Joist ends, sole plates, mortar joints, corners and leaks around windows need a separate 2D or 3D study. The weak-spot check uses a temperature factor that you choose.</p>
       <p style="margin-top:10px">Mould is judged with the VTT model and its four sensitivity classes (Ojanen and others, 2010), with an index of 3 as the usual limit. BS EN 15026 itself sets no pass marks. Timber is judged at 20% for solid wood and 18% for panels, and against a decay curve falling from 95% humidity at 0 °C to 86% at 30 °C.</p>
       <p style="margin-top:10px">Results depend on the material data and weather used. For warranty, building control or health decisions, have a qualified person review the inputs against the full standard.</p>
     </section>
@@ -7202,6 +8121,7 @@ function constructionStep(draft) {
   if (isExistingWall(draft)) parts.push(addedInsulationFields(draft));
   else if (hasBridge(cladding, design))
     parts.push(`<h3 class="grp">Helping hand brackets</h3>${form(bridgeFields(cladding, fields))}`);
+  if (hasStuds(design)) parts.push(`<h3 class="grp">${capitalise(studName(design))}s</h3>${form(studFields(fields))}`);
   if (crossing(windPost, design)) parts.push(`<h3 class="grp">Wind posts</h3>${form(bridgeFields(windPost, fields))}`);
   parts.push(
     searchFields({
@@ -7311,6 +8231,7 @@ function checkStep({ design }) {
     ['Element', ELEMENT(design).name, 'element'],
     ['Construction', design.name, 'construction'],
     ...BRIDGES.filter(bridge => hasBridge(bridge, design)).map(bridge => [...bridge.summary(design), 'construction']),
+    ...(hasStuds(design) ? [[capitalise(studName(design)) + 's', studSummary(design), 'construction']] : []),
     ['Place', `${c.climate}, ${lowerFirst(DESIGN_YEARS[c.designYear].name)}`, 'place'],
     ...(isOutdoorWall(design) ? [['Exposure', exposure, 'place']] : []),
     ['Room', ROOMS[c.room].name, 'room'],
@@ -7445,7 +8366,8 @@ function workerMain() {
   onmessage = ({ data: { kind, inputs } }) => {
     try {
       const share = (done, i) => postMessage({ progress: (i + done) / inputs.length }),
-        results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => HX.assess(input, p => share(p, i)));
+        run = kind === 'studs' ? HX.assessStuds : HX.assess,
+        results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => run(input, p => share(p, i)));
       postMessage({ results });
     } catch (error) {
       postMessage({ error: error.message });
@@ -7458,18 +8380,19 @@ function newWorker() {
   );
   return new Worker(workerUrl);
 }
-// kind: 'main' for the design in use, which replaces the calculation before it, 'benchmark', or 'side'
+// kind: 'main' or 'studs' for the design in use, which replace the calculation before them, 'benchmark', or 'side'
 function runJob(kind, inputs = [], onProgress = () => {}) {
   let worker;
   try {
     worker = newWorker();
   } catch {
     // no workers here, such as in some previews: calculate in the page
-    return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => HX.assess(i))));
+    const run = kind === 'studs' ? HX.assessStuds : HX.assess;
+    return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i))));
   }
   return new Promise((resolve, reject) => {
     const stop = () => worker.terminate();
-    if (kind === 'main') {
+    if (kind === 'main' || kind === 'studs') {
       stopMain();
       stopMain = stop;
     }
@@ -7507,11 +8430,34 @@ async function calculate() {
     const [result] = await runJob('main', [input], p => isLatest() && showBusy('Calculating, ' + percent(p)));
     if (!isLatest()) return;
     setAnalysis(analysisOf(design, input, result));
+    state.studs = input.studs ? 'running' : null;
     showBusy();
     render();
+    if (input.studs) await calculateStuds({ ...input, years: result.years }, isLatest);
   } catch (error) {
     if (isLatest()) showBusy('The calculation stopped: ' + error.message);
   }
+}
+
+// The section across a stud takes several times as long as the plain area, so it follows once those results are shown.
+async function calculateStuds(input, isLatest) {
+  const isWanted = () => isLatest() && state.studs === 'running',
+    name = studName(state.analysis.design);
+  showBusy(`Checking along the ${name}s…`);
+  try {
+    const [studs] = await runJob('studs', [input], p => {
+      if (isWanted()) showBusy(`Checking along the ${name}s, ${percent(p)}`);
+    });
+    if (!isWanted()) return;
+    addStuds(studs);
+    state.studs = null;
+  } catch (error) {
+    if (!isWanted()) return;
+    state.studs = 'failed';
+    console.warn(error);
+  }
+  showBusy();
+  render();
 }
 
 // ---------- suggested changes ----------
@@ -7637,7 +8583,7 @@ function dailyCsv({ design, result }) {
       const name = placeName(p, design).replace(/,/g, '');
       return [`${name} T`, `${name} RH`, `${name} mould index`];
     }),
-    timberColumns = timber.map(t => `${shortName(design.layers[t.layer].id, design)} moisture %`),
+    timberColumns = timber.map(t => `${timberName(t, design)} moisture %`),
     head = ['day', 'date', 'outdoor_T', 'outdoor_RH', 'room_T', 'room_RH', 'water_kg_m2'];
   const rows = totalWater.map((water, day) => [
     day + 1,
@@ -7661,7 +8607,7 @@ const reportFile = analysis => `<!DOCTYPE html>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis)}
-<p class="note">Produced with BasilWET version ${APP_VERSION}. One-dimensional simulation following BS EN 15026:2023.</p>
+<p class="note">Produced with BasilWET version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
 </html>`;
 // ---------- what the buttons do ----------
 function showPage(name) {
@@ -7740,9 +8686,9 @@ function togglePlay() {
     state.playing = setInterval(() => {
       if (state.page !== 'results' || !state.analysis) return togglePlay();
       state.filmDay = (state.filmDay + 1) % state.analysis.result.film.length;
-      drawSection();
+      drawDay();
     }, PLAY_INTERVAL);
-  if ($('play')) $('play').textContent = state.playing ? 'Pause' : 'Play year';
+  for (const id of ['play', 'stud-play']) if ($(id)) $(id).textContent = state.playing ? 'Pause' : 'Play year';
 }
 
 // Runs a change on the draft of the guided setup and draws the step again
@@ -7953,9 +8899,9 @@ document.addEventListener('input', ({ target }) => {
     state.mouldCalculator[mould] = +target.value;
     render();
   }
-  if (target.id === 'film-day') {
+  if (['film-day', 'stud-day'].includes(target.id)) {
     state.filmDay = +target.value;
-    drawSection();
+    drawDay();
   }
 });
 

@@ -75,9 +75,9 @@ function togglePlay() {
     state.playing = setInterval(() => {
       if (state.page !== 'results' || !state.analysis) return togglePlay();
       state.filmDay = (state.filmDay + 1) % state.analysis.result.film.length;
-      drawSection();
+      drawDay();
     }, PLAY_INTERVAL);
-  if ($('play')) $('play').textContent = state.playing ? 'Pause' : 'Play year';
+  for (const id of ['play', 'stud-play']) if ($(id)) $(id).textContent = state.playing ? 'Pause' : 'Play year';
 }
 
 // Runs a change on the draft of the guided setup and draws the step again

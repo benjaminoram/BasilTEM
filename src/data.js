@@ -260,13 +260,13 @@ w_tf_pir|Timber frame + PIR lining, brick skin|wall|Timber frame walls|brick_f:1
 w_tf_clad|Timber frame, ventilated timber cladding|wall|Timber frame walls|larch:21,air:38~50,brm:0,osb:9,mw35:140*,vcl_pe:0,gyp:12.5|q50=4,frame=.15|Rainscreen cladding on battens.
 w_tf_open|Timber frame, vapour open, wood fibre|wall|Timber frame walls|larch:21,air:38~50,wf_sark:60,cel:200*,osb:15,wf_flex:40,gyp:12.5|q50=1.5,frame=.12|Low-energy wall with the OSB as airtight layer on the warm side.
 w_tf_render|Timber frame, direct render on wood fibre|wall|Timber frame walls|pl_thin:8,wf_ext:80,wf_flex:160*,osb:15,gyp:12.5|q50=2,frame=.12|No ventilated cavity, so the render has to keep rain out.
-w_tf_usa|North American 2x6, vinyl siding|wall|Timber frame walls|fl_vinyl:1.2,air:10~10,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2|Standard cold-climate wood frame wall. Swap the interior polythene for paint in hot humid climates.
-w_tf_stucco|North American stucco on OSB|wall|Timber frame walls|pl_cem:22,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2|Stucco without a drainage gap, a build-up with a known damage record.
-w_tf_nz|New Zealand 90 mm frame, weatherboard|wall|Timber frame walls|sw:18,air:20~20,brm:0,mw35:90*,gyp:10|q50=7,frame=.18|Cavity-battened weatherboard with building wrap.
+w_tf_usa|North American 2x6, vinyl siding|wall|Timber frame walls|fl_vinyl:1.2,air:10~10,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2,ss=406|Standard cold-climate wood frame wall. Swap the interior polythene for paint in hot humid climates.
+w_tf_stucco|North American stucco on OSB|wall|Timber frame walls|pl_cem:22,brm:0,osb:11,mw35:140*,vcl_pe:0,gyp:12.5|q50=5,frame=.2,ss=406|Stucco without a drainage gap, a build-up with a known damage record.
+w_tf_nz|New Zealand 90 mm frame, weatherboard|wall|Timber frame walls|sw:18,air:20~20,brm:0,mw35:90*,gyp:10|q50=7,frame=.18,sw=45|Cavity-battened weatherboard with building wrap.
 w_sip|SIP panel, brick skin|wall|Timber frame walls|brick_f:102,air:50~10,brm:0,osb:11,eps38:140,osb:11,air:25,gyp:12.5|q50=2,frame=.04|Structural insulated panel. Joints between panels are the weak point.
 w_clt|CLT with external mineral wool|wall|Timber frame walls|larch:21,air:38~50,brm:0,rw38:180,clt:100,gyp:12.5|q50=1.5|Structure stays warm and dry.
 w_clt_int|CLT with internal PIR insulation|wall|Timber frame walls|larch:21,air:38~50,brm:0,clt:100,pir_f:80,gyp:12.5|q50=2|Structure is left on the cold side. Compare it with the external version.
-w_lsf|Light steel frame|wall|Steel and panel walls|brick_f:102,air:50~10,pir_f:80,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=5,frame=.01|Warm-frame light steel wall.
+w_lsf|Light steel frame|wall|Steel and panel walls|brick_f:102,air:50~10,pir_f:80,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=5,stud=steel|Warm-frame light steel wall.
 w_sand|Composite steel sandwich panel|wall|Steel and panel walls|steel:0.6,pir:100,steel:0.5|q50=5|Warehouse and cold-store panel. Vapour tight on both faces.
 w_clad|Built-up steel cladding|wall|Steel and panel walls|steel:0.7,mw40:180,vcl_pe:0,steel:0.5|q50=7|Condensation forms behind the outer sheet if the liner leaks.
 w_cont|Shipping container, spray foam lined|wall|Steel and panel walls|steel:2,spf_c:75,gyp:12.5|q50=5|Closed-cell foam bonded straight to the steel.
@@ -281,8 +281,8 @@ w_hh_conc|Concrete, aluminium panels, aluminium brackets|wall|Rainscreen on help
 w_hh_conc_ss|Concrete, aluminium panels, stainless brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:180,conc_r:200,gyp:12.5|q50=3,bk=ss,bn=2|The same wall with stainless steel brackets, which conduct far less heat.
 w_hh_conc_tb|Concrete, terracotta, thermally broken brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:200,conc_r:200,gyp:12.5|q50=3,bk=tb,bn=2|Polymer or composite brackets. Check their fire and load ratings with the supplier.
 w_hh_block|Dense block, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:150,block_dense:215,gyp:12.5|q50=5,bk=alu_m,bn=2|Blockwork inner leaf. Brackets into block lose less heat than into dense concrete.
-w_hh_sfs|Steel frame infill, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:120,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=alu_m,bn=2|Light steel framing with sheathing board. Brackets must land on the studs.
-w_hh_sfs_ss|Steel frame infill, terracotta, stainless brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:150,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,frame=.01,bk=ss,bn=2.5|Heavier cladding needs closer brackets.
+w_hh_sfs|Steel frame infill, aluminium panels, aluminium brackets|wall|Rainscreen on helping hand brackets|acm:4,air:50~50,brm:0,rw35r:120,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,stud=steel,bk=alu_m,bn=2|Light steel framing with sheathing board. Brackets must land on the studs.
+w_hh_sfs_ss|Steel frame infill, terracotta, stainless brackets|wall|Rainscreen on helping hand brackets|terra:30,air:50~50,brm:0,rw35r:150,gyp_sh:12.5,mw35:100*,vcl_pe:0,gyp:12.5|q50=3,stud=steel,bk=ss,bn=2.5|Heavier cladding needs closer brackets.
 w_hh_sfs_warm|Steel frame infill, all insulation outside|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:200,vcl_pe:0,gyp_sh:12.5,air:100,gyp:12.5|q50=3,bk=ss,bn=2|Empty stud zone kept warm. Vapour control sits on the sheathing.
 w_hh_clt|CLT, timber cladding, stainless brackets|wall|Rainscreen on helping hand brackets|larch:21,air:50~50,brm:0,rw35r:180,clt:100,gyp_f:15|q50=2,bk=ss,bn=2|Structure stays warm. Check the fire rules for combustible walls on taller buildings.
 w_hh_brick|Solid brick overclad, fibre cement, aluminium brackets|wall|Rainscreen on helping hand brackets|fcb:8,air:50~50,brm:0,rw35r:120,brick_soft:215,pl_lime:15|q50=6,bk=alu_m,bn=2|Retrofit that keeps rain off the old brick. Test the fixings in weak masonry.
@@ -344,6 +344,9 @@ c_barn|Barn conversion, stone with inner frame|wall|Special buildings|rubble:500
 const OPTION_SETTINGS = {
   q50: 'conditions.airtightness',
   frame: 'frameShare',
+  stud: 'stud.material',
+  sw: 'stud.width',
+  ss: 'stud.spacing',
   room: 'conditions.room',
   coat: 'conditions.coating',
   bk: 'bracket.type',
@@ -736,6 +739,25 @@ const POSTS = {
     name: 'Own value from the supplier',
     shape: 'angle',
     hint: 'Use a 2D calculation to BS EN ISO 10211 for your wall and insulation thickness.',
+  },
+};
+// Studs, rafters and joists. id: the material they are made of. width and spacing in mm: usual sizes in walls, and in
+// roofs and floors
+const STUD_MATERIALS = {
+  timber: {
+    name: 'Softwood',
+    id: 'sw',
+    wall: { width: 38, spacing: 600 },
+    other: { width: 47, spacing: 400 },
+    hint: 'Timber conducts about four times as much as mineral wool and holds moisture itself.',
+  },
+  steel: {
+    name: 'Light steel C-section',
+    id: 'steel',
+    steel: true,
+    wall: { width: 50, spacing: 600 },
+    other: { width: 50, spacing: 600 },
+    hint: 'Steel carries far more heat, so the U-value comes from a two-dimensional calculation.',
   },
 };
 // conductivity in W/mK

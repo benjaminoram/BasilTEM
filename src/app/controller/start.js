@@ -56,9 +56,9 @@ document.addEventListener('input', ({ target }) => {
     state.mouldCalculator[mould] = +target.value;
     render();
   }
-  if (target.id === 'film-day') {
+  if (['film-day', 'stud-day'].includes(target.id)) {
     state.filmDay = +target.value;
-    drawSection();
+    drawDay();
   }
 });
 

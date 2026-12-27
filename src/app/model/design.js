@@ -1,5 +1,5 @@
 // ---------- designs ----------
-// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, bracket, post, conditions }.
+// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -40,6 +40,10 @@ const TAKEN_FROM_PRESET = [
   'preset',
   'layers',
   'frameShare',
+  'stud.material',
+  'stud.width',
+  'stud.thickness',
+  'stud.spacing',
   'bracket.type',
   'bracket.density',
   'post.type',
@@ -106,7 +110,7 @@ function changeLayer(design, index, property, value) {
   if (property === 'bridged') {
     if (value) layer.bridged = 1;
     else delete layer.bridged;
-    if (value && !design.frameShare) design.frameShare = TYPICAL_FRAME_SHARE;
+    if (value && !design.frameShare && !isSteelFrame(design)) design.frameShare = TYPICAL_FRAME_SHARE;
   } else layer[property] = toNumber(value, layer[property], ...LAYER_LIMITS[property]);
 }
 
@@ -283,6 +287,7 @@ function engineInput(design, weatherFile, extra) {
     startHumidity: c.startHumidity / 100,
     indoor: roomClimate(design),
     bridges: bridgeInputs(design),
+    studs: studInput(design),
   };
   input.weakSpotFactor = weakSpotFactor(design, HX.steady(input));
   return Object.assign(input, extra);

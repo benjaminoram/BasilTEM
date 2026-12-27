@@ -9,6 +9,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Guided setup in seven steps, with prompts and sensible defaults.
 - 121 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
+- Studs, rafters and joists, in timber or steel: a two-dimensional simulation of heat and moisture across one of them, with mould, condensation and timber moisture along its edges. Steel studs also get their U-value from a two-dimensional calculation.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
@@ -18,7 +19,8 @@ Everything runs in your browser. Saved analyses stay on your device unless you e
 
 ## Limits
 
-- It works in one dimension, through the plain area of the element. Corners, joist ends and window reveals need a 2D or 3D study.
+- It works in one dimension through the plain area of the element, and in two dimensions across studs, rafters and joists, which are taken as tightly insulated. Corners, joist ends, sole plates and window reveals need a separate 2D or 3D study.
+- A steel C-stud is drawn as an I with the same thickness, flange and depth. Tracks and fixings are left out.
 - Bracket heat loss values are typical published figures. Use the supplier's 3D calculation (BS EN ISO 10211) for your wall. The cold spot behind a bracket is an estimate, and is not given for insulated frames.
 - Wind posts are modelled as a 6 mm angle or a 4 mm channel with 60 mm flanges, with insulation fitted tightly against them. In a filled cavity the flange stops 10 mm short of the outer leaf. Gaps beside a post raise the heat loss.
 - It was written from public summaries of BS EN 15026:2023, not the full standard. Check it against the standard before relying on it for compliance.
@@ -30,7 +32,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 
 | Folder or file | Contents |
 | --- | --- |
-| `src/engine/` | The calculation: weather, materials, brackets and wind posts, U-value and dew-point method, hourly simulation, mould model, benchmark. It never touches the page |
+| `src/engine/` | The calculation: weather, materials, brackets and wind posts, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
 | `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), saved analyses. It never touches the page |
 | `src/app/view/` | What the pages, dialogs and charts look like |
@@ -50,6 +52,7 @@ To add a setting, describe it once in `settings.js`, use it in `engineInput()` i
 npm run lint                  # names, unused code and format. npm run format tidies the format
 npm test                      # everything below, in one to two minutes
 node tests/engine.js          # the engine against the standard's benchmark and published figures
+node tests/studs.js          # the section across a stud against the 1D result, a steady 2D solver and published U-values
 node tests/model.js           # designs, limits, older files, guided setup
 node tests/constructions.js   # every construction against its stored results, or only the ids you name
 node tests/regressions.js     # one browser check for each fault fixed so far

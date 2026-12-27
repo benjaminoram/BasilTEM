@@ -29,14 +29,18 @@ function steady(design) {
   }));
   const R = L.reduce((s, x) => s + x.R, 0),
     plainU = 1 / (R + Rsi + Rse);
-  let U = framedU(L, R + Rsi + Rse, clamp(design.frameShare || 0, 0, 0.5)) ?? plainU;
+  const { studs, frameShare } = design,
+    framed = studs?.thickness
+      ? steelStudU(layers.slice(vented + 1), studs, Rse, Rsi)
+      : framedU(L, R + Rsi + Rse, clamp(frameShare || 0, 0, 0.5));
+  let U = framed ?? plainU;
   const factor = 1 - 0.25 / (R + 0.25 + Rse),
     bridges = bridgeEffects(design.bridges || [], layers, { Rse, Rsi, factor }),
     unbridgedU = U;
   for (const b of bridges) U += b.added;
   return { layers: L, R, Rsi, Rse, vented, plainU, unbridgedU, U, factor, bridges };
 }
-// Timber or steel framing through the main insulation: mean of the upper and lower limits for one bridged layer.
+// Timber framing through the main insulation: mean of the upper and lower limits for one bridged layer.
 function framedU(L, total, share) {
   const k = L.reduce((b, x, i) => (x.layer.m.ins && x.layer.bridged && (b < 0 || x.R > L[b].R) ? i : b), -1);
   if (!(share > 0) || k < 0) return null;

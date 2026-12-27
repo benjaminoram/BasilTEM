@@ -1884,6 +1884,7 @@ button.entry-name[aria-current] {
 }
 .tag {
   display: inline-block;
+  margin-right: 4px;
   padding: 0 7px;
   border: 1px solid var(--pick);
   border-radius: 9px;

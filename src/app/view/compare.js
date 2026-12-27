@@ -115,7 +115,8 @@ function comparisonResults() {
     isSettled = !missing.length && versions.every(v => resultOf(v).studs !== 'waiting'),
     Us = finished.map(v => resultOf(v).analysis.result.U),
     warmest = isSettled && finished.find(v => resultOf(v).analysis.result.U === Math.min(...Us)),
-    best = isSettled && finished.length > 1 && ranked[0],
+    // the least bad of versions that all fail is no recommendation
+    best = isSettled && finished.length > 1 && resultOf(ranked[0]).analysis?.judgement.status !== 'fail' && ranked[0], // prettier-ignore
     run = running
       ? `<div class="row">${button('Stop', 'stopComparison')}<span>${escapeHtml(progress)}</span></div>`
       : missing.length || !isSettled

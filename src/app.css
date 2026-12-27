@@ -16,7 +16,8 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--mut);bor
 input[type=range]{padding:0;border:0;accent-color:var(--acc);min-height:36px}input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--field)}
 header{background:var(--field);color:var(--onf)}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-block:12px}
-header h1{font-size:22px;font-weight:800;font-stretch:115%;margin-right:auto}
+header h1{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;font-stretch:115%;margin-right:auto}
+header h1 img{flex:none;margin-block:-4px}
 header button{background:transparent;border-color:#ffffff66;color:#fff}header button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;overflow-x:auto;gap:2px;scrollbar-width:none}

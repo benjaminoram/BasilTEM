@@ -28,6 +28,8 @@ There are no build dependencies. The app is `index.html`, which `build.sh` makes
 | `src/engine.js` | Simulation, weather, mould model and benchmark |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
 | `src/app.js`, `app.css`, `head.html`, `body.html` | Interface |
+| `src/logo.svg` | Header logo, built into the page |
+| `icons/`, `manifest.webmanifest` | Browser tab and home screen icons |
 | `tools/` | Scripts that built the climate data. Kept for reference |
 
 ```sh

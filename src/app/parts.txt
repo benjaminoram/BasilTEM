@@ -4,6 +4,8 @@ model/design.js
 model/bridges.js
 model/studs.js
 model/judge.js
+model/condensation.js
+model/cases.js
 model/fixes.js
 model/setup.js
 model/store.js
@@ -18,6 +20,7 @@ view/charts.js
 view/studs.js
 view/chimney.js
 view/section.js
+view/months.js
 view/library.js
 view/palettes.js
 view/results.js

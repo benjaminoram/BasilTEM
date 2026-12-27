@@ -267,7 +267,9 @@ function humidityChart() {
   canvas.onpointerleave = hideTip;
   canvas.onclick = event => {
     state.filmDay = filmDayAt(event);
-    drawDay();
+    if (state.drawing === 'day') return drawDay();
+    state.drawing = 'day';
+    render();
   };
 }
 

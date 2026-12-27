@@ -1,4 +1,4 @@
-// ---------- section through the construction on one day ----------
+// ---------- section through the construction, on one day or as the mean of a month ----------
 // Outside is on the left. From top to bottom: the studs seen from above, temperature and dew point between the studs, the
 // same beside a stud, and humidity. Without studs only the second and the last are drawn.
 const SECTION_LEFT = 44; // px for the numbers of the axes
@@ -87,6 +87,14 @@ function studBand(design, spans, y, height) {
   return `<rect ${area} style="fill:${materialColour(MATERIALS[STUD_MATERIALS.timber.id])}"/><rect ${area} fill="url(#hatch-grain)"/><rect ${area} fill="none" stroke="var(--ink)"/>`;
 }
 
+// Position across the drawing of each cell. spans: edges of the layers as drawn, layerEdges: as calculated
+const cellsAcross = (cells, layerEdges, spans) =>
+  cells.map(({ x, layer }) => {
+    const [start, end] = layerEdges[layer],
+      [a, b] = spans[layer];
+    return a + ((x - start) / (end - start)) * (b - a);
+  });
+
 function drawSection() {
   const box = $('section-drawing');
   if (!box?.clientWidth || !canDraw()) return;
@@ -108,12 +116,7 @@ function drawSection() {
     warmest = Math.ceil(temperatures.reduce((a, b) => Math.max(a, b)) / 5) * 5;
 
   // ---------- lines ----------
-  const cellX = (cells, layerEdges) =>
-    cells.map(({ x, layer }) => {
-      const [start, end] = layerEdges[layer],
-        [a, b] = spans[layer];
-      return a + ((x - start) / (end - start)) * (b - a);
-    });
+  const cellX = (cells, layerEdges) => cellsAcross(cells, layerEdges, spans);
   const across = (outside, xs, values, room) =>
     linePath([
       [SECTION_LEFT, outside],

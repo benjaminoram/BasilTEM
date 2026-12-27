@@ -21,16 +21,16 @@ const isUntouched = () => !state.set.unsaved && state.set.buildUps.length === 1 
 
 // ---------- finished calculations, to go back to a build-up without waiting ----------
 const KEPT_ANALYSES = 6;
-let finished = []; // latest first: { text of the design, weatherFile, analysis }
+let finished = []; // latest first: { text of the design, weatherFile, cases }
 function keepAnalysis() {
-  if (!isCurrent() || state.studs) return;
+  if (!isCurrent() || state.cases.some(c => c.studs)) return;
   const text = JSON.stringify(state.design),
     others = finished.filter(kept => kept.text !== text);
-  finished = [{ text, weatherFile: state.weatherFile, analysis: state.analysis }, ...others].slice(0, KEPT_ANALYSES);
+  finished = [{ text, weatherFile: state.weatherFile, cases: state.cases }, ...others].slice(0, KEPT_ANALYSES);
 }
-function keptAnalysis() {
+function keptCases() {
   const text = JSON.stringify(state.design);
-  return finished.find(kept => kept.text === text && kept.weatherFile === state.weatherFile)?.analysis;
+  return finished.find(kept => kept.text === text && kept.weatherFile === state.weatherFile)?.cases;
 }
 
 // ---------- changes of the set ----------

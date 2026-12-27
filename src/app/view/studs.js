@@ -147,6 +147,7 @@ function drawStudMap() {
 // Everything that shows the day of the slider
 function drawDay() {
   drawSection();
+  drawMonths();
   drawStudMap();
 }
 

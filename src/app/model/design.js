@@ -234,13 +234,36 @@ function cleanDesign(data) {
 const AIR_HEIGHT = 2.4; // ceiling height assumed for a home, m
 // Water released in a home, kg a day: people, cooking and bathing, drying clothes
 const householdMoisture = h => h.people * 1.4 + (h.gasCooking ? 3.4 : 2.4) + (h.laundryLoads * 5.1) / 7;
+// Highest of the BS EN 15026 loads, and steps up for the other room models
+const HIGH_LOAD_LOWEST = ROOMS.high.lo,
+  HIGH_LOAD_HOUSEHOLD = 1.5,
+  HIGHEST_CLASS = 5,
+  HIGH_LOAD_HUMIDITY = 10;
+// The room climate with a high moisture load: { change, text }, or null if the room already has the highest one
+function highLoad({ conditions: { room, roomHumidity } }) {
+  const { mode, lo, cls } = ROOMS[room];
+  if (mode === 'en')
+    return lo < HIGH_LOAD_LOWEST
+      ? {
+          change: { lo: HIGH_LOAD_LOWEST },
+          text: 'the high moisture load of BS EN 15026: crowded, with little ventilation',
+        }
+      : null;
+  if (mode === 'class')
+    return cls < HIGHEST_CLASS ? { change: { cls: cls + 1 }, text: `one humidity class up, class ${cls + 1}` } : null;
+  if (mode === 'bal') return { change: { more: HIGH_LOAD_HOUSEHOLD }, text: 'half as much moisture again' };
+  const rh = Math.min(roomHumidity + HIGH_LOAD_HUMIDITY, 99);
+  return rh > roomHumidity ? { change: { rh }, text: `${formatNumber(rh)}% humidity instead of ${formatNumber(roomHumidity)}%` } : null; // prettier-ignore
+}
+const isHighLoad = design => design.conditions.moistureLoads === 'high' && !!highLoad(design);
 function roomClimate(design) {
   const { room, roomTemperature, roomHumidity, household } = design.conditions,
-    climate = { ...ROOMS[room], T: roomTemperature, rh: roomHumidity };
+    { more = 1, ...high } = isHighLoad(design) ? highLoad(design).change : {},
+    climate = { ...ROOMS[room], T: roomTemperature, rh: roomHumidity, ...high };
   if (climate.mode !== 'bal') return climate;
   return {
     ...climate,
-    G: householdMoisture(household),
+    G: householdMoisture(household) * more,
     V: household.floorArea * AIR_HEIGHT,
     ach: household.airChanges,
     float: 1,

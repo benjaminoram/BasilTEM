@@ -17,7 +17,8 @@ function exposurePanel(fields) {
   return `<section>
     ${heading('Exposure')}
     ${form(
-      c('orientation'),
+      hasDirection(design) ? c('directions') : '',
+      !hasDirection(design) || design.conditions.directions === 'one' ? c('orientation') : '',
       vertical ? '' : c('tilt'),
       c('colour'),
       vertical ? c('exposure') + c('drivingRain') : '',
@@ -51,7 +52,7 @@ function conditionsPage() {
   return `<div class="wrap">
     <section>${heading('Climate and site')}${form(c('climate'), year, c('altitude'), weatherFileField(design))}</section>
     ${exposurePanel(fields)}
-    <section>${heading('Room')}${form(c('room'), c('finish'))}${roomClimateFields(fields)}</section>
+    <section>${heading('Room')}${form(c('room'), c('moistureLoads'), c('finish'))}${roomClimateFields(fields)}</section>
     <section>${heading('Weak spots')}${form(c('weakSpot'), ownFactor, c('airtightness'), c('stackHeight'))}</section>
     <section>${heading('Simulation')}${form(c('years'), c('startHumidity'), c('startMonth'))}</section>
   </div>`;

@@ -8,13 +8,21 @@ const state = {
   set design(design) {
     currentBuildUp().design = design;
   },
-  analysis: null, // last calculated { design, input, result, judgement }. Its design can be older than the one in use
+  cases: null, // the conditions of the last calculation, see cases.js. Their design can be older than the one in use
+  shownCase: null, // id of the case on the pages
+  chosenCase: null, // id of the case that the user chose, or null for the worst
+  // { design, input, result, judgement } of the case shown, or null
+  get analysis() {
+    return shownCase()?.analysis ?? null;
+  },
+  get studs() {
+    return shownCase()?.studs ?? null;
+  },
   stale: true, // the design has changed since the analysis
   past: [], // earlier versions of the set as text, for undo
   future: [], // undone versions, for redo
-  studs: null, // of the analysis: null, 'running' or 'failed'. Its result is in analysis.result.studs
   weatherFile: null, // hourly year from the user's own file
-  fixes: null, // null, 'running' or [{ title, why, analysis }]
+  fixes: null, // null, 'running' or [{ title, why, apply, analysis }]
   gridCheck: null, // null, 'running' or the outcome as text
   benchmark: null, // null, 'running' or a list of compared values
 
@@ -26,6 +34,7 @@ const state = {
     chart: 'mould', // tab of the charts
   },
   pickedLayer: null, // index of the layer marked in the drawing
+  drawing: 'months', // or 'day': what the results page shows of the section
   playing: 0, // timer that plays the year, 0 while it is still
   filmDay: 0, // position in result.film shown in the section
   position: 0, // index of the assessed position shown in the charts
@@ -44,12 +53,14 @@ const onChange = []; // functions of the controller that run after every edit
 // options.other: another build-up is shown than before. now: recalculate without delay. labelsOnly: nothing to recalculate
 function showChange(options = {}) {
   store.set('set', state.set);
-  if (!options.labelsOnly)
-    Object.assign(state, { fixes: null, gridCheck: null, pickedLayer: null, studs: null, stale: true });
+  if (!options.labelsOnly) {
+    Object.assign(state, { fixes: null, gridCheck: null, pickedLayer: null, stale: true });
+    state.cases?.forEach(c => (c.studs = null));
+  }
   if (options.other) {
-    const kept = keptAnalysis();
-    state.analysis = null;
-    if (kept) setAnalysis(kept);
+    const kept = keptCases();
+    Object.assign(state, { cases: null, chosenCase: null });
+    if (kept) setCases(kept);
   }
   onChange.forEach(run => run(options));
 }
@@ -77,7 +88,7 @@ function replaceDesign(design, options) {
 function changeLabel(label, text) {
   rememberForUndo();
   changeSetting(state.design, label, text);
-  if (state.analysis) Object.assign(state.analysis.design, labelsOf(state.design));
+  state.cases?.forEach(c => Object.assign(c.design, labelsOf(state.design)));
   state.set.unsaved = true;
   showChange({ labelsOnly: true });
 }
@@ -104,14 +115,7 @@ function choosePosition(index) {
 }
 // Adds the results along the studs, once they are there. The analysis stays the same object, so that work that was started
 // from it carries on.
-function addStuds(studs) {
-  const { analysis } = state,
-    { design, input, result } = analysis;
+function addStuds({ analysis }, studs) {
+  const { design, input, result } = analysis;
   Object.assign(analysis, analysisOf(design, input, withStuds(result, studs)));
-  setAnalysis(analysis);
-}
-function setAnalysis(analysis) {
-  const { result, design } = analysis,
-    kept = result.positions.findIndex(p => positionKey(p, design) === state.chosenPosition);
-  Object.assign(state, { analysis, stale: false, position: kept >= 0 ? kept : worstPosition(result) });
 }

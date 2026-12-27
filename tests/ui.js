@@ -33,11 +33,11 @@ async function next(page, steps = 1) {
 // Saves, imports the saved text again and returns the design
 async function roundTrip(page) {
   await page.click('#save');
-  const [record] = await stored(page, 'saved');
+  const [record] = await stored(page, 'sets');
   await show(page, 'saved');
   await page.fill('#import-text', JSON.stringify(record));
   await press(page, 'importText');
-  assert.equal(await page.innerText('#import-message'), 'Imported and opened.');
+  assert.equal(await page.innerText('#import-message'), `Imported “${record.name} (imported)”. It is open now.`);
   return current(page);
 }
 
@@ -161,8 +161,8 @@ async function studs(open, device) {
   assert.equal(await page.locator('#frameShare').count(), 0);
   assert.ok((await U()) > timber);
   await type(page, '#stud-spacing', '400');
-  await page.click('#save'); // refused until the studs are checked
-  assert.equal(((await stored(page, 'saved').catch(() => null)) || []).length, 0);
+  await page.click('#save'); // the result follows once the studs are checked
+  assert.equal((await stored(page, 'sets'))[0].buildUps[0].result, null);
   await settled(page);
   await page.waitForFunction(() => !/Checking|Calculating/.test(document.querySelector('#busy').textContent), null, {
     timeout: 120000,
@@ -260,6 +260,84 @@ async function skyAndVersion(open, options) {
   assert.equal(label.y, 0);
   assert.equal(Math.round(label.x + label.width), width);
   await assertFits(page, 'page');
+}
+
+// Naming, adding, switching, saving and opening again, and swapping layers
+async function sets(open, device) {
+  const page = await openWithoutWelcome(open, device),
+    header = () => page.innerText('#current'),
+    U = () => page.innerText('.form p b');
+  await show(page, 'build');
+  await type(page, '#location', 'North wall');
+  await type(page, '#shortName', 'EW1');
+  assert.match(await header(), /^EW1 · North wall\n/);
+  await screenshot(page, `sets-names-${device}`);
+  const firstU = await U();
+
+  await page.click('#current');
+  await press(page, 'addBuildUp');
+  await press(page, 'addConstruction', 'w_cav_block');
+  assert.equal(await page.inputValue('#shortName'), 'EW2');
+  await settled(page);
+  await type(page, '#location', '<b>South</b>');
+  const secondU = await U();
+  assert.notEqual(secondU, firstU);
+  await page.click('#current');
+  assert.equal(await page.locator('#switcher [data-action=showBuildUp]').count(), 2);
+  await screenshot(page, `sets-menu-${device}`);
+  await press(page, 'showBuildUp', '0');
+  assert.equal(await U(), firstU);
+  assert.match(await header(), /^EW1/);
+  await settled(page);
+  // results that are there already are shown at once
+  await page.click('#current');
+  await press(page, 'showBuildUp', '1');
+  assert.match(await page.textContent('#section-drawing'), /°C/);
+  assert.equal(await page.evaluate(() => document.querySelector('#busy').style.display), 'none');
+
+  const layers = async () => (await current(page)).layers,
+    before = await layers();
+  await page.click('.ops [data-action=pickMaterial][data-value="0"]');
+  await screenshot(page, `sets-swap-${device}`);
+  await press(page, 'swapLayers', '2');
+  const after = await layers();
+  assert.deepEqual([after[0], after[1], after[2]], [before[2], before[1], before[0]]);
+  await page.click('.ops [data-action=pickMaterial][data-value="0"]');
+  await press(page, 'setMaterial', 'kraft');
+  assert.equal((await layers())[0].id, 'kraft');
+  await assertFits(page, 'build-up page');
+  await page.click('#undo');
+  await page.click('#undo');
+  assert.deepEqual(await layers(), before);
+  await settled(page);
+
+  await show(page, 'saved');
+  await type(page, '#set-name', 'House');
+  await press(page, 'save');
+  await assertFits(page, 'sets page');
+  await page.click('.saved-set summary');
+  await screenshot(page, `sets-page-${device}`, { fullPage: true });
+  await press(page, 'removeBuildUp', '1');
+  assert.match(await page.innerText('.head p'), /not saved/);
+  await page.click('[data-action=openSet]');
+  await screenshot(page, `sets-leaving-${device}`);
+  await press(page, 'cancelLeaving');
+  assert.equal((await stored(page, 'set')).buildUps.length, 1);
+  await page.click('[data-action=openSet]');
+  await press(page, 'leaveUnsaved');
+  const { buildUps, name } = await stored(page, 'set');
+  assert.deepEqual([name, buildUps.length, buildUps[1].design.location], ['House', 2, '<b>South</b>']);
+
+  await show(page, 'saved');
+  await press(page, 'newSet');
+  await press(page, 'startSet', 'w_solid9');
+  await settled(page);
+  await page.click('#save');
+  await page.click('#current');
+  await page.click('#switcher [data-action=openSet]');
+  assert.equal((await stored(page, 'set')).name, 'House');
+  await page.reload();
+  assert.match(await header(), /^EW1 · North wall/);
 }
 
 const CHECKS = {
@@ -382,6 +460,8 @@ const CHECKS = {
     await press(page, 'importText');
     assert.match(await page.innerText('#import-message'), /Unknown material/);
   },
+  'sets of build-ups on a desktop': open => sets(open, 'desktop'),
+  'sets of build-ups on a phone': open => sets(open, 'phone'),
   async 'cancelling the guided setup changes nothing'(open) {
     const page = await open();
     await show(page, 'conditions');
@@ -413,7 +493,7 @@ const CHECKS = {
     assert.equal(await isOpen(page), false, 'the welcome note is shown again');
     assert.equal(await page.innerText('.head h2 >> nth=0'), record.name);
     await show(page, 'saved');
-    await press(page, 'openSaved', record.id);
+    await press(page, 'openSet', (await stored(page, 'sets'))[0].id);
     await settled(page);
     for (const name of PAGES) {
       await show(page, name);
@@ -472,7 +552,7 @@ const CHECKS = {
     await settled(page);
     await page.click('#save');
     assert.ok(await page.evaluate(() => document.querySelector('#save').classList.contains('done')), 'no tick');
-    assert.match((await stored(page, 'saved'))[0].name, /^A name that is/);
+    assert.match((await stored(page, 'sets'))[0].buildUps[0].name, /^A name that is/);
   },
   async 'weather changes gradually and can be paused'(open) {
     const page = await open(),

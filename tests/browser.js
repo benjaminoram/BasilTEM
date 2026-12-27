@@ -9,7 +9,10 @@ const PHONE = { viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMo
 const AT_ONCE = 3; // checks that run side by side
 
 const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage['basilwet.' + k]), key);
-const current = page => stored(page, 'current');
+const current = async page => {
+  const { buildUps, current: index } = await stored(page, 'set');
+  return buildUps[index].design;
+};
 async function show(page, name) {
   await page.click(`nav a[href="#${name}"]`);
   await page.waitForSelector(`nav a[href="#${name}"][aria-current]`);

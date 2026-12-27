@@ -48,7 +48,7 @@ function layerRow(design, index, resistance) {
     <button class="nm" data-action="pickMaterial" data-value="${index}">${name}<small>${facts}</small></button>
     <div class="thk">${thickness}</div>
     <div class="vt">${extra}</div>
-    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
+    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('Swap', 'pickMaterial', `Swap ${m.name}`)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
   </div>`;
 }
 
@@ -91,8 +91,8 @@ function buildUpPage() {
     bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
   return `<div class="wrap">
     <section>
-      ${heading('Build-up', 'List the layers from outside to room. Everything recalculates as you type.')}
-      <div class="form" style="margin-bottom:20px">${field('name', SETTINGS.name.label, `<input id="name" data-setting="name" value="${escapeHtml(design.name)}">`)}${fields.setting('element')}</div>
+      ${heading('Build-up', 'List the layers from outside to room. Swap a layer to change its material or its place. Everything recalculates as you type.')}
+      <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
       <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
       <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}

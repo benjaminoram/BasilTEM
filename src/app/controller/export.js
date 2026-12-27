@@ -1,7 +1,8 @@
 // ---------- files for the user ----------
 const APP_VERSION = $('version-number').textContent;
 const fileName = (design, ending) => {
-  const name = design.name
+  const name = [design.shortName, design.name]
+    .join(' ')
     .replace(/[^\w]+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase()
@@ -9,7 +10,8 @@ const fileName = (design, ending) => {
   return (name || 'analysis') + ending;
 };
 const asJson = data => JSON.stringify(data, null, 1);
-const currentRecord = () => recordOf(state.design, 'BasilWET v' + APP_VERSION);
+const APP_NAME = 'BasilWET v' + APP_VERSION;
+const currentRecord = () => recordOf(currentBuildUp(), APP_NAME);
 
 function linkDownload(name, blob) {
   const link = document.createElement('a');
@@ -63,7 +65,7 @@ const REPORT_STYLE =
 const reportFile = analysis => `<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>${escapeHtml(analysis.design.name)}</title>
+<title>${escapeHtml(fullTitle(analysis.design))}</title>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis)}

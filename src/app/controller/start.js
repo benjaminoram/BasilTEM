@@ -29,6 +29,8 @@ document.addEventListener('change', ({ target }) => {
   if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
   else if (setting && inDialog) inSetup(draft => changeSetting(draft.design, setting, target.value));
+  else if (LABELS.includes(setting)) changeLabel(setting, target.value);
+  else if (target.id === 'set-name') renameSet(target.value);
   else if (setting) commit(design => changeSetting(design, setting, target.value));
   else if (layer) {
     const value = target.type === 'checkbox' ? target.checked : target.value;
@@ -81,6 +83,9 @@ $('caution').addEventListener('close', () => {
 $('caution').addEventListener('click', ({ target }) => {
   if (target === $('caution') && cautionAccepted()) $('caution').close();
 });
+$('switcher').addEventListener('click', ({ target }) => {
+  if (target === $('switcher')) $('switcher').close();
+});
 $('welcome').addEventListener('click', ({ target }) => {
   if (target.closest('button')) $('welcome').hidden = true;
 });
@@ -108,24 +113,29 @@ new MutationObserver(drawCharts).observe(document.documentElement, {
 });
 
 // ---------- start ----------
-onChange.push(({ now } = {}) => {
+onChange.push(({ now, labelsOnly }) => {
+  if (!labelsOnly && !state.stale) cancelCalculation(); // the results are there already
   render();
-  scheduleCalculation(now ? 0 : undefined);
+  if (state.stale && !labelsOnly) scheduleCalculation(now ? 0 : undefined);
 });
-function lastDesign(kept) {
-  const last = kept || store.get('current', null);
+function firstSet(kept) {
+  const set = kept?.set || store.get('set', null),
+    design = kept?.design || store.get('current', null); // from before version 14
   try {
-    if (last) return cleanDesign(last);
+    if (set) return cleanSet(set);
+    if (design) return setAround(cleanDesign(design));
   } catch {
-    // the stored design cannot be read, so start with the example
+    // what is stored cannot be read, so start with the example
   }
-  return newDesign(FIRST_CONSTRUCTION);
+  return newSet(newDesign(FIRST_CONSTRUCTION));
 }
 // kept: state that a Claude preview hands over when the page is replaced by a newer version
 function start(kept) {
   store.copyFormerEntries();
-  const isFirstVisit = !kept?.design && !store.get('current', null) && !store.get('seen', 0);
-  state.design = lastDesign(kept?.design);
+  adoptSingleAnalyses(APP_NAME);
+  const isUsed = kept?.set || kept?.design || store.get('set', null) || store.get('current', null),
+    isFirstVisit = !isUsed && !store.get('seen', 0);
+  state.set = firstSet(kept);
   showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {
@@ -134,7 +144,7 @@ function start(kept) {
   }
   $('show-caution').hidden = !store.get('cautionAccepted', 0);
   if (!cautionAccepted()) openCaution();
-  window.claude?.hot?.snapshot?.(() => ({ design: state.design }));
+  window.claude?.hot?.snapshot?.(() => ({ set: state.set }));
 
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
   SKY.start(

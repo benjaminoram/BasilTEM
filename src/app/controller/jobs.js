@@ -59,7 +59,14 @@ let calculationTimer = 0,
   calculationNumber = 0; // a newer number means that a running calculation is out of date
 function scheduleCalculation(delay = TYPING_DELAY) {
   clearTimeout(calculationTimer);
+  calculationNumber++; // a running calculation is of an earlier design
   calculationTimer = setTimeout(calculate, delay);
+}
+function cancelCalculation() {
+  clearTimeout(calculationTimer);
+  calculationNumber++;
+  stopMain();
+  showBusy();
 }
 async function calculate() {
   const number = ++calculationNumber,
@@ -71,8 +78,10 @@ async function calculate() {
     showBusy('Calculating…');
     const [result] = await runJob('main', [input], p => isLatest() && showBusy('Calculating, ' + percent(p)));
     if (!isLatest()) return;
+    Object.assign(design, labelsOf(state.design)); // they can change during the calculation
     setAnalysis(analysisOf(design, input, result));
     state.studs = input.studs ? 'running' : null;
+    keepResult();
     showBusy();
     render();
     if (input.studs) await calculateStuds({ ...input, years: result.years }, isLatest);
@@ -99,6 +108,7 @@ async function calculateStuds(input, isLatest) {
     console.warn(error);
   }
   showBusy();
+  keepResult();
   // pages with fields are not drawn again, because the user may be typing by now
   if (['results', 'report'].includes(state.page)) render();
   else drawCharts();

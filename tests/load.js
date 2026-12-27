@@ -28,7 +28,10 @@ const names = [
   ...['newDesign', 'cleanDesign', 'changeSetting', 'changeLayer', 'putConstruction', 'setLayerMaterial', 'clone'],
   ...['engineInput', 'analysisOf', 'possibleFixes', 'placeName', 'getPath', 'cleanSetting', 'warningSigns'],
   ...['startSetup', 'chooseGoal', 'chooseElement', 'chooseConstruction', 'chooseAddedInsulation'],
-  ...['ADDED_INSULATION', 'importAnalyses', 'savedAnalyses', 'recordOf', 'commit', 'undo', 'redo'],
+  ...['ADDED_INSULATION', 'commit', 'undo', 'redo', 'swapLayers', 'store'],
+  ...['newSet', 'showBuildUp', 'addConstruction', 'duplicateBuildUp', 'removeBuildUp', 'openSet', 'changeLabel'],
+  ...['importSets', 'savedSets', 'saveOpenSet', 'setRecordOf', 'recordOf', 'cleanSet', 'fullTitle'],
+  ...['adoptSingleAnalyses', 'setAround'],
 ];
 module.exports = new Function(
   'localStorage',

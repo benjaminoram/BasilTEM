@@ -1,5 +1,5 @@
 // ---------- designs ----------
-// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
+// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -9,6 +9,12 @@ const MAX_LAYERS = 40,
   MAX_OWN_MATERIALS = 60,
   OWN_MATERIALS = 'Your materials';
 const LAYER_LIMITS = { d: [0.1, 3000], airChanges: [0, 500] };
+
+// What tells one build-up from another. None of it affects the calculation.
+const LABELS = ['location', 'shortName', 'name'];
+const labelsOf = design => Object.fromEntries(LABELS.map(label => [label, design[label]]));
+const placeLabel = ({ shortName, location }) => [shortName, location].filter(Boolean).join(' · ');
+const fullTitle = design => [placeLabel(design), design.name].filter(Boolean).join(' · ');
 
 const construction = id => CONSTRUCTIONS.find(c => c.id === id);
 const material = (id, design) => design?.materials?.[id] || MATERIALS[id] || MATERIALS.air;
@@ -32,9 +38,8 @@ function newDesign(constructionId) {
   useRoomClimate(design);
   return design;
 }
-// Puts a construction into the design in use. The place and the room stay, unless the construction needs its own room.
+// Puts a construction into a design. Its id, location and short name, the place and the room stay, unless the construction needs its own room.
 const TAKEN_FROM_PRESET = [
-  'id',
   'name',
   'element',
   'preset',
@@ -100,9 +105,8 @@ function setLayerMaterial(design, index, id) {
 }
 const insertLayer = (design, index, id) =>
   design.layers.splice(index, 0, { id, d: typicalThickness(material(id, design)) });
-function moveLayer(design, index, step) {
-  const { layers } = design;
-  [layers[index], layers[index + step]] = [layers[index + step], layers[index]];
+function swapLayers({ layers }, a, b) {
+  [layers[a], layers[b]] = [layers[b], layers[a]];
 }
 const TYPICAL_FRAME_SHARE = 0.15;
 function changeLayer(design, index, property, value) {

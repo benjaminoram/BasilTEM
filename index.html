@@ -208,15 +208,48 @@ header .pri {
   padding-inline: 18px;
   white-space: nowrap;
 }
-#current-name {
+/* opens the menu of build-ups: short name and location, with the build-up below */
+#current {
   flex: 1;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 0;
+  background: none;
+  text-align: left;
   font-size: 15px;
   line-height: 1.3;
   font-weight: 500;
   color: #e3eef0;
+}
+#current > span {
+  overflow: hidden;
+}
+#current b,
+#current-name {
+  display: block;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+#current b {
+  color: #fff;
+  font-weight: 700;
+}
+#current b:empty {
+  display: none;
+}
+#current svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .icons {
   flex: none;
@@ -277,6 +310,7 @@ header .pri {
   transform: scale(0.9);
 }
 @media (hover: hover) {
+  #current:hover,
   .icons button:not(:disabled):hover {
     background: #ffffff1f;
   }
@@ -362,6 +396,10 @@ nav a[aria-current='page'] {
 .ic.info {
   background: var(--mut);
   color: var(--bg);
+}
+.ic.none {
+  background: var(--line);
+  color: var(--ink);
 }
 .kpi {
   display: grid;
@@ -608,6 +646,22 @@ th.n {
   padding: 0;
   min-height: 40px;
 }
+.L .ops [data-action='pickMaterial'] {
+  width: auto;
+  padding-inline: 10px;
+}
+.swap button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.swap .sw {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
 .unit {
   position: relative;
 }
@@ -662,6 +716,7 @@ dialog > .top h2 {
   font-size: 22px;
 }
 dialog > .top button {
+  flex: none;
   background: transparent;
   color: #fff;
   border-color: #ffffff66;
@@ -705,6 +760,82 @@ dialog > .bot {
   flex: none;
   width: 30px;
   height: 30px;
+}
+#switcher {
+  width: min(560px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 90px);
+  margin-top: 74px;
+  border-radius: 10px;
+}
+#leaving {
+  width: min(520px, calc(100vw - 32px));
+  height: fit-content;
+  border-radius: 10px;
+}
+#leaving h2 {
+  margin-bottom: 8px;
+}
+#leaving .bot {
+  flex-wrap: wrap;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 10px;
+  text-align: left;
+  font-weight: 400;
+}
+.entry[aria-current] {
+  background: var(--tint);
+  box-shadow: inset 4px 0 var(--acc);
+}
+.entry small,
+.entry-name small,
+.set td > small,
+.saved-set small {
+  display: block;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 400;
+}
+.entry b,
+.entry-name b,
+.saved-set b {
+  font-weight: 650;
+}
+button.entry-name {
+  padding: 0 0 0 10px;
+  text-align: left;
+  text-decoration: none;
+  min-width: 180px;
+}
+button.entry-name[aria-current] {
+  box-shadow: inset 4px 0 var(--acc);
+}
+.set {
+  min-width: 760px;
+}
+.set td {
+  vertical-align: middle;
+}
+.saved-set {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-set p {
+  flex: 1 1 130px;
+}
+.saved-set summary {
+  padding: 8px 0;
+  color: var(--link);
+  cursor: pointer;
 }
 /* the accepted notice on its way to its button in the header */
 .flying-notice {
@@ -921,14 +1052,14 @@ dialog > .bot {
   nav,
   .sky,
   #ver,
-  header button:not(#sky),
+  header button:not(#sky, #current),
   .busy {
     display: none !important;
   }
 }
 </style></head><body>
-<div id="ver" title="BasilWET version 13, updated 27 Dec 2026">
-  <b>v<span id="version-number">13</span></b
+<div id="ver" title="BasilWET version 14, updated 27 Dec 2026">
+  <b>v<span id="version-number">14</span></b
   ><span class="vd"> updated 27 Dec 2026</span>
 </div>
 <header>
@@ -939,7 +1070,10 @@ dialog > .bot {
     </div>
     <button class="pri" data-action="openSetup">Guided setup</button>
     <div class="current">
-      <p id="current-name"></p>
+      <button id="current" data-action="openSwitcher" aria-haspopup="dialog">
+        <span><b id="current-place"></b><span id="current-name"></span></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+      </button>
       <div class="icons">
         <button id="undo" data-action="undo" title="Undo" aria-label="Undo">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -951,7 +1085,7 @@ dialog > .bot {
             <path d="m15 14.5 5-5-5-5M20 9.5H9.5a5.5 5.5 0 0 0 0 11H13" />
           </svg>
         </button>
-        <button id="save" data-action="save" title="Save" aria-label="Save">
+        <button id="save" data-action="save" title="Save the set" aria-label="Save the set">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M5 3.5h11.5l4 4V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5zM7.5 3.5v5H15v-5M7 20.5v-7h10v7"
@@ -1018,6 +1152,8 @@ dialog > .bot {
   <div class="bot"><button class="pri" id="accept-caution" data-action="acceptCaution">I understand</button></div>
 </dialog>
 <dialog id="setup" aria-label="Guided setup"></dialog>
+<dialog id="switcher" aria-label="Build-ups in this set"></dialog>
+<dialog id="leaving" aria-label="Unsaved changes"></dialog>
 <dialog id="picker" aria-label="Choose from the library"></dialog>
 <div class="busy" id="busy" role="status"></div>
 <div class="tip" id="tip"></div>
@@ -4563,6 +4699,7 @@ function dateOfDay(startMonth, day) {
 //   default             value for a new design, or a function of the design
 //   choices             table from data.js that holds the allowed keys
 //   min, max, step      limits of a number. integer: whole numbers only. optional: may be empty (null)
+//   maxLength           text of up to this many characters. placeholder: shown while it is empty
 //   options             [value, name] pairs offered for a number. Other values within the limits are kept
 //   also                extra allowed value that is not a number
 //   optionLabel         text of one choice, if it is not just the name. groupOf: heading in the list
@@ -4588,7 +4725,15 @@ function useRoomClimate(design) {
 }
 
 const SETTINGS = {
-  name: { label: 'Name of this analysis', default: 'Untitled', maxLength: 120 },
+  location: {
+    label: 'Location',
+    help: 'Where it is in the building.',
+    placeholder: 'North wall, ground floor',
+    default: '',
+    maxLength: 80,
+  },
+  shortName: { label: 'Short name', help: 'As on the drawings.', placeholder: 'EW1', default: '', maxLength: 20 },
+  name: { label: 'Build-up name', help: 'What it is made of.', default: 'Untitled', maxLength: 120 },
   element: {
     label: 'Element',
     default: 'wall',
@@ -4904,13 +5049,13 @@ function cleanSetting(path, value, fallback) {
 // What a form field does. Text that makes no sense leaves the setting as it was.
 function changeSetting(design, path, text) {
   const s = SETTINGS[path],
-    current = path === 'name' ? s.default : getPath(design, path),
+    current = s.maxLength ? s.default : getPath(design, path),
     value = s.percent && text !== '' ? text / 100 : text;
   setPath(design, path, cleanSetting(path, value, current));
   s.effect?.(design);
 }
 // ---------- designs ----------
-// A design is plain data: { version, id, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
+// A design is plain data: { version, id, location, shortName, name, element, preset, layers, materials, frameShare, stud, bracket, post, conditions }.
 //   layers     outside to room: { id of the material, d thickness in mm, airChanges per hour, bridged by studs }
 //   materials  the user's own materials, by id
 //   the rest   see SETTINGS
@@ -4920,6 +5065,12 @@ const MAX_LAYERS = 40,
   MAX_OWN_MATERIALS = 60,
   OWN_MATERIALS = 'Your materials';
 const LAYER_LIMITS = { d: [0.1, 3000], airChanges: [0, 500] };
+
+// What tells one build-up from another. None of it affects the calculation.
+const LABELS = ['location', 'shortName', 'name'];
+const labelsOf = design => Object.fromEntries(LABELS.map(label => [label, design[label]]));
+const placeLabel = ({ shortName, location }) => [shortName, location].filter(Boolean).join(' · ');
+const fullTitle = design => [placeLabel(design), design.name].filter(Boolean).join(' · ');
 
 const construction = id => CONSTRUCTIONS.find(c => c.id === id);
 const material = (id, design) => design?.materials?.[id] || MATERIALS[id] || MATERIALS.air;
@@ -4943,9 +5094,8 @@ function newDesign(constructionId) {
   useRoomClimate(design);
   return design;
 }
-// Puts a construction into the design in use. The place and the room stay, unless the construction needs its own room.
+// Puts a construction into a design. Its id, location and short name, the place and the room stay, unless the construction needs its own room.
 const TAKEN_FROM_PRESET = [
-  'id',
   'name',
   'element',
   'preset',
@@ -5011,9 +5161,8 @@ function setLayerMaterial(design, index, id) {
 }
 const insertLayer = (design, index, id) =>
   design.layers.splice(index, 0, { id, d: typicalThickness(material(id, design)) });
-function moveLayer(design, index, step) {
-  const { layers } = design;
-  [layers[index], layers[index + step]] = [layers[index + step], layers[index]];
+function swapLayers({ layers }, a, b) {
+  [layers[a], layers[b]] = [layers[b], layers[a]];
 }
 const TYPICAL_FRAME_SHARE = 0.15;
 function changeLayer(design, index, property, value) {
@@ -5874,8 +6023,8 @@ const ADDED_INSULATION = {
 const ADDED_THICKNESS = [10, 300]; // limits, mm
 const NOTHING_ADDED = { where: 'none', type: null, thickness: 60 };
 
-const startSetup = design => ({
-  design: clone(design),
+const startSetup = (design, shortName = '') => ({
+  design: { ...clone(design), location: '', shortName },
   step: 0,
   goal: 'upgrade',
   construction: null,
@@ -6016,8 +6165,9 @@ function warningSigns(design) {
   return signs.filter(sign => sign.when);
 }
 // ---------- what this browser remembers ----------
-// current: the design in use. saved: list of analyses. seen: the welcome note was shown. sky: weather background on or off.
+// set: the open set of build-ups. sets: list of saved sets. seen: the welcome note was shown. sky: weather background on or off.
 // cautionAccepted: the caution notice was accepted
+// current and saved: single designs, used until version 13. They are read once and left in place.
 const STORE = 'basilwet.',
   FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.
 const store = {
@@ -6049,11 +6199,18 @@ const store = {
 };
 // ---------- state of the app ----------
 const state = {
-  design: null, // the design in use
+  set: null, // the open set of build-ups, see sets.js
+  // the design in use, which is the current build-up of the set
+  get design() {
+    return currentBuildUp().design;
+  },
+  set design(design) {
+    currentBuildUp().design = design;
+  },
   analysis: null, // last calculated { design, input, result, judgement }. Its design can be older than the one in use
   stale: true, // the design has changed since the analysis
-  past: [], // earlier designs as text, for undo
-  future: [], // undone designs, for redo
+  past: [], // earlier versions of the set as text, for undo
+  future: [], // undone versions, for redo
   studs: null, // of the analysis: null, 'running' or 'failed'. Its result is in analysis.result.studs
   weatherFile: null, // hourly year from the user's own file
   fixes: null, // null, 'running' or [{ title, why, analysis }]
@@ -6065,26 +6222,39 @@ const state = {
   filmDay: 0, // position in result.film shown in the section
   position: 0, // index of the assessed position shown in the charts
   chosenPosition: null, // the position that the user chose, to find it again after a recalculation
-  askedToDelete: null, // id of the saved analysis whose delete button was pressed once
+  askedToDelete: null, // id of the saved set whose delete button was pressed once
   library: { section: 'constructions', query: '' },
   mouldCalculator: { temperature: 16, humidity: 88, mouldClass: 1 },
   setup: null, // draft of the guided setup while it is open, see setup.js
-  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt }
+  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt, action }
+  afterLeaving: null, // what to do once the user has decided about the unsaved changes of the open set
 };
 const UNDO_STEPS = 60;
 const onChange = []; // functions of the controller that run after every edit
 
-function designChanged(options) {
-  store.set('current', state.design);
-  Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+// Stores the open set and draws it again.
+// options.other: another build-up is shown than before. now: recalculate without delay. labelsOnly: nothing to recalculate
+function showChange(options = {}) {
+  store.set('set', state.set);
+  if (!options.labelsOnly) Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+  if (options.other) {
+    const kept = keptAnalysis();
+    state.analysis = null;
+    if (kept) setAnalysis(kept);
+  }
   onChange.forEach(run => run(options));
 }
 function rememberForUndo() {
-  state.past.push(JSON.stringify(state.design));
+  state.past.push(JSON.stringify(state.set));
   if (state.past.length > UNDO_STEPS) state.past.shift();
   state.future = [];
 }
-// Every edit goes through here. change(design) edits the design in place. options.now: recalculate without delay
+function designChanged(options) {
+  state.set.unsaved = true;
+  currentBuildUp().result = null;
+  showChange(options);
+}
+// Every edit of a design goes through here. change(design) edits it in place
 function commit(change, options) {
   rememberForUndo();
   change(state.design);
@@ -6095,18 +6265,29 @@ function replaceDesign(design, options) {
   state.design = design;
   designChanged(options);
 }
+function changeLabel(label, text) {
+  rememberForUndo();
+  changeSetting(state.design, label, text);
+  if (state.analysis) Object.assign(state.analysis.design, labelsOf(state.design));
+  state.set.unsaved = true;
+  showChange({ labelsOnly: true });
+}
+// Each step holds the whole set, so it also brings back a set or a build-up that was left or removed
 function moveThroughHistory(from, to) {
   if (!from.length) return;
-  to.push(JSON.stringify(state.design));
-  state.design = JSON.parse(from.pop());
-  designChanged();
+  const { id } = state.design;
+  keepAnalysis();
+  to.push(JSON.stringify(state.set));
+  state.set = JSON.parse(from.pop());
+  state.set.unsaved = true;
+  showChange({ other: state.design.id !== id });
 }
 const undo = () => moveThroughHistory(state.past, state.future);
 const redo = () => moveThroughHistory(state.future, state.past);
 
 // ---------- assessed position shown in the charts ----------
 const positionKey = ({ kind, left, right }, design) =>
-  [design.id, kind, design.layers[left]?.id, design.layers[right]?.id].join('|');
+  [design.id, design.preset, kind, design.layers[left]?.id, design.layers[right]?.id].join('|');
 function choosePosition(index) {
   const { result, design } = state.analysis;
   state.position = index;
@@ -6125,15 +6306,114 @@ function setAnalysis(analysis) {
     kept = result.positions.findIndex(p => positionKey(p, design) === state.chosenPosition);
   Object.assign(state, { analysis, stale: false, position: kept >= 0 ? kept : worstPosition(result) });
 }
-// ---------- saved and exported analyses ----------
+// ---------- the open set of build-ups ----------
+// { id, name, current, unsaved, buildUps }. Such as all the walls of one building.
+//   buildUps   list of { design, result }. result: main figures of its last calculation, or null
+//   current    position of the build-up that every page shows
+//   unsaved    the set has changed since it was saved or opened
+const UNTITLED_SET = 'Untitled set',
+  MAX_SET_NAME = 80,
+  MAX_BUILD_UPS = 200;
+const cleanSetName = name => String(name ?? '').trim().slice(0, MAX_SET_NAME) || UNTITLED_SET; // prettier-ignore
+const currentBuildUp = () => state.set.buildUps[state.set.current];
+const setOf = (buildUps, name) => ({
+  id: newId(),
+  name: cleanSetName(name),
+  current: 0,
+  unsaved: false,
+  buildUps,
+});
+const newSet = (design, name) => setOf([{ design, result: null }], name);
+// True for the example that a new user sees, until something is changed or saved
+const isUntouched = () => !state.set.unsaved && state.set.buildUps.length === 1 && !savedSet(state.set.id);
+
+// ---------- finished calculations, to go back to a build-up without waiting ----------
+const KEPT_ANALYSES = 6;
+let finished = []; // latest first: { text of the design, weatherFile, analysis }
+function keepAnalysis() {
+  if (!isCurrent() || state.studs) return;
+  const text = JSON.stringify(state.design),
+    others = finished.filter(kept => kept.text !== text);
+  finished = [{ text, weatherFile: state.weatherFile, analysis: state.analysis }, ...others].slice(0, KEPT_ANALYSES);
+}
+function keptAnalysis() {
+  const text = JSON.stringify(state.design);
+  return finished.find(kept => kept.text === text && kept.weatherFile === state.weatherFile)?.analysis;
+}
+
+// ---------- changes of the set ----------
+function showBuildUp(index) {
+  if (index === state.set.current || !state.set.buildUps[index]) return;
+  keepAnalysis();
+  state.set.current = index;
+  showChange({ other: true, now: true });
+}
+function changeSet(change) {
+  rememberForUndo();
+  keepAnalysis();
+  change(state.set);
+  state.set.unsaved = true;
+  showChange({ other: true, now: true });
+}
+// EW1 is followed by EW2. Empty if the last short name has no number
+function nextShortName() {
+  const names = state.set.buildUps.map(b => b.design.shortName).filter(Boolean),
+    [, prefix, digits] = names.at(-1)?.match(/^(.*?)(\d+)$/) || [];
+  if (!digits) return '';
+  const used = names.filter(name => name.startsWith(prefix)).map(name => +name.slice(prefix.length) || 0);
+  return prefix + String(Math.max(...used) + 1).padStart(digits.length, '0');
+}
+const withOwnId = (design, buildUps) =>
+  buildUps.some(b => b.design.id === design.id) ? { ...design, id: newId() } : design;
+function addBuildUp(design) {
+  changeSet(set => {
+    set.buildUps.push({ design: withOwnId(design, set.buildUps), result: null });
+    set.current = set.buildUps.length - 1;
+  });
+}
+// A new build-up in the same place and room as the current one
+function addConstruction(constructionId) {
+  const design = { ...clone(state.design), id: newId(), location: '', shortName: nextShortName() };
+  putConstruction(design, constructionId);
+  addBuildUp(design);
+}
+function duplicateBuildUp(index) {
+  const { design, result } = clone(state.set.buildUps[index]);
+  changeSet(set => {
+    set.current = index + 1;
+    set.buildUps.splice(index + 1, 0, { design: { ...design, id: newId(), shortName: nextShortName() }, result });
+  });
+}
+function removeBuildUp(index) {
+  if (state.set.buildUps.length < 2) return;
+  changeSet(set => {
+    set.buildUps.splice(index, 1);
+    if (index < set.current || set.current === set.buildUps.length) set.current--;
+  });
+}
+function renameSet(name) {
+  rememberForUndo();
+  state.set.name = cleanSetName(name);
+  state.set.unsaved = true;
+  showChange({ labelsOnly: true });
+}
+function openSet(set) {
+  rememberForUndo();
+  keepAnalysis();
+  state.set = set;
+  showChange({ other: true, now: true });
+}
+// ---------- saved and exported sets and analyses ----------
 const METHOD = 'BS EN 15026:2023',
   SCHEMA = 'basilwet.hygrothermal/2'; // version 1 used short keys in "input". Both can be imported
+const SET_SCHEMA = 'basilwet.set/1'; // its buildUps are analyses in the schema above
 const STATUSES = ['ok', 'warn', 'fail'];
 
-const savedAnalyses = () => store.get('saved', []);
+const savedSets = () => store.get('sets', []);
+const savedSet = id => savedSets().find(record => record.id === id);
 const isCurrent = () => !!state.analysis && !state.stale && state.studs !== 'running';
 
-// Main figures, for the list of saved analyses and for other programs
+// Main figures, for the lists of build-ups and for other programs
 function resultSummary({ result, judgement }) {
   const bridgeLosses = BRIDGES.flatMap(bridge => {
     const effect = effectOf(bridge, result);
@@ -6161,32 +6441,60 @@ function layerSummary(layer, design) {
     ...(layer.airChanges ? { ventilation: layer.airChanges } : {}),
   };
 }
-const recordOf = (design, app) => ({
+const recordOf = ({ design, result }, app) => ({
   schema: SCHEMA,
   id: design.id,
-  name: design.name,
+  ...labelsOf(design),
   saved: new Date().toISOString(),
   method: METHOD,
   app,
   input: design,
-  result: isCurrent() ? resultSummary(state.analysis) : null,
+  result,
   layers: design.layers.map(layer => layerSummary(layer, design)),
 });
-// Adds records to the saved list, in place of any with the same id. False if the browser refuses.
-function saveRecords(records) {
-  const list = savedAnalyses();
+const setRecordOf = ({ id, name, buildUps }, app) => ({
+  schema: SET_SCHEMA,
+  id,
+  name,
+  saved: new Date().toISOString(),
+  app,
+  buildUps: buildUps.map(buildUp => recordOf(buildUp, app)),
+});
+// Puts records of sets in the saved list, in place of any with the same id. False if the browser refuses.
+function saveSets(records) {
+  const list = savedSets();
   for (const record of records) {
     const i = list.findIndex(saved => saved.id === record.id);
     if (i < 0) list.unshift(record);
     else list[i] = record;
   }
-  return store.set('saved', list);
+  return store.set('sets', list);
+}
+function saveOpenSet(app) {
+  if (!saveSets([setRecordOf(state.set, app)])) return false;
+  state.set.unsaved = false;
+  store.set('set', state.set);
+  return true;
 }
 const deleteSaved = id =>
   store.set(
-    'saved',
-    savedAnalyses().filter(saved => saved.id !== id),
+    'sets',
+    savedSets().filter(saved => saved.id !== id),
   );
+// Keeps the main figures once a calculation is done. A set that was saved before then gets them too.
+function keepResult() {
+  if (!isCurrent()) return;
+  const result = resultSummary(state.analysis),
+    { set, design } = state;
+  currentBuildUp().result = result;
+  store.set('set', set);
+  if (set.unsaved) return;
+  const list = savedSets(),
+    saved = list.find(record => record.id === set.id)?.buildUps.find(b => b.id === design.id);
+  if (!saved || JSON.stringify(saved.result) === JSON.stringify(result)) return;
+  saved.result = result;
+  store.set('sets', list);
+}
 
 // ---------- import ----------
 function cleanResult(r) {
@@ -6201,33 +6509,75 @@ function cleanResult(r) {
     years: toNumber(r.years, 0, 0, 100),
   };
 }
-function cleanRecord(record) {
-  const design = cleanDesign(record?.input || record),
-    saved = new Date(record.saved);
+// A build-up from the record of an analysis, from an open set, or from a bare design
+const cleanBuildUp = data => ({
+  design: cleanDesign(data?.design || data?.input || data),
+  result: cleanResult(data?.result),
+});
+function withOwnIds(buildUps) {
+  const all = [];
+  for (const { design, result } of buildUps) all.push({ design: withOwnId(design, all), result });
+  return all;
+}
+function cleanSet(data) {
+  if (!Array.isArray(data?.buildUps) || !data.buildUps.length) throw Error('This is not a set exported from this app.');
+  if (data.buildUps.length > MAX_BUILD_UPS) throw Error(`A set can hold up to ${MAX_BUILD_UPS} build-ups.`);
+  const buildUps = withOwnIds(data.buildUps.map(cleanBuildUp));
   return {
-    schema: SCHEMA,
-    id: design.id,
-    name: design.name,
-    saved: (isNaN(saved) ? new Date() : saved).toISOString(),
-    method: METHOD,
-    input: design,
-    result: cleanResult(record.result),
-    layers: design.layers.map(layer => layerSummary(layer, design)),
+    ...setOf(buildUps, data.name),
+    ...(/^[\w-]{4,40}$/.test(data.id) ? { id: data.id } : {}),
+    current: Math.trunc(toNumber(data.current, 0, 0, buildUps.length - 1)),
+    unsaved: !!data.unsaved,
   };
 }
-// Saves every analysis in the text and opens the first. Returns how many there were.
-function importAnalyses(text) {
+// Saves every set in the text and returns them. Analyses outside a set are put together in a new one.
+function importSets(text, app) {
   let data;
   try {
     data = JSON.parse(text);
   } catch {
     throw Error('The text is not complete. Copy the whole export and try again.');
   }
-  const records = [data].flat().map(cleanRecord);
-  if (!records.length) throw Error('This is not an analysis exported from this app.');
-  saveRecords(records);
-  replaceDesign(clone(records[0].input));
-  return records.length;
+  const items = [data].flat(),
+    singles = items.filter(item => !item?.buildUps),
+    sets = items.filter(item => item?.buildUps).map(item => ({ ...cleanSet(item), unsaved: false }));
+  if (singles.length) {
+    const buildUps = singles.map(cleanBuildUp),
+      name = buildUps.length === 1 ? buildUps[0].design.name : 'Imported build-ups';
+    sets.push(cleanSet({ buildUps, name }));
+  }
+  if (!sets.length) throw Error('This is not an analysis exported from this app.');
+  for (const [i, set] of sets.entries()) {
+    const isTaken = savedSet(set.id) || set.id === state.set.id || sets.slice(0, i).some(other => other.id === set.id);
+    if (isTaken) Object.assign(set, { id: newId(), name: cleanSetName(set.name.slice(0, 68) + ' (imported)') });
+  }
+  if (!saveSets(sets.map(set => setRecordOf(set, app))))
+    throw Error('This browser blocked saving, or its storage is full.');
+  return sets;
+}
+
+// ---------- what versions before 14 stored ----------
+// They saved single analyses, which become one set.
+function adoptSingleAnalyses(app) {
+  if (store.get('sets', null)) return;
+  const buildUps = store.get('saved', []).flatMap(record => {
+    try {
+      return [cleanBuildUp(record)];
+    } catch {
+      return []; // it could not be opened before either
+    }
+  });
+  if (buildUps.length) saveSets([setRecordOf(setOf(withOwnIds(buildUps), 'Earlier analyses'), app)]);
+}
+// Opens a design that was in use, inside the set that holds its saved version if there is one
+function setAround(design) {
+  const record = savedSets().find(({ buildUps }) => buildUps.some(b => b.id === design.id));
+  if (!record) return { ...newSet(design), unsaved: true };
+  const set = cleanSet(record);
+  set.current = set.buildUps.findIndex(b => b.design.id === design.id);
+  set.unsaved = JSON.stringify(set.buildUps[set.current].design) !== JSON.stringify(design);
+  if (set.unsaved) set.buildUps[set.current] = { design, result: null };
+  return set;
 }
 // ---------- parts of the page ----------
 const $ = id => document.getElementById(id);
@@ -6309,11 +6659,14 @@ function settingFields(design, prefix = '') {
       s.unit,
     );
   }
+  const textInput = path =>
+    `<input id="${idOf(path)}" data-setting="${path}" maxlength="${SETTINGS[path].maxLength}" value="${escapeHtml(getPath(design, path))}" placeholder="${escapeHtml(SETTINGS[path].placeholder)}">`;
   // label, help and options replace those of the setting
   function setting(path, { label, help, options } = {}) {
     const s = SETTINGS[path],
       list = settingOptions(path, design, options),
-      control = list ? selectSetting(path, list) : numberInput(path);
+      input = s.maxLength ? textInput : numberInput,
+      control = list ? selectSetting(path, list) : input(path);
     return field(idOf(path), label ?? s.label, control, escapeHtml(help ?? textOf(s.help) ?? ''));
   }
   return { design, idOf, setting, numberInput };
@@ -6762,7 +7115,8 @@ const shownPositions = () =>
     .slice(0, SERIES_COLOURS.length);
 
 // Nothing can be drawn while the page has no width, as when it is hidden. A change of width draws the charts again.
-const canDraw = () => !!state.analysis && $('main').clientWidth > 0;
+const LEAST_WIDTH = 200; // px. Narrower only for a moment, while a browser changes the size of its window
+const canDraw = () => !!state.analysis && $('main').clientWidth >= LEAST_WIDTH;
 function drawCharts() {
   if (!canDraw()) return;
   if (state.page === 'build') drawSection();
@@ -7547,7 +7901,7 @@ function layerList(design) {
 }
 function sectionPanel({ design }) {
   return `<section>
-    ${heading(escapeHtml(design.name), escapeHtml(placeSummary(design)))}
+    ${heading(escapeHtml(design.name), escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. ')))}
     <div class="pic">
       <div>
         ${sectionFigure(state.analysis)}
@@ -7719,7 +8073,7 @@ function layerRow(design, index, resistance) {
     <button class="nm" data-action="pickMaterial" data-value="${index}">${name}<small>${facts}</small></button>
     <div class="thk">${thickness}</div>
     <div class="vt">${extra}</div>
-    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
+    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('Swap', 'pickMaterial', `Swap ${m.name}`)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
   </div>`;
 }
 
@@ -7762,8 +8116,8 @@ function buildUpPage() {
     bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
   return `<div class="wrap">
     <section>
-      ${heading('Build-up', 'List the layers from outside to room. Everything recalculates as you type.')}
-      <div class="form" style="margin-bottom:20px">${field('name', SETTINGS.name.label, `<input id="name" data-setting="name" value="${escapeHtml(design.name)}">`)}${fields.setting('element')}</div>
+      ${heading('Build-up', 'List the layers from outside to room. Swap a layer to change its material or its place. Everything recalculates as you type.')}
+      <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
       <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
       <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
@@ -7838,42 +8192,122 @@ function conditionsPage() {
     <section>${heading('Simulation')}${form(c('years'), c('startHumidity'), c('startMonth'))}</section>
   </div>`;
 }
-// ---------- saved analyses page ----------
-function savedRow({ id, name, saved, result: r }) {
-  const status = STATUSES.includes(r?.over) ? r.over : 'info',
-    number = (value, digits) => `<td class="n">${value == null ? '' : formatNumber(+value, digits)}</td>`,
-    remove =
-      state.askedToDelete === id
-        ? button('Delete for good', 'confirmDelete', { value: id })
-        : button('Delete', 'askDelete', { value: id });
+// ---------- the open set, in the menu at the top and on its own page, and the saved sets ----------
+const statusIcon = result =>
+  STATUSES.includes(result?.over) ? icon(result.over) : '<span class="ic none" role="img" aria-label="No result yet">–</span>'; // prettier-ignore
+const countText = count => (count === 1 ? '1 build-up' : `${count} build-ups`);
+const dateText = date => escapeHtml(new Date(date).toLocaleDateString('en-GB'));
+// Short name and location in the first line, what it is made of below
+function titleLines(design) {
+  const place = placeLabel(design);
+  return place
+    ? `<b>${escapeHtml(place)}</b><small>${escapeHtml(design.name)}</small>`
+    : `<b>${escapeHtml(design.name)}</b>`;
+}
+
+// ---------- menu at the top ----------
+function switcherEntry({ design, result }, index) {
+  const isCurrentOne = index === state.set.current;
+  return `<button class="entry" data-action="showBuildUp" data-value="${index}"${isCurrentOne ? ' aria-current="true"' : ''}>${statusIcon(result)}<span>${titleLines(design)}</span></button>`;
+}
+function drawSwitcher() {
+  const { set } = state,
+    others = savedSets()
+      .filter(saved => saved.id !== set.id)
+      .map(
+        ({ id, name, buildUps }) =>
+          `<button class="entry" data-action="openSet" data-value="${escapeHtml(id)}"><span><b>${escapeHtml(name)}</b><small>${countText(buildUps.length)}</small></span></button>`,
+      );
+  $('switcher').innerHTML = `${dialogTop(escapeHtml(set.name), button('Close', 'closeSwitcher'))}
+  <div class="mid">
+    ${set.buildUps.map(switcherEntry).join('')}
+    <div class="row" style="margin-top:14px">${button('Add a build-up', 'addBuildUp', { primary: true })}${button('Duplicate this one', 'duplicateBuildUp', { value: set.current })}</div>
+    ${others.length ? `<h3 class="grp">Open another set</h3>${others.join('')}` : ''}
+    <p style="margin-top:14px">${button('Manage sets', 'showSets', { link: true })}</p>
+  </div>`;
+}
+
+// ---------- question before a set with unsaved changes is left ----------
+function drawLeaving() {
+  $('leaving').innerHTML = `<div class="mid">
+    <h2>Save the changes first?</h2>
+    <p>“${escapeHtml(state.set.name)}” has changes that are not saved.</p>
+  </div>
+  <div class="bot">${button('Save and go on', 'leaveSaved', { primary: true })}${button('Go on without saving', 'leaveUnsaved')}${button('Cancel', 'cancelLeaving')}</div>`;
+}
+
+// ---------- page ----------
+const BUILD_UP_COLUMNS = ['Build-up', 'Result', '#Mould index', '#U-value', '#Timber', ''];
+function buildUpRow({ design, result: r }, title, buttons) {
+  const number = (value, digits, unit = '') =>
+    `<td class="n">${value == null ? '' : formatNumber(+value, digits) + unit}</td>`;
   return `<tr>
-    <td><button class="lnk" style="text-align:left" data-action="openSaved" data-value="${escapeHtml(id)}">${escapeHtml(name)}</button></td>
-    <td><span class="row" style="flex-wrap:nowrap">${icon(status)}<span>${escapeHtml(r?.head)}</span></span></td>
-    ${number(r?.mould, 1)}${number(r?.U, 2)}<td class="n">${r?.wood == null ? '' : formatNumber(+r.wood) + '%'}</td>
-    <td>${escapeHtml(new Date(saved).toLocaleDateString('en-GB'))}</td>
-    <td>${remove}</td>
+    <td>${title}</td>
+    <td><span class="row" style="flex-wrap:nowrap">${statusIcon(r)}<span>${escapeHtml(r?.head ?? 'Open it to calculate')}</span></span></td>
+    ${number(r?.mould, 1)}${number(r?.U, 2)}${number(r?.wood, 0, '%')}
+    <td><div class="row" style="flex-wrap:nowrap;justify-content:flex-end" aria-label="${escapeHtml(fullTitle(design))}">${buttons}</div></td>
   </tr>`;
 }
-function savedPage() {
-  const list = savedAnalyses(),
-    table = `<div class="scroll" style="margin-top:16px"><table>${tableHead(['Name', 'Result', '#Mould index', '#U-value', '#Timber', 'Saved', ''])}<tbody>${list.map(savedRow).join('')}</tbody></table></div>`,
-    empty =
-      '<p style="margin-top:16px">Nothing saved yet. Save two or three versions to compare them side by side here.</p>';
+const buildUpTable = rows =>
+  `<div class="scroll"><table class="set">${tableHead(BUILD_UP_COLUMNS)}<tbody>${rows.join('')}</tbody></table></div>`;
+function openSetTable({ buildUps, current }) {
+  const rows = buildUps.map((buildUp, index) => {
+    const title = fullTitle(buildUp.design),
+      open = `<button class="lnk entry-name" data-action="openBuildUp" data-value="${index}"${index === current ? ' aria-current="true"' : ''}>${titleLines(buildUp.design)}</button>`,
+      buttons =
+        button('Duplicate', 'duplicateBuildUp', { value: index, label: 'Duplicate ' + title }) +
+        button('Remove', 'removeBuildUp', {
+          value: index,
+          label: 'Remove ' + title,
+          disabled: buildUps.length === 1,
+        });
+    return buildUpRow(buildUp, open, buttons);
+  });
+  return buildUpTable(rows);
+}
+function savedSetEntry({ id, name, saved, buildUps }) {
+  const isAsked = state.askedToDelete === id,
+    rows = buildUps.map(({ id: buildUpId, input, result }) =>
+      buildUpRow(
+        { design: input, result },
+        titleLines(input),
+        button('Add to the open set', 'copyFromSaved', { value: `${id} ${buildUpId}` }),
+      ),
+    );
+  return `<div class="saved-set">
+    <div class="row">
+      <p><b>${escapeHtml(name)}</b><small>${countText(buildUps.length)}, saved ${dateText(saved)}</small></p>
+      ${button('Open', 'openSet', { value: id, label: 'Open ' + name })}
+      ${isAsked ? button('Delete for good', 'confirmDelete', { value: id }) : button('Delete', 'askDelete', { value: id, label: 'Delete ' + name })}
+    </div>
+    <details><summary>Show the build-ups</summary>${buildUpTable(rows)}</details>
+  </div>`;
+}
+function setsPage() {
+  const { set } = state,
+    saved = savedSets();
+  let status = 'All changes are saved.';
+  if (set.unsaved) status = 'It has changes that are not saved.';
+  else if (!savedSet(set.id)) status = 'It is not saved yet.';
   return `<div class="wrap">
     <section>
-      ${heading('Saved analyses', 'Kept in this browser on this device. Export them to move them elsewhere or to link them to a drawing.')}
-      ${row(
-        button('Save the current analysis', 'save', { primary: true }),
-        button('Save as a new copy', 'saveCopy'),
-        button('Export all', 'exportAll', { disabled: !list.length }),
-      )}
-      ${list.length ? table : empty}
+      ${heading('Open set', `Keep the walls, roofs and floors of one building together. ${status}`)}
+      <div class="form" style="margin-bottom:14px">${field('set-name', 'Name of the set', `<input id="set-name" maxlength="${MAX_SET_NAME}" value="${escapeHtml(set.name)}">`)}</div>
+      ${openSetTable(set)}
+      <div class="row" style="margin-top:16px">
+        ${button('Save set', 'save', { primary: true })}${button('Add a build-up', 'addBuildUp')}${button('Save as a new copy', 'saveCopy')}${button('Export set', 'exportSet')}${button('Start a new set', 'newSet')}
+      </div>
     </section>
     <section>
-      ${heading('Import', 'Paste an exported analysis, or choose a file.')}
-      <textarea id="import-text" rows="4" aria-label="Exported analysis text"></textarea>
+      ${heading('Saved sets', 'Kept in this browser on this device. Export them to move them elsewhere.')}
+      ${saved.map(savedSetEntry).join('') || '<p>Nothing saved yet.</p>'}
+      <div class="row" style="margin-top:16px">${button('Export all sets', 'exportAll', { disabled: !saved.length })}</div>
+    </section>
+    <section>
+      ${heading('Import', 'Paste an exported set or analysis, or choose a file. It is saved here and opened.')}
+      <textarea id="import-text" rows="4" aria-label="Exported text"></textarea>
       <div class="row" style="margin-top:10px">${button('Import text', 'importText')}<input type="file" id="import-file" accept=".json" style="width:auto" aria-label="Import a file"></div>
-      <p id="import-message" class="note"></p>
+      <p id="import-message" class="note" role="status"></p>
     </section>
   </div>`;
 }
@@ -7995,7 +8429,9 @@ function reportBody(analysis) {
     });
   return `<h3>Problem</h3>
   ${factTable([
-    ['Analysis', design.name],
+    ...(design.location ? [['Location', design.location]] : []),
+    ...(design.shortName ? [['Short name', design.shortName]] : []),
+    ['Build-up', design.name],
     ['Element', ELEMENT(design).name],
     ['Purpose', 'Moisture and mould risk assessment by transient hygrothermal simulation'],
     ['Date', today],
@@ -8132,15 +8568,30 @@ function bracketEntry(query) {
   };
   return cardGroups([entry], () => 'Fixings', card);
 }
+// Offered above the materials when a layer is swapped
+function otherLayers(design, index) {
+  const others = design.layers.map(({ id }, i) => {
+    const m = material(id, design);
+    return i === index
+      ? ''
+      : `<button data-action="swapLayers" data-value="${i}"><span class="sw" style="background:${materialColour(m)}"></span>${i + 1}. ${escapeHtml(shortName(id, design))}</button>`;
+  });
+  return `<h3 class="grp" style="margin-top:0">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
+}
+function materialPickerTitle() {
+  const { layer } = state.picker;
+  if (layer == null) return 'Choose a material';
+  return `Swap layer ${layer + 1}: ${escapeHtml(shortName(state.design.layers[layer].id, state.design))}`;
+}
 const PICKER_LISTS = {
   construction: {
-    title: 'Choose a construction',
+    title: () => 'Choose a construction',
     placeholder: 'brick, flat roof, helping hand',
     constructions: CONSTRUCTIONS,
-    list: query => constructionCards(CONSTRUCTIONS, query, 'useConstruction'),
+    list: query => constructionCards(CONSTRUCTIONS, query, state.picker.action ?? 'useConstruction'),
   },
   material: {
-    title: 'Choose a material',
+    title: materialPickerTitle,
     placeholder: 'brick, wool, membrane',
     list(query) {
       const found = allMaterials(state.design).filter(m => hasWords(`${m.name} ${m.cat}`, query));
@@ -8152,11 +8603,13 @@ const dialogTop = (title, close) => `<div class="top"><h2>${title}</h2>${close}<
 const closePickerButton = () => button('Close', 'closePicker');
 const pickerList = () => listOf('picker', PICKER_LISTS[state.picker.kind].list(state.picker.query));
 function drawPicker() {
-  const { kind, query } = state.picker,
+  const { kind, query, layer } = state.picker,
+    { design } = state,
     { title, placeholder, constructions } = PICKER_LISTS[kind],
-    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '';
-  $('picker').innerHTML = `${dialogTop(title, closePickerButton())}
-  <div class="mid">${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
+    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '',
+    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '';
+  $('picker').innerHTML = `${dialogTop(title(), closePickerButton())}
+  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
 }
 
 // ---------- form for a new material ----------
@@ -8355,8 +8808,9 @@ function weakSpotsStep(draft) {
   )}${say('Air leaks carry more moisture than diffusion', 'Gaps at sockets, downlights and loft hatches let humid room air reach cold layers. Sealing them is often the cheapest fix.')}${sealedFinish ? warn('That finish is close to a vapour barrier', 'It stops the wall drying to the room. On old solid walls, use mineral or clay paint.') : ''}`;
 }
 
-function checkStep({ design }) {
-  const c = design.conditions,
+function checkStep(draft) {
+  const { design } = draft,
+    c = design.conditions,
     weakSpot = WEAK_SPOTS.find(w => w.factor === c.weakSpot)?.name || 'Own value',
     exposure = `${ORIENTATIONS[c.orientation].name}, ${EXPOSURES[c.exposure].name.toLowerCase()}. ${DRIVING_RAIN[c.drivingRain].name}`;
   const rows = [
@@ -8375,7 +8829,12 @@ function checkStep({ design }) {
   );
   const signs = warningSigns(design).map(sign => note({ ...sign, warning: true })),
     clear = say('No obvious warning signs', 'The simulation will check it hour by hour over several years.');
-  return `<table>${rows.join('')}</table>
+  const { setting } = setupFields(draft),
+    labels = LABELS.map(label => setting(label)),
+    destination = isUntouched()
+      ? ''
+      : `<p class="note">It will be added to the open set, “${escapeHtml(state.set.name)}”.</p>`;
+  return `${form(...labels)}${destination}<table style="margin-top:18px">${rows.join('')}</table>
   ${smallSection(design, 'height:90px;margin:18px 0 8px;border-radius:4px;overflow:hidden')}
   <div class="row note" style="justify-content:space-between"><span>Outside</span><span>Room</span></div>
   ${signs.join('') || clear}`;
@@ -8442,7 +8901,7 @@ const PAGES = {
   build: { name: 'Build-up', draw: buildUpPage },
   conditions: { name: 'Conditions', draw: conditionsPage },
   library: { name: 'Library', draw: libraryPage },
-  saved: { name: 'Saved', draw: savedPage },
+  saved: { name: 'Sets', draw: setsPage },
   report: { name: 'Report and method', draw: reportPage },
 };
 // Draws the page again and puts the cursor back into the field that was in use.
@@ -8454,7 +8913,9 @@ function render() {
     .map(([key, { name }]) => `<a href="#${key}"${key === state.page ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('');
   $('main').innerHTML = PAGES[state.page].draw();
-  $('current-name').textContent = $('current-name').title = state.design.name;
+  $('current-place').textContent = placeLabel(state.design);
+  $('current-name').textContent = state.design.name;
+  $('current').title = fullTitle(state.design);
   $('undo').disabled = !state.past.length;
   $('redo').disabled = !state.future.length;
   const again = fieldId && $(fieldId);
@@ -8549,7 +9010,14 @@ let calculationTimer = 0,
   calculationNumber = 0; // a newer number means that a running calculation is out of date
 function scheduleCalculation(delay = TYPING_DELAY) {
   clearTimeout(calculationTimer);
+  calculationNumber++; // a running calculation is of an earlier design
   calculationTimer = setTimeout(calculate, delay);
+}
+function cancelCalculation() {
+  clearTimeout(calculationTimer);
+  calculationNumber++;
+  stopMain();
+  showBusy();
 }
 async function calculate() {
   const number = ++calculationNumber,
@@ -8561,8 +9029,10 @@ async function calculate() {
     showBusy('Calculating…');
     const [result] = await runJob('main', [input], p => isLatest() && showBusy('Calculating, ' + percent(p)));
     if (!isLatest()) return;
+    Object.assign(design, labelsOf(state.design)); // they can change during the calculation
     setAnalysis(analysisOf(design, input, result));
     state.studs = input.studs ? 'running' : null;
+    keepResult();
     showBusy();
     render();
     if (input.studs) await calculateStuds({ ...input, years: result.years }, isLatest);
@@ -8589,6 +9059,7 @@ async function calculateStuds(input, isLatest) {
     console.warn(error);
   }
   showBusy();
+  keepResult();
   // pages with fields are not drawn again, because the user may be typing by now
   if (['results', 'report'].includes(state.page)) render();
   else drawCharts();
@@ -8675,7 +9146,8 @@ async function checkGrid() {
 // ---------- files for the user ----------
 const APP_VERSION = $('version-number').textContent;
 const fileName = (design, ending) => {
-  const name = design.name
+  const name = [design.shortName, design.name]
+    .join(' ')
     .replace(/[^\w]+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase()
@@ -8683,7 +9155,8 @@ const fileName = (design, ending) => {
   return (name || 'analysis') + ending;
 };
 const asJson = data => JSON.stringify(data, null, 1);
-const currentRecord = () => recordOf(state.design, 'BasilWET v' + APP_VERSION);
+const APP_NAME = 'BasilWET v' + APP_VERSION;
+const currentRecord = () => recordOf(currentBuildUp(), APP_NAME);
 
 function linkDownload(name, blob) {
   const link = document.createElement('a');
@@ -8737,7 +9210,7 @@ const REPORT_STYLE =
 const reportFile = analysis => `<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>${escapeHtml(analysis.design.name)}</title>
+<title>${escapeHtml(fullTitle(analysis.design))}</title>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis)}
@@ -8775,40 +9248,62 @@ function putMaterial(design, { layer, insertAt }, id) {
 }
 
 function save() {
-  if (!isCurrent()) return notify('Wait for the calculation to finish, then save');
-  const saved = saveRecords([currentRecord()]);
+  const saved = saveOpenSet(APP_NAME);
   if (saved) showSavedTick();
-  notify(saved ? 'Saved in this browser' : 'This browser blocked saving. Use Export instead');
+  notify(saved ? 'Set saved in this browser' : 'This browser blocked saving. Use Export instead');
   if (state.page === 'saved') render();
+  return saved;
 }
 function saveCopy() {
-  if (isCurrent()) {
-    const copy = { id: newId(), name: state.design.name.replace(/ \(copy.*\)$/, '') + ' (copy)' };
-    Object.assign(state.design, copy);
-    Object.assign(state.analysis.design, copy);
-    store.set('current', state.design);
-  }
+  rememberForUndo();
+  Object.assign(state.set, {
+    id: newId(),
+    name: cleanSetName(state.set.name.replace(/ \(copy\)$/, '').slice(0, 72) + ' (copy)'),
+  });
   save();
 }
-function openSaved(id) {
-  const record = savedAnalyses().find(saved => saved.id === id);
+// Runs an action that closes the open set, once the user has decided about unsaved changes
+function leaveSet(action) {
+  if (!state.set.unsaved) return action();
+  state.afterLeaving = action;
+  drawLeaving();
+  $('leaving').showModal();
+}
+function goOnLeaving() {
+  $('leaving').close();
+  state.afterLeaving();
+}
+const closeSwitcher = () => $('switcher').close();
+function openSavedSet(id) {
+  const record = savedSet(id);
   if (!record) return;
   try {
-    replaceDesign(cleanDesign(record.input), { now: true });
+    openSet(cleanSet(record));
     showResultsFromTop();
   } catch (error) {
-    notify('This analysis cannot be opened: ' + error.message, 6000);
+    notify('This set cannot be opened: ' + error.message, 6000);
   }
 }
 function importText(text) {
-  let message;
   try {
-    const count = importAnalyses(text);
-    message = count === 1 ? 'Imported and opened.' : count + ' analyses imported. The first one is open.';
+    const sets = importSets(text, APP_NAME),
+      [first] = sets,
+      message =
+        sets.length === 1 ? `Imported “${first.name}”.` : `${sets.length} sets imported, “${first.name}” first.`;
+    render();
+    $('import-message').textContent = message + ' It is in the saved sets.';
+    leaveSet(() => {
+      openSet(first);
+      $('import-message').textContent = message + ' It is open now.';
+    });
   } catch (error) {
-    message = error.message;
+    $('import-message').textContent = error.message;
   }
-  $('import-message').textContent = message;
+}
+// To the names and layers of a build-up that was just added
+function showNewBuildUp() {
+  showPage('build');
+  scrollTo(0, 0);
 }
 
 const PLAY_INTERVAL = 110; // ms for each drawing of the year
@@ -8835,7 +9330,8 @@ function setupNext() {
     name = SETUP_STEPS[draft.step];
   if (name === 'check') {
     closeSetup();
-    replaceDesign(draft.design, { now: true });
+    if (isUntouched()) replaceDesign(draft.design, { now: true });
+    else addBuildUp(draft.design);
     return showResultsFromTop();
   }
   if (name === 'goal' || name === 'element') dropOtherConstruction(draft);
@@ -8851,13 +9347,27 @@ function closeSetup() {
 const ACTIONS = {
   // header
   openSetup() {
-    state.setup = startSetup(state.design);
+    state.setup = startSetup(state.design, nextShortName());
     drawSetup();
     $('setup').showModal();
   },
   undo,
   redo,
   save,
+  openSwitcher() {
+    drawSwitcher();
+    $('switcher').showModal();
+  },
+  closeSwitcher,
+  showBuildUp(index) {
+    closeSwitcher();
+    showBuildUp(+index);
+  },
+  showSets() {
+    closeSwitcher();
+    showPage('saved');
+    scrollTo(0, 0);
+  },
   toggleSky() {
     SKY.run(!SKY.on);
     store.set('sky', SKY.on ? 1 : 0);
@@ -8886,8 +9396,8 @@ const ACTIONS = {
   },
   testFixes,
   applyFix(index) {
-    const { id, name } = state.design;
-    replaceDesign({ ...clone(state.fixes[index].design), id, name }, { now: true });
+    const { id } = state.design;
+    replaceDesign({ ...clone(state.fixes[index].design), id, ...labelsOf(state.design) }, { now: true });
     scrollTo(0, 0);
   },
 
@@ -8902,8 +9412,12 @@ const ACTIONS = {
     $('bracket-type').scrollIntoView({ block: 'center' });
     $('bracket-type').focus({ preventScroll: true });
   },
-  moveLayerOut: index => commit(design => moveLayer(design, +index, -1)),
-  moveLayerIn: index => commit(design => moveLayer(design, +index, 1)),
+  moveLayerOut: index => commit(design => swapLayers(design, +index, +index - 1)),
+  moveLayerIn: index => commit(design => swapLayers(design, +index, +index + 1)),
+  swapLayers(index) {
+    closePicker();
+    commit(design => swapLayers(design, state.picker.layer, +index));
+  },
   removeLayer: index => commit(design => design.layers.splice(+index, 1)),
   reverseLayers: () => commit(design => design.layers.reverse()),
   setMaterial(id) {
@@ -8934,20 +9448,68 @@ const ACTIONS = {
   },
   dropWeatherFile: () => commit(design => (design.conditions.useWeatherFile = false)),
 
-  // saved analyses and files
+  // sets and files
+  openBuildUp(index) {
+    showBuildUp(+index);
+    showResultsFromTop();
+  },
+  addBuildUp() {
+    closeSwitcher();
+    openPicker({ kind: 'construction', action: 'addConstruction' });
+  },
+  addConstruction(id) {
+    closePicker();
+    addConstruction(id);
+    showNewBuildUp();
+  },
+  duplicateBuildUp(index) {
+    closeSwitcher();
+    duplicateBuildUp(+index);
+    showNewBuildUp();
+  },
+  removeBuildUp(index) {
+    removeBuildUp(+index);
+    notify('Removed from the set. Undo brings it back');
+  },
+  copyFromSaved(ids) {
+    const [setId, buildUpId] = ids.split(' '),
+      { design } = cleanBuildUp(savedSet(setId).buildUps.find(b => b.id === buildUpId));
+    addBuildUp(design);
+    notify('Added to the open set');
+  },
+  newSet: () => leaveSet(() => openPicker({ kind: 'construction', action: 'startSet' })),
+  startSet(id) {
+    const design = { ...clone(state.design), id: newId(), location: '', shortName: '' };
+    closePicker();
+    putConstruction(design, id);
+    openSet({ ...newSet(design), unsaved: true });
+    showNewBuildUp();
+  },
+  openSet(id) {
+    closeSwitcher();
+    leaveSet(() => openSavedSet(id));
+  },
+  leaveSaved() {
+    if (save()) goOnLeaving();
+    else $('leaving').close();
+  },
+  leaveUnsaved: goOnLeaving,
+  cancelLeaving: () => $('leaving').close(),
   saveCopy,
-  openSaved,
   askDelete(id) {
     state.askedToDelete = id;
     render();
   },
   confirmDelete(id) {
     deleteSaved(id);
+    if (id === state.set.id) state.set.unsaved = true;
+    store.set('set', state.set);
     state.askedToDelete = null;
     render();
   },
   importText: () => importText($('import-text').value),
-  exportAll: () => downloadJson('hygrothermal-analyses.json', savedAnalyses()),
+  exportSet: () => downloadJson(fileName(state.set, '.json'), setRecordOf(state.set, APP_NAME)),
+  exportAll: () => downloadJson('basilwet-sets.json', savedSets()),
   exportJson: () => downloadJson(fileName(state.design, '.json'), currentRecord()),
   exportCsv: () => download(fileName(state.analysis.design, '.csv'), dailyCsv(state.analysis), 'text/csv'),
   exportReport: () =>
@@ -9006,6 +9568,8 @@ document.addEventListener('change', ({ target }) => {
   if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
   else if (setting && inDialog) inSetup(draft => changeSetting(draft.design, setting, target.value));
+  else if (LABELS.includes(setting)) changeLabel(setting, target.value);
+  else if (target.id === 'set-name') renameSet(target.value);
   else if (setting) commit(design => changeSetting(design, setting, target.value));
   else if (layer) {
     const value = target.type === 'checkbox' ? target.checked : target.value;
@@ -9058,6 +9622,9 @@ $('caution').addEventListener('close', () => {
 $('caution').addEventListener('click', ({ target }) => {
   if (target === $('caution') && cautionAccepted()) $('caution').close();
 });
+$('switcher').addEventListener('click', ({ target }) => {
+  if (target === $('switcher')) $('switcher').close();
+});
 $('welcome').addEventListener('click', ({ target }) => {
   if (target.closest('button')) $('welcome').hidden = true;
 });
@@ -9085,24 +9652,29 @@ new MutationObserver(drawCharts).observe(document.documentElement, {
 });
 
 // ---------- start ----------
-onChange.push(({ now } = {}) => {
+onChange.push(({ now, labelsOnly }) => {
+  if (!labelsOnly && !state.stale) cancelCalculation(); // the results are there already
   render();
-  scheduleCalculation(now ? 0 : undefined);
+  if (state.stale && !labelsOnly) scheduleCalculation(now ? 0 : undefined);
 });
-function lastDesign(kept) {
-  const last = kept || store.get('current', null);
+function firstSet(kept) {
+  const set = kept?.set || store.get('set', null),
+    design = kept?.design || store.get('current', null); // from before version 14
   try {
-    if (last) return cleanDesign(last);
+    if (set) return cleanSet(set);
+    if (design) return setAround(cleanDesign(design));
   } catch {
-    // the stored design cannot be read, so start with the example
+    // what is stored cannot be read, so start with the example
   }
-  return newDesign(FIRST_CONSTRUCTION);
+  return newSet(newDesign(FIRST_CONSTRUCTION));
 }
 // kept: state that a Claude preview hands over when the page is replaced by a newer version
 function start(kept) {
   store.copyFormerEntries();
-  const isFirstVisit = !kept?.design && !store.get('current', null) && !store.get('seen', 0);
-  state.design = lastDesign(kept?.design);
+  adoptSingleAnalyses(APP_NAME);
+  const isUsed = kept?.set || kept?.design || store.get('set', null) || store.get('current', null),
+    isFirstVisit = !isUsed && !store.get('seen', 0);
+  state.set = firstSet(kept);
   showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {
@@ -9111,7 +9683,7 @@ function start(kept) {
   }
   $('show-caution').hidden = !store.get('cautionAccepted', 0);
   if (!cautionAccepted()) openCaution();
-  window.claude?.hot?.snapshot?.(() => ({ design: state.design }));
+  window.claude?.hot?.snapshot?.(() => ({ set: state.set }));
 
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
   SKY.start(

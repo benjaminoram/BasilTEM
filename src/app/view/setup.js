@@ -152,8 +152,9 @@ function weakSpotsStep(draft) {
   )}${say('Air leaks carry more moisture than diffusion', 'Gaps at sockets, downlights and loft hatches let humid room air reach cold layers. Sealing them is often the cheapest fix.')}${sealedFinish ? warn('That finish is close to a vapour barrier', 'It stops the wall drying to the room. On old solid walls, use mineral or clay paint.') : ''}`;
 }
 
-function checkStep({ design }) {
-  const c = design.conditions,
+function checkStep(draft) {
+  const { design } = draft,
+    c = design.conditions,
     weakSpot = WEAK_SPOTS.find(w => w.factor === c.weakSpot)?.name || 'Own value',
     exposure = `${ORIENTATIONS[c.orientation].name}, ${EXPOSURES[c.exposure].name.toLowerCase()}. ${DRIVING_RAIN[c.drivingRain].name}`;
   const rows = [
@@ -172,7 +173,12 @@ function checkStep({ design }) {
   );
   const signs = warningSigns(design).map(sign => note({ ...sign, warning: true })),
     clear = say('No obvious warning signs', 'The simulation will check it hour by hour over several years.');
-  return `<table>${rows.join('')}</table>
+  const { setting } = setupFields(draft),
+    labels = LABELS.map(label => setting(label)),
+    destination = isUntouched()
+      ? ''
+      : `<p class="note">It will be added to the open set, “${escapeHtml(state.set.name)}”.</p>`;
+  return `${form(...labels)}${destination}<table style="margin-top:18px">${rows.join('')}</table>
   ${smallSection(design, 'height:90px;margin:18px 0 8px;border-radius:4px;overflow:hidden')}
   <div class="row note" style="justify-content:space-between"><span>Outside</span><span>Room</span></div>
   ${signs.join('') || clear}`;

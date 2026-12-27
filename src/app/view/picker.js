@@ -18,15 +18,30 @@ function bracketEntry(query) {
   };
   return cardGroups([entry], () => 'Fixings', card);
 }
+// Offered above the materials when a layer is swapped
+function otherLayers(design, index) {
+  const others = design.layers.map(({ id }, i) => {
+    const m = material(id, design);
+    return i === index
+      ? ''
+      : `<button data-action="swapLayers" data-value="${i}"><span class="sw" style="background:${materialColour(m)}"></span>${i + 1}. ${escapeHtml(shortName(id, design))}</button>`;
+  });
+  return `<h3 class="grp" style="margin-top:0">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
+}
+function materialPickerTitle() {
+  const { layer } = state.picker;
+  if (layer == null) return 'Choose a material';
+  return `Swap layer ${layer + 1}: ${escapeHtml(shortName(state.design.layers[layer].id, state.design))}`;
+}
 const PICKER_LISTS = {
   construction: {
-    title: 'Choose a construction',
+    title: () => 'Choose a construction',
     placeholder: 'brick, flat roof, helping hand',
     constructions: CONSTRUCTIONS,
-    list: query => constructionCards(CONSTRUCTIONS, query, 'useConstruction'),
+    list: query => constructionCards(CONSTRUCTIONS, query, state.picker.action ?? 'useConstruction'),
   },
   material: {
-    title: 'Choose a material',
+    title: materialPickerTitle,
     placeholder: 'brick, wool, membrane',
     list(query) {
       const found = allMaterials(state.design).filter(m => hasWords(`${m.name} ${m.cat}`, query));
@@ -38,11 +53,13 @@ const dialogTop = (title, close) => `<div class="top"><h2>${title}</h2>${close}<
 const closePickerButton = () => button('Close', 'closePicker');
 const pickerList = () => listOf('picker', PICKER_LISTS[state.picker.kind].list(state.picker.query));
 function drawPicker() {
-  const { kind, query } = state.picker,
+  const { kind, query, layer } = state.picker,
+    { design } = state,
     { title, placeholder, constructions } = PICKER_LISTS[kind],
-    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '';
-  $('picker').innerHTML = `${dialogTop(title, closePickerButton())}
-  <div class="mid">${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
+    own = kind === 'material' ? button('Add your own material', 'newMaterial', { link: true }) : '',
+    swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '';
+  $('picker').innerHTML = `${dialogTop(title(), closePickerButton())}
+  <div class="mid">${swap}${searchFields({ id: 'picker', query, placeholder, constructions })}${own}${pickerList()}</div>`;
 }
 
 // ---------- form for a new material ----------

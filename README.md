@@ -13,9 +13,11 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
-- Saved analyses, JSON export and import, daily CSV results and a calculation report.
+- Sets of build-ups, such as all the walls of one building. Each build-up has a location, a short name and a build-up name. The menu in the header switches between those of the open set and opens other saved sets.
+- Layers can swap places or material on the Build-up page.
+- JSON export and import of sets and single analyses, daily CSV results and a calculation report.
 
-Everything runs in your browser. Saved analyses stay on your device unless you export them. The page font is loaded from Google Fonts.
+Everything runs in your browser. Saved sets stay on your device unless you export them. The page font is loaded from Google Fonts.
 
 ## Limits
 
@@ -34,7 +36,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 | --- | --- |
 | `src/engine/` | The calculation: weather, materials, brackets and wind posts, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
-| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), saved analyses. It never touches the page |
+| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the open set (`sets.js`), saving, export and import (`saved.js`). It never touches the page |
 | `src/app/view/` | What the pages, dialogs and charts look like |
 | `src/app/controller/` | What buttons and fields do, background calculations and downloads |
 | `src/app.css`, `head.html`, `body.html`, `logo.svg` | Styles and the frame of the page |

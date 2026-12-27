@@ -4,7 +4,7 @@ const PAGES = {
   build: { name: 'Build-up', draw: buildUpPage },
   conditions: { name: 'Conditions', draw: conditionsPage },
   library: { name: 'Library', draw: libraryPage },
-  saved: { name: 'Saved', draw: savedPage },
+  saved: { name: 'Sets', draw: setsPage },
   report: { name: 'Report and method', draw: reportPage },
 };
 // Draws the page again and puts the cursor back into the field that was in use.
@@ -16,7 +16,9 @@ function render() {
     .map(([key, { name }]) => `<a href="#${key}"${key === state.page ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('');
   $('main').innerHTML = PAGES[state.page].draw();
-  $('current-name').textContent = $('current-name').title = state.design.name;
+  $('current-place').textContent = placeLabel(state.design);
+  $('current-name').textContent = state.design.name;
+  $('current').title = fullTitle(state.design);
   $('undo').disabled = !state.past.length;
   $('redo').disabled = !state.future.length;
   const again = fieldId && $(fieldId);

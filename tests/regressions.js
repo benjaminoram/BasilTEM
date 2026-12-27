@@ -1,7 +1,7 @@
 // One browser check for each fault that has been fixed, so that it cannot come back unnoticed.
 // Usage: node tests/regressions.js [part of a check's name]
 const assert = require('assert');
-const { runBrowserChecks, current, show, type, settled, screenshot } = require('./browser.js');
+const { runBrowserChecks, current, stored, show, type, settled, screenshot } = require('./browser.js');
 
 const CHECKS = {
   // ui.js opened a bracket wall by its internal id, so it never followed the routes a person takes to find one.
@@ -107,12 +107,16 @@ const CHECKS = {
     assert.equal((await current(page)).layers[0].d, 300);
     assert.equal(await page.inputValue('#layer-0-thickness'), '300');
   },
-  async 'a copy is not started while calculating'(page) {
+  async 'a set saved while calculating gets the result afterwards'(page) {
     await show(page, 'build');
     await type(page, '#layer-0-thickness', '301');
     await show(page, 'saved');
     await page.click('[data-action=saveCopy]');
-    assert.doesNotMatch((await current(page)).name, /\(copy\)/);
+    const saved = async () => (await stored(page, 'sets'))[0];
+    assert.match((await saved()).name, /\(copy\)$/);
+    assert.equal((await saved()).buildUps[0].result, null);
+    await settled(page);
+    assert.ok((await saved()).buildUps[0].result.U > 0);
   },
   async 'site altitude of 0 m is reported as 0 m'(page) {
     await show(page, 'conditions');

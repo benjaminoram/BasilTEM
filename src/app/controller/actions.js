@@ -30,40 +30,62 @@ function putMaterial(design, { layer, insertAt }, id) {
 }
 
 function save() {
-  if (!isCurrent()) return notify('Wait for the calculation to finish, then save');
-  const saved = saveRecords([currentRecord()]);
+  const saved = saveOpenSet(APP_NAME);
   if (saved) showSavedTick();
-  notify(saved ? 'Saved in this browser' : 'This browser blocked saving. Use Export instead');
+  notify(saved ? 'Set saved in this browser' : 'This browser blocked saving. Use Export instead');
   if (state.page === 'saved') render();
+  return saved;
 }
 function saveCopy() {
-  if (isCurrent()) {
-    const copy = { id: newId(), name: state.design.name.replace(/ \(copy.*\)$/, '') + ' (copy)' };
-    Object.assign(state.design, copy);
-    Object.assign(state.analysis.design, copy);
-    store.set('current', state.design);
-  }
+  rememberForUndo();
+  Object.assign(state.set, {
+    id: newId(),
+    name: cleanSetName(state.set.name.replace(/ \(copy\)$/, '').slice(0, 72) + ' (copy)'),
+  });
   save();
 }
-function openSaved(id) {
-  const record = savedAnalyses().find(saved => saved.id === id);
+// Runs an action that closes the open set, once the user has decided about unsaved changes
+function leaveSet(action) {
+  if (!state.set.unsaved) return action();
+  state.afterLeaving = action;
+  drawLeaving();
+  $('leaving').showModal();
+}
+function goOnLeaving() {
+  $('leaving').close();
+  state.afterLeaving();
+}
+const closeSwitcher = () => $('switcher').close();
+function openSavedSet(id) {
+  const record = savedSet(id);
   if (!record) return;
   try {
-    replaceDesign(cleanDesign(record.input), { now: true });
+    openSet(cleanSet(record));
     showResultsFromTop();
   } catch (error) {
-    notify('This analysis cannot be opened: ' + error.message, 6000);
+    notify('This set cannot be opened: ' + error.message, 6000);
   }
 }
 function importText(text) {
-  let message;
   try {
-    const count = importAnalyses(text);
-    message = count === 1 ? 'Imported and opened.' : count + ' analyses imported. The first one is open.';
+    const sets = importSets(text, APP_NAME),
+      [first] = sets,
+      message =
+        sets.length === 1 ? `Imported “${first.name}”.` : `${sets.length} sets imported, “${first.name}” first.`;
+    render();
+    $('import-message').textContent = message + ' It is in the saved sets.';
+    leaveSet(() => {
+      openSet(first);
+      $('import-message').textContent = message + ' It is open now.';
+    });
   } catch (error) {
-    message = error.message;
+    $('import-message').textContent = error.message;
   }
-  $('import-message').textContent = message;
+}
+// To the names and layers of a build-up that was just added
+function showNewBuildUp() {
+  showPage('build');
+  scrollTo(0, 0);
 }
 
 const PLAY_INTERVAL = 110; // ms for each drawing of the year
@@ -90,7 +112,8 @@ function setupNext() {
     name = SETUP_STEPS[draft.step];
   if (name === 'check') {
     closeSetup();
-    replaceDesign(draft.design, { now: true });
+    if (isUntouched()) replaceDesign(draft.design, { now: true });
+    else addBuildUp(draft.design);
     return showResultsFromTop();
   }
   if (name === 'goal' || name === 'element') dropOtherConstruction(draft);
@@ -106,13 +129,27 @@ function closeSetup() {
 const ACTIONS = {
   // header
   openSetup() {
-    state.setup = startSetup(state.design);
+    state.setup = startSetup(state.design, nextShortName());
     drawSetup();
     $('setup').showModal();
   },
   undo,
   redo,
   save,
+  openSwitcher() {
+    drawSwitcher();
+    $('switcher').showModal();
+  },
+  closeSwitcher,
+  showBuildUp(index) {
+    closeSwitcher();
+    showBuildUp(+index);
+  },
+  showSets() {
+    closeSwitcher();
+    showPage('saved');
+    scrollTo(0, 0);
+  },
   toggleSky() {
     SKY.run(!SKY.on);
     store.set('sky', SKY.on ? 1 : 0);
@@ -141,8 +178,8 @@ const ACTIONS = {
   },
   testFixes,
   applyFix(index) {
-    const { id, name } = state.design;
-    replaceDesign({ ...clone(state.fixes[index].design), id, name }, { now: true });
+    const { id } = state.design;
+    replaceDesign({ ...clone(state.fixes[index].design), id, ...labelsOf(state.design) }, { now: true });
     scrollTo(0, 0);
   },
 
@@ -157,8 +194,12 @@ const ACTIONS = {
     $('bracket-type').scrollIntoView({ block: 'center' });
     $('bracket-type').focus({ preventScroll: true });
   },
-  moveLayerOut: index => commit(design => moveLayer(design, +index, -1)),
-  moveLayerIn: index => commit(design => moveLayer(design, +index, 1)),
+  moveLayerOut: index => commit(design => swapLayers(design, +index, +index - 1)),
+  moveLayerIn: index => commit(design => swapLayers(design, +index, +index + 1)),
+  swapLayers(index) {
+    closePicker();
+    commit(design => swapLayers(design, state.picker.layer, +index));
+  },
   removeLayer: index => commit(design => design.layers.splice(+index, 1)),
   reverseLayers: () => commit(design => design.layers.reverse()),
   setMaterial(id) {
@@ -189,20 +230,68 @@ const ACTIONS = {
   },
   dropWeatherFile: () => commit(design => (design.conditions.useWeatherFile = false)),
 
-  // saved analyses and files
+  // sets and files
+  openBuildUp(index) {
+    showBuildUp(+index);
+    showResultsFromTop();
+  },
+  addBuildUp() {
+    closeSwitcher();
+    openPicker({ kind: 'construction', action: 'addConstruction' });
+  },
+  addConstruction(id) {
+    closePicker();
+    addConstruction(id);
+    showNewBuildUp();
+  },
+  duplicateBuildUp(index) {
+    closeSwitcher();
+    duplicateBuildUp(+index);
+    showNewBuildUp();
+  },
+  removeBuildUp(index) {
+    removeBuildUp(+index);
+    notify('Removed from the set. Undo brings it back');
+  },
+  copyFromSaved(ids) {
+    const [setId, buildUpId] = ids.split(' '),
+      { design } = cleanBuildUp(savedSet(setId).buildUps.find(b => b.id === buildUpId));
+    addBuildUp(design);
+    notify('Added to the open set');
+  },
+  newSet: () => leaveSet(() => openPicker({ kind: 'construction', action: 'startSet' })),
+  startSet(id) {
+    const design = { ...clone(state.design), id: newId(), location: '', shortName: '' };
+    closePicker();
+    putConstruction(design, id);
+    openSet({ ...newSet(design), unsaved: true });
+    showNewBuildUp();
+  },
+  openSet(id) {
+    closeSwitcher();
+    leaveSet(() => openSavedSet(id));
+  },
+  leaveSaved() {
+    if (save()) goOnLeaving();
+    else $('leaving').close();
+  },
+  leaveUnsaved: goOnLeaving,
+  cancelLeaving: () => $('leaving').close(),
   saveCopy,
-  openSaved,
   askDelete(id) {
     state.askedToDelete = id;
     render();
   },
   confirmDelete(id) {
     deleteSaved(id);
+    if (id === state.set.id) state.set.unsaved = true;
+    store.set('set', state.set);
     state.askedToDelete = null;
     render();
   },
   importText: () => importText($('import-text').value),
-  exportAll: () => downloadJson('hygrothermal-analyses.json', savedAnalyses()),
+  exportSet: () => downloadJson(fileName(state.set, '.json'), setRecordOf(state.set, APP_NAME)),
+  exportAll: () => downloadJson('basilwet-sets.json', savedSets()),
   exportJson: () => downloadJson(fileName(state.design, '.json'), currentRecord()),
   exportCsv: () => download(fileName(state.analysis.design, '.csv'), dailyCsv(state.analysis), 'text/csv'),
   exportReport: () =>

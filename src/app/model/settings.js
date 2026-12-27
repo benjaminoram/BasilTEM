@@ -4,6 +4,7 @@
 //   default             value for a new design, or a function of the design
 //   choices             table from data.js that holds the allowed keys
 //   min, max, step      limits of a number. integer: whole numbers only. optional: may be empty (null)
+//   maxLength           text of up to this many characters. placeholder: shown while it is empty
 //   options             [value, name] pairs offered for a number. Other values within the limits are kept
 //   also                extra allowed value that is not a number
 //   optionLabel         text of one choice, if it is not just the name. groupOf: heading in the list
@@ -29,7 +30,15 @@ function useRoomClimate(design) {
 }
 
 const SETTINGS = {
-  name: { label: 'Name of this analysis', default: 'Untitled', maxLength: 120 },
+  location: {
+    label: 'Location',
+    help: 'Where it is in the building.',
+    placeholder: 'North wall, ground floor',
+    default: '',
+    maxLength: 80,
+  },
+  shortName: { label: 'Short name', help: 'As on the drawings.', placeholder: 'EW1', default: '', maxLength: 20 },
+  name: { label: 'Build-up name', help: 'What it is made of.', default: 'Untitled', maxLength: 120 },
   element: {
     label: 'Element',
     default: 'wall',
@@ -345,7 +354,7 @@ function cleanSetting(path, value, fallback) {
 // What a form field does. Text that makes no sense leaves the setting as it was.
 function changeSetting(design, path, text) {
   const s = SETTINGS[path],
-    current = path === 'name' ? s.default : getPath(design, path),
+    current = s.maxLength ? s.default : getPath(design, path),
     value = s.percent && text !== '' ? text / 100 : text;
   setPath(design, path, cleanSetting(path, value, current));
   s.effect?.(design);

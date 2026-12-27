@@ -56,7 +56,7 @@ function layerList(design) {
 }
 function sectionPanel({ design }) {
   return `<section>
-    ${heading(escapeHtml(design.name), escapeHtml(placeSummary(design)))}
+    ${heading(escapeHtml(design.name), escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. ')))}
     <div class="pic">
       <div>
         ${sectionFigure(state.analysis)}

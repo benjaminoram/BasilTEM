@@ -201,15 +201,48 @@ header .pri {
   padding-inline: 18px;
   white-space: nowrap;
 }
-#current-name {
+/* opens the menu of build-ups: short name and location, with the build-up below */
+#current {
   flex: 1;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 0;
+  background: none;
+  text-align: left;
   font-size: 15px;
   line-height: 1.3;
   font-weight: 500;
   color: #e3eef0;
+}
+#current > span {
+  overflow: hidden;
+}
+#current b,
+#current-name {
+  display: block;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+#current b {
+  color: #fff;
+  font-weight: 700;
+}
+#current b:empty {
+  display: none;
+}
+#current svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .icons {
   flex: none;
@@ -270,6 +303,7 @@ header .pri {
   transform: scale(0.9);
 }
 @media (hover: hover) {
+  #current:hover,
   .icons button:not(:disabled):hover {
     background: #ffffff1f;
   }
@@ -355,6 +389,10 @@ nav a[aria-current='page'] {
 .ic.info {
   background: var(--mut);
   color: var(--bg);
+}
+.ic.none {
+  background: var(--line);
+  color: var(--ink);
 }
 .kpi {
   display: grid;
@@ -601,6 +639,22 @@ th.n {
   padding: 0;
   min-height: 40px;
 }
+.L .ops [data-action='pickMaterial'] {
+  width: auto;
+  padding-inline: 10px;
+}
+.swap button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.swap .sw {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
 .unit {
   position: relative;
 }
@@ -655,6 +709,7 @@ dialog > .top h2 {
   font-size: 22px;
 }
 dialog > .top button {
+  flex: none;
   background: transparent;
   color: #fff;
   border-color: #ffffff66;
@@ -698,6 +753,82 @@ dialog > .bot {
   flex: none;
   width: 30px;
   height: 30px;
+}
+#switcher {
+  width: min(560px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 90px);
+  margin-top: 74px;
+  border-radius: 10px;
+}
+#leaving {
+  width: min(520px, calc(100vw - 32px));
+  height: fit-content;
+  border-radius: 10px;
+}
+#leaving h2 {
+  margin-bottom: 8px;
+}
+#leaving .bot {
+  flex-wrap: wrap;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 10px;
+  text-align: left;
+  font-weight: 400;
+}
+.entry[aria-current] {
+  background: var(--tint);
+  box-shadow: inset 4px 0 var(--acc);
+}
+.entry small,
+.entry-name small,
+.set td > small,
+.saved-set small {
+  display: block;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 400;
+}
+.entry b,
+.entry-name b,
+.saved-set b {
+  font-weight: 650;
+}
+button.entry-name {
+  padding: 0 0 0 10px;
+  text-align: left;
+  text-decoration: none;
+  min-width: 180px;
+}
+button.entry-name[aria-current] {
+  box-shadow: inset 4px 0 var(--acc);
+}
+.set {
+  min-width: 760px;
+}
+.set td {
+  vertical-align: middle;
+}
+.saved-set {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-set p {
+  flex: 1 1 130px;
+}
+.saved-set summary {
+  padding: 8px 0;
+  color: var(--link);
+  cursor: pointer;
 }
 /* the accepted notice on its way to its button in the header */
 .flying-notice {
@@ -914,7 +1045,7 @@ dialog > .bot {
   nav,
   .sky,
   #ver,
-  header button:not(#sky),
+  header button:not(#sky, #current),
   .busy {
     display: none !important;
   }

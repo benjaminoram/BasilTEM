@@ -116,8 +116,8 @@ const ADDED_INSULATION = {
 const ADDED_THICKNESS = [10, 300]; // limits, mm
 const NOTHING_ADDED = { where: 'none', type: null, thickness: 60 };
 
-const startSetup = design => ({
-  design: clone(design),
+const startSetup = (design, shortName = '') => ({
+  design: { ...clone(design), location: '', shortName },
   step: 0,
   goal: 'upgrade',
   construction: null,

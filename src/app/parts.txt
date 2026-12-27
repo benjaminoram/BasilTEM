@@ -8,6 +8,7 @@ model/fixes.js
 model/setup.js
 model/store.js
 model/state.js
+model/sets.js
 model/saved.js
 view/html.js
 view/forms.js
@@ -20,7 +21,7 @@ view/library.js
 view/results.js
 view/build-up.js
 view/conditions.js
-view/saved.js
+view/sets.js
 view/report.js
 view/picker.js
 view/setup.js

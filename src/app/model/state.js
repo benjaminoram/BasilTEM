@@ -1,10 +1,17 @@
 // ---------- state of the app ----------
 const state = {
-  design: null, // the design in use
+  set: null, // the open set of build-ups, see sets.js
+  // the design in use, which is the current build-up of the set
+  get design() {
+    return currentBuildUp().design;
+  },
+  set design(design) {
+    currentBuildUp().design = design;
+  },
   analysis: null, // last calculated { design, input, result, judgement }. Its design can be older than the one in use
   stale: true, // the design has changed since the analysis
-  past: [], // earlier designs as text, for undo
-  future: [], // undone designs, for redo
+  past: [], // earlier versions of the set as text, for undo
+  future: [], // undone versions, for redo
   studs: null, // of the analysis: null, 'running' or 'failed'. Its result is in analysis.result.studs
   weatherFile: null, // hourly year from the user's own file
   fixes: null, // null, 'running' or [{ title, why, analysis }]
@@ -16,26 +23,39 @@ const state = {
   filmDay: 0, // position in result.film shown in the section
   position: 0, // index of the assessed position shown in the charts
   chosenPosition: null, // the position that the user chose, to find it again after a recalculation
-  askedToDelete: null, // id of the saved analysis whose delete button was pressed once
+  askedToDelete: null, // id of the saved set whose delete button was pressed once
   library: { section: 'constructions', query: '' },
   mouldCalculator: { temperature: 16, humidity: 88, mouldClass: 1 },
   setup: null, // draft of the guided setup while it is open, see setup.js
-  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt }
+  picker: null, // open library dialog: { kind: 'construction' or 'material', query, layer or insertAt, action }
+  afterLeaving: null, // what to do once the user has decided about the unsaved changes of the open set
 };
 const UNDO_STEPS = 60;
 const onChange = []; // functions of the controller that run after every edit
 
-function designChanged(options) {
-  store.set('current', state.design);
-  Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+// Stores the open set and draws it again.
+// options.other: another build-up is shown than before. now: recalculate without delay. labelsOnly: nothing to recalculate
+function showChange(options = {}) {
+  store.set('set', state.set);
+  if (!options.labelsOnly) Object.assign(state, { fixes: null, gridCheck: null, studs: null, stale: true });
+  if (options.other) {
+    const kept = keptAnalysis();
+    state.analysis = null;
+    if (kept) setAnalysis(kept);
+  }
   onChange.forEach(run => run(options));
 }
 function rememberForUndo() {
-  state.past.push(JSON.stringify(state.design));
+  state.past.push(JSON.stringify(state.set));
   if (state.past.length > UNDO_STEPS) state.past.shift();
   state.future = [];
 }
-// Every edit goes through here. change(design) edits the design in place. options.now: recalculate without delay
+function designChanged(options) {
+  state.set.unsaved = true;
+  currentBuildUp().result = null;
+  showChange(options);
+}
+// Every edit of a design goes through here. change(design) edits it in place
 function commit(change, options) {
   rememberForUndo();
   change(state.design);
@@ -46,18 +66,29 @@ function replaceDesign(design, options) {
   state.design = design;
   designChanged(options);
 }
+function changeLabel(label, text) {
+  rememberForUndo();
+  changeSetting(state.design, label, text);
+  if (state.analysis) Object.assign(state.analysis.design, labelsOf(state.design));
+  state.set.unsaved = true;
+  showChange({ labelsOnly: true });
+}
+// Each step holds the whole set, so it also brings back a set or a build-up that was left or removed
 function moveThroughHistory(from, to) {
   if (!from.length) return;
-  to.push(JSON.stringify(state.design));
-  state.design = JSON.parse(from.pop());
-  designChanged();
+  const { id } = state.design;
+  keepAnalysis();
+  to.push(JSON.stringify(state.set));
+  state.set = JSON.parse(from.pop());
+  state.set.unsaved = true;
+  showChange({ other: state.design.id !== id });
 }
 const undo = () => moveThroughHistory(state.past, state.future);
 const redo = () => moveThroughHistory(state.future, state.past);
 
 // ---------- assessed position shown in the charts ----------
 const positionKey = ({ kind, left, right }, design) =>
-  [design.id, kind, design.layers[left]?.id, design.layers[right]?.id].join('|');
+  [design.id, design.preset, kind, design.layers[left]?.id, design.layers[right]?.id].join('|');
 function choosePosition(index) {
   const { result, design } = state.analysis;
   state.position = index;

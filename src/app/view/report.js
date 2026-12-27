@@ -116,7 +116,9 @@ function reportBody(analysis) {
     });
   return `<h3>Problem</h3>
   ${factTable([
-    ['Analysis', design.name],
+    ...(design.location ? [['Location', design.location]] : []),
+    ...(design.shortName ? [['Short name', design.shortName]] : []),
+    ['Build-up', design.name],
     ['Element', ELEMENT(design).name],
     ['Purpose', 'Moisture and mould risk assessment by transient hygrothermal simulation'],
     ['Date', today],

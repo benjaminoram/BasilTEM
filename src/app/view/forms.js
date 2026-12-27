@@ -33,11 +33,14 @@ function settingFields(design, prefix = '') {
       s.unit,
     );
   }
+  const textInput = path =>
+    `<input id="${idOf(path)}" data-setting="${path}" maxlength="${SETTINGS[path].maxLength}" value="${escapeHtml(getPath(design, path))}" placeholder="${escapeHtml(SETTINGS[path].placeholder)}">`;
   // label, help and options replace those of the setting
   function setting(path, { label, help, options } = {}) {
     const s = SETTINGS[path],
       list = settingOptions(path, design, options),
-      control = list ? selectSetting(path, list) : numberInput(path);
+      input = s.maxLength ? textInput : numberInput,
+      control = list ? selectSetting(path, list) : input(path);
     return field(idOf(path), label ?? s.label, control, escapeHtml(help ?? textOf(s.help) ?? ''));
   }
   return { design, idOf, setting, numberInput };

@@ -7,6 +7,7 @@ const { MATERIALS, CONSTRUCTIONS, SETTINGS, newDesign, cleanDesign, changeSettin
 const version1 = require('./data/version-1.json');
 const numberSettings = Object.keys(SETTINGS).filter(path => SETTINGS[path].max != null);
 
+const designs = set => set.buildUps.map(b => b.design);
 const CHECKS = {
   'materials make physical sense'() {
     for (const m of Object.values(MATERIALS)) {
@@ -116,28 +117,86 @@ const CHECKS = {
     assert.equal(design.bracket.type, 'none');
     assert.equal(design.post.type, 'none');
   },
-  'import and export keep the design, and hostile files are refused'() {
-    app.state.design = newDesign('w_hh_conc');
-    const record = app.recordOf(app.state.design, 'test');
-    assert.equal(app.importAnalyses(JSON.stringify([record, version1])), 2);
-    assert.deepEqual(app.state.design, record.input);
+  'import and export keep sets and designs, and hostile files are refused'() {
+    app.state.set = app.newSet(newDesign('w_hh_conc'), 'House');
+    app.addConstruction('w_solid9');
+    const set = app.setRecordOf(app.state.set, 'test'),
+      single = app.recordOf({ design: newDesign('w_solid13'), result: null }, 'test'),
+      sets = app.importSets(JSON.stringify([set, single, version1]), 'test');
     assert.deepEqual(
-      app
-        .savedAnalyses()
-        .map(saved => saved.id)
-        .sort(),
-      [record.id, version1.id].sort(),
+      sets.map(({ name, buildUps }) => [name, buildUps.length]),
+      [
+        ['House (imported)', 2],
+        ['Imported build-ups', 2],
+      ],
     );
-    const refuse = (text, message) => assert.throws(() => app.importAnalyses(text), message);
+    assert.deepEqual(designs(sets[0]), designs(app.state.set));
+    assert.deepEqual(designs(sets[1])[0], single.input);
+    assert.equal(sets[1].buildUps[1].result.mould, version1.result.mould);
+    assert.equal(app.savedSets().length, 2);
+    const twice = app.cleanSet({ buildUps: [single, single] });
+    assert.notEqual(...designs(twice).map(d => d.id));
+    const refuse = (text, message) => assert.throws(() => app.importSets(text), message);
     refuse('{"layers": [', /not complete/);
     refuse('[]', /not an analysis/);
     refuse('null', /not an analysis/);
+    refuse('{"buildUps":[]}', /not a set/);
+    refuse('{"buildUps":[null]}', /not an analysis/);
     refuse('{"el":"wall"}', /not an analysis/);
     refuse('{"el":"constructor","layers":[]}', /not an analysis/);
     refuse('{"el":"wall","layers":[{"id":"<img src=x onerror=alert(1)>"}]}', /Unknown material/);
   },
+  'build-ups are added, copied, renamed and removed, and undo brings them back'() {
+    app.state.set = app.newSet(newDesign('w_solid9'), 'House');
+    const { state } = app,
+      names = () => state.set.buildUps.map(b => b.design.shortName);
+    state.design.conditions.climate = 'Oslo';
+    app.changeLabel('shortName', 'EW09');
+    app.changeLabel('location', 'North');
+    assert.equal(app.fullTitle(state.design), 'EW09 · North · ' + state.design.name);
+    app.addConstruction('w_cav_block');
+    assert.deepEqual([state.design.conditions.climate, state.design.location, names()], ['Oslo', '', ['EW09', 'EW10']]);
+    app.duplicateBuildUp(0);
+    assert.deepEqual([names(), state.set.current], [['EW09', 'EW11', 'EW10'], 1]);
+    assert.equal(new Set(designs(state.set).map(d => d.id)).size, 3);
+    app.showBuildUp(0);
+    app.removeBuildUp(0);
+    assert.deepEqual([names(), state.set.current], [['EW11', 'EW10'], 0]);
+    app.undo();
+    assert.deepEqual([names(), state.design.shortName], [['EW09', 'EW11', 'EW10'], 'EW09']);
+    app.changeLabel('location', '');
+    assert.equal(state.design.location, '');
+  },
+  'another construction keeps the id, location and short name'() {
+    app.state.set = app.newSet({ ...newDesign('w_solid9'), location: 'North', shortName: 'EW1' });
+    const { id } = app.state.design;
+    app.commit(design => app.putConstruction(design, 'w_cav_block'));
+    const { location, shortName, preset, id: after } = app.state.design;
+    assert.deepEqual([after, location, shortName, preset], [id, 'North', 'EW1', 'w_cav_block']);
+  },
+  'layers swap places with their thickness'() {
+    const design = newDesign('w_cav_block'),
+      before = app.clone(design.layers),
+      last = before.length - 1;
+    app.swapLayers(design, 0, last);
+    assert.deepEqual([design.layers[0], design.layers[last]], [before[last], before[0]]);
+    assert.deepEqual(design.layers.slice(1, -1), before.slice(1, -1));
+  },
+  'analyses saved before version 14 become a set, once'() {
+    app.store.set('sets', null);
+    app.store.set('saved', [version1, { broken: true }]);
+    app.adoptSingleAnalyses('test');
+    app.adoptSingleAnalyses('test');
+    const [set, ...others] = app.savedSets();
+    assert.deepEqual([set.name, set.buildUps.length, others.length], ['Earlier analyses', 1, 0]);
+    const design = cleanDesign(version1.input);
+    assert.deepEqual([app.setAround(design).id, app.setAround(design).unsaved], [set.id, false]);
+    design.layers[0].d += 1;
+    const open = app.setAround(design);
+    assert.deepEqual([open.buildUps[0].design, open.unsaved], [design, true]);
+  },
   'undo and redo'() {
-    app.state.design = newDesign('w_solid9');
+    app.state.set = app.newSet(newDesign('w_solid9'));
     const thickness = () => app.state.design.layers[0].d,
       before = thickness();
     app.commit(design => app.changeLayer(design, 0, 'd', '300'));

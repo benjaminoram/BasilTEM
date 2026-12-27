@@ -128,7 +128,11 @@ function versionsOf(design) {
 const calculationKey = design =>
   JSON.stringify({ ...design, id: 0, preset: 0, ...Object.fromEntries(LABELS.map(label => [label, 0])) });
 
-// Calculated versions by key: { analysis, studs: null, 'waiting' or 'failed' } or { error }. Those out of use are dropped.
+// Calculated versions by key: { analysis, worst, tested, studs } or { error }. Those out of use are dropped.
+//   analysis   of the condition with the worst outcome
+//   worst      name of that condition
+//   tested     { count, passed }: how many conditions, and in how many of them there is nothing to warn about
+//   studs      null, 'waiting' or 'failed'. The check along the studs is slow, so it is done in the worst condition only
 let calculated = { weatherFile: null, results: new Map() };
 function resultOf({ key }) {
   if (calculated.weatherFile !== state.weatherFile) calculated = { weatherFile: state.weatherFile, results: new Map() };
@@ -140,12 +144,36 @@ function dropUnusedResults(versions) {
 }
 const canCalculate = design => !design.layers.every(l => material(l.id, design).mem);
 
-// Versions with results first, the lowest risk at the top. A tie goes to the lower U-value.
+// The outcome of a version from its calculated cases, see cases.js. Only the worst analysis is kept, to save memory
+function outcomeOf(cases) {
+  const worst = worstCase(cases);
+  return {
+    analysis: worst.analysis,
+    worst: caseName(worst),
+    tested: { count: cases.length, passed: cases.filter(c => c.analysis.judgement.status === 'ok').length },
+    studs: worst.analysis.input.studs ? 'waiting' : null,
+  };
+}
+// The same for the design in use, from results that are there already. The worst condition is chosen without the studs, as
+// for the other versions
+function outcomeOfCurrent() {
+  if (!isCurrent()) return null;
+  const plain = state.cases.map(c => {
+      const { design, input, result } = c.analysis;
+      return { ...c, analysis: analysisOf(design, input, result.studs ? withoutStuds(result) : result) };
+    }),
+    outcome = outcomeOf(plain),
+    { analysis } = state.cases[plain.indexOf(worstCase(plain))];
+  return analysis.result.studs ? { ...outcome, analysis, studs: null } : outcome;
+}
+// Versions with results first, by verdict, then by risk, then by heat loss
 function rankVersions(versions) {
   const ranked = versions.map(version => {
-    const analysis = resultOf(version)?.analysis,
-      score = analysis ? Math.round(analysis.judgement.score * 20) : Infinity; // smaller differences mean nothing
-    return { version, score, U: analysis?.result.U ?? 0 };
-  });
-  return ranked.sort((a, b) => (a.score === b.score ? a.U - b.U : a.score < b.score ? -1 : 1)).map(r => r.version);
+      const analysis = resultOf(version)?.analysis;
+      if (!analysis) return { version, keys: [9, 0, 0] };
+      const { status, score } = analysis.judgement;
+      return { version, keys: [SEVERITY[status], Math.round(score * 20), analysis.result.U] }; // smaller differences of the score mean nothing
+    }),
+    compare = (a, b) => a.map((key, i) => key - b[i]).find(Boolean) || 0;
+  return ranked.sort((a, b) => compare(a.keys, b.keys)).map(r => r.version);
 }

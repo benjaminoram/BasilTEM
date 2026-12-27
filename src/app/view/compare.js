@@ -57,7 +57,7 @@ function optionsPanel(design) {
 const VERSION_FIGURES = [
   ['Mould index', ({ judgement }) => formatNumber(judgement.mouldIndex, 1)],
   ['U-value, W/m²K', ({ result }) => formatNumber(result.U, 2)],
-  ['Dew-point water, g/m²', ({ result }) => formatNumber(result.monthly.peak * 1000)],
+  ['Months with condensation', analysis => String(condensationOf(analysis).shown.likelyMonths)],
   ['Wettest timber', ({ judgement: { timberMoisture: t } }) => (t == null ? '' : formatNumber(t) + '%')],
   ['Total, mm', ({ design }) => formatNumber(totalThickness(design))],
 ];
@@ -67,7 +67,7 @@ const colourOf = version => SERIES_COLOURS[version.index + 1];
 function versionRow(version, { best, warmest, design, figures }) {
   const { option, index } = version,
     outcome = resultOf(version),
-    { analysis, studs, error } = outcome || {},
+    { analysis, studs, error, worst, tested } = outcome || {},
     isCurrent = index < 0,
     tags = [isCurrent && 'Now', version === best && 'Lowest risk', version === warmest && 'Lowest heat loss']
       .filter(Boolean)
@@ -77,7 +77,9 @@ function versionRow(version, { best, warmest, design, figures }) {
   if (analysis) state = analysis.judgement.headline;
   if (studs === 'waiting') state += `. Still to check along the ${studName(version.design)}s`;
   if (studs === 'failed') state += `. The check along the ${studName(version.design)}s stopped`;
-  const title = `<div class="version-name">${analysis ? icon(analysis.judgement.status) : '<span class="ic none">–</span>'}<span><b>${escapeHtml(optionName(option, design))}</b> ${tags}<small>${escapeHtml(state)}</small></span></div>`,
+  const passes = tested && `passes in ${tested.passed} of ${tested.count} conditions`,
+    conditions = tested?.count > 1 ? `${analysis.input.studs ? `Between the ${studName(design)}s it ${passes}` : capitalise(passes)}. Worst: ${worst}.` : ''; // prettier-ignore
+  const title = `<div class="version-name">${analysis ? icon(analysis.judgement.status) : '<span class="ic none">–</span>'}<span><b>${escapeHtml(optionName(option, design))}</b> ${tags}<small>${escapeHtml(state)}</small>${conditions && `<small>${escapeHtml(conditions)}</small>`}</span></div>`,
     cells = figures.map(
       ([label, textOf]) => `<td class="n" data-label="${label}">${analysis ? textOf(analysis) || '–' : ''}</td>`,
     ),
@@ -107,7 +109,7 @@ function comparisonResults() {
     versions = versionsOf(design),
     { running, progress } = state.comparison;
   if (versions.length < 2)
-    return '<p class="note">Add at least one material above. Each version then gets the full simulation with the climate, room and other layers of this build-up.</p>';
+    return '<p class="note">Add at least one material above. Each version then gets the full simulation, with everything else in this build-up as it is.</p>';
   const finished = versions.filter(v => resultOf(v)?.analysis),
     missing = versions.filter(v => !resultOf(v)),
     ranked = rankVersions(versions),
@@ -127,6 +129,12 @@ function comparisonResults() {
   return `${run}
     ${finished.length ? `<table class="versions">${tableHead(['Version', ...figures.map(([label]) => '#' + label), ''])}<tbody>${ranked.map(v => versionRow(v, { best, warmest, design, figures })).join('')}</tbody></table>${comparisonChart(finished)}` : ''}`;
 }
+function testedText(design) {
+  const cases = casesOf(design),
+    studs = design.layers.some(l => l.bridged) && hasStuds(design);
+  if (cases.length < 2) return placeSummary(cases[0].design);
+  return `Each version is tested in ${cases.length} conditions, and its figures are those of the worst. Choose the climate, directions and room on the Conditions page.${studs ? ` The check along the ${studName(design)}s is slow, so it is made in the worst condition only.` : ''}`;
+}
 function comparePage() {
   const { design } = state;
   if (!design.layers.length)
@@ -137,7 +145,7 @@ function comparePage() {
       ${optionsPanel(design)}
     </section>
     <section>
-      ${heading('Results', placeSummary(design))}
+      ${heading('Results', testedText(design))}
       <div id="comparison">${comparisonResults()}</div>
     </section>
   </div>`;

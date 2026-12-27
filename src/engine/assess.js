@@ -82,18 +82,48 @@ function interfaceTraits(layers, left, right, behindCavity) {
   );
   return { mouldClass, info, side: behindCavity ? 'right' : B ? interfaceSide(A, B) : undefined };
 }
-// Follows temperature, humidity and mould at one place. The place collects the daily series and the highest index.
+// Monthly means over the final year for n cells. add() takes the sums of a day over its 24 hours: temperature and humidity of
+// the cells, and optionally the means of the air. means(): by calendar month { T and p (vapour pressure, Pa) of each cell, air }
+function monthlyProfile(n, startMonth) {
+  let months;
+  const reset = () => (months = DIM.map(() => ({ days: 0, T: new Float64Array(n), p: new Float64Array(n), air: {} })));
+  reset();
+  return {
+    reset,
+    add(day, sumT, sumF, air = {}) {
+      const date = (MON0[startMonth] + day) % 365,
+        month = months[MON0.findLastIndex(first => first <= date)];
+      month.days++;
+      for (let c = 0; c < n; c++) {
+        const t = sumT[c] / 24;
+        month.T[c] += t;
+        month.p[c] += (sumF[c] / 24) * psat(t);
+      }
+      for (const key in air) month.air[key] = (month.air[key] || 0) + air[key];
+    },
+    means: () =>
+      months.map(({ days, T, p, air }) => ({
+        T: Array.from(T, x => x / days),
+        p: Array.from(p, x => x / days),
+        air: Object.fromEntries(Object.entries(air).map(([key, x]) => [key, x / days])),
+      })),
+  };
+}
+// Follows temperature, humidity and mould at one place. The place collects the daily series, with the hours of condensation
+// in each day (wet), and the highest index.
 function recorder(place) {
-  Object.assign(place, { max: 0, maxFinalYear: 0, M: [], T: [], RH: [] });
+  Object.assign(place, { max: 0, maxFinalYear: 0, M: [], T: [], RH: [], wet: [] });
   const mould = { M: 0, dry: 0 };
   let sumT = 0,
-    sumRH = 0;
+    sumRH = 0,
+    wet = 0;
   return {
     place,
     hour(t, rh) {
       mouldStep(mould, t, rh * 100, VTT[place.mouldClass]);
       sumT += t;
       sumRH += rh;
+      if (rh >= SATURATED) wet++;
       place.max = Math.max(place.max, mould.M);
       place.maxFinalYear = Math.max(place.maxFinalYear, mould.M);
     },
@@ -101,7 +131,8 @@ function recorder(place) {
       place.T.push(sumT / 24);
       place.RH.push((sumRH / 24) * 100);
       place.M.push(mould.M);
-      sumT = sumRH = 0;
+      place.wet.push(wet);
+      sumT = sumRH = wet = 0;
     },
     startYear() {
       place.maxFinalYear = 0;
@@ -283,6 +314,7 @@ function assess(design, onProgress) {
   const layerWater = layers.map(() => []),
     totalWater = [],
     film = [], // every fifth day of the final year: the whole section, for the drawing
+    byMonth = monthlyProfile(n, startMonth),
     room = { T: [], RH: [] },
     outdoor = { T: [], RH: [] };
   // sums over the current day
@@ -347,6 +379,12 @@ function assess(design, onProgress) {
       const mean = (a, digits) => Array.from(a, x => +(x / 24).toFixed(digits));
       film.push({ day: day % 365, T: mean(dayT, 2), f: mean(dayF, 4), ...air });
     }
+    byMonth.add(day, dayT, dayF, {
+      Ti: air.Ti,
+      pi: air.pi * psat(air.Ti),
+      Te: air.Te,
+      pe: air.pe * psat(air.Te),
+    });
     room.T.push(air.Ti);
     room.RH.push(air.pi * 100);
     outdoor.T.push(air.Te);
@@ -358,6 +396,7 @@ function assess(design, onProgress) {
   // figures for the final year start afresh each year, because any year may turn out to be the last
   function startYear() {
     film.length = 0;
+    byMonth.reset();
     frost.reset();
     recorders.forEach(p => p.startYear());
     timber.forEach(q => (q.max = q.decayDays = 0));
@@ -397,6 +436,7 @@ function assess(design, onProgress) {
     layerWater,
     totalWater,
     film,
+    byMonth: byMonth.means(),
     cells: mesh.cells,
     spans: mesh.spans,
     vented,

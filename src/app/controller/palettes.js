@@ -43,6 +43,7 @@ const PALETTE_ACTIONS = {
     $('palette-layers').querySelector('.palette-body').innerHTML = layersBody(state.analysis.design);
     $('palette-layers').querySelector(`[data-value="${index}"][data-action=pickLayer]`).focus({ preventScroll: true });
     drawSection();
+    drawMonths();
   },
 };
 // A palette is dragged by its title bar, with a mouse or pen on a wide screen

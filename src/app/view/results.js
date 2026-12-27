@@ -14,7 +14,7 @@ function placeSummary(design) {
     ...weather,
     !element.outside && 'Facing ' + ORIENTATIONS[c.orientation].name.toLowerCase(),
     isOutdoorWall(design) && DRIVING_RAIN[c.drivingRain].name,
-    ROOMS[c.room].name,
+    ROOMS[c.room].name + (isHighLoad(design) ? ', with a high moisture load' : ''),
   ]
     .filter(Boolean)
     .map(text => text + '.')
@@ -22,9 +22,16 @@ function placeSummary(design) {
 }
 function resultBody({ design, result, judgement: j }) {
   const surface = result.positions.find(p => p.kind === 'surface'),
-    waiting = state.studs === 'running';
+    waiting = isChecking(),
+    { cases } = state,
+    shown = shownCase(),
+    isWorst = shown === worstCase(cases),
+    tested =
+      cases.length > 1
+        ? `<p class="tested">${isWorst ? `Worst of ${cases.length} conditions tested` : 'Not the worst of the conditions tested'}: ${escapeHtml(caseName(shown))}.</p>`
+        : '';
   return `<div class="st">${icon(j.status)}${STATUS_WORDS[j.status]}${waiting ? ' so far' : ''}</div>
-    <p class="headline">${escapeHtml(j.headline)}</p><p class="detail">${escapeHtml(j.detail)}${waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : ''}</p>
+    <p class="headline">${escapeHtml(j.headline)}</p>${tested}<p class="detail">${escapeHtml(j.detail)}${waiting ? ` The ${studName(design)}s are still being checked, so this can change.` : ''}</p>
     <div class="kpi">${figure(formatNumber(j.mouldIndex, 1), 'Mould index, 0 to 6')}${figure(formatNumber(result.U, 2), 'U-value, W/m²K')}${
       j.timberMoisture == null
         ? figure(formatNumber(Math.max(...finalYear(surface.RH))) + '%', 'Peak humidity, room surface')
@@ -70,7 +77,7 @@ function chartViews({ design, input, result }) {
       'Growth zone',
       `<p class="chart-note" id="chart-growth-text"></p>${positions}<div id="chart-growth"></div>`,
     ],
-    humidity: ['Humidity', say('Outside is at the top, the room at the bottom. Tap a date to show it in the section.') + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
+    humidity: ['Humidity', say('Outside is at the top, the room at the bottom. Tap a date to show it in the drawing.') + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
     water: ['Water', say('Water held in the construction. A level or falling yearly cycle is healthy.') + '<div id="chart-water"></div>'], // prettier-ignore
     ...(result.timber.length && {
       timber: ['Timber', say('Wettest 10 mm of the timber, by mass.') + chartKey(result.timber.map((t, i) => [SERIES_COLOURS[i], escapeHtml(capitalise(timberName(t, design)))])) + '<div id="chart-timber"></div>'], // prettier-ignore
@@ -92,12 +99,13 @@ function fixesPanel() {
   const { fixes, analysis } = state,
     { judgement, design, result, input } = analysis,
     plain = result.studs ? judge(withoutStuds(result), design, input) : judgement,
-    passes = judgement.status === 'ok';
+    passes = judgement.status === 'ok',
+    cases = state.cases.length > 1 ? ' This is tested in the conditions shown.' : '';
   if (!fixes)
     return (
       heading(
         passes ? 'Could it be better still?' : 'What would help',
-        'Runs the full simulation on several changes to this build-up and ranks them.',
+        'Runs the full simulation on several changes to this build-up and ranks them.' + cases,
       ) + button('Test improvements', 'testFixes', { primary: !passes })
     );
   if (fixes === 'running') return heading('What would help', 'Testing each change…');
@@ -107,7 +115,7 @@ function fixesPanel() {
     (fix, i) =>
       `<tr><td><b>${escapeHtml(fix.title)}</b><br><span class="note">${escapeHtml(fix.why)}</span></td>${cells(fix.analysis)}<td>${button('Use this', 'applyFix', { value: i })}</td></tr>`,
   );
-  return `${heading('What would help', `Each change was simulated on its own against the current design. Best first.${input.studs ? ` This compares the area between the ${studName(design)}s. Use a change to check along them too.` : ''}`)}
+  return `${heading('What would help', `Each change was simulated on its own against the current design. Best first.${cases}${input.studs ? ` This compares the area between the ${studName(design)}s. Use a change to check along them too.` : ''}`)}
   <div class="scroll"><table>
     <thead><tr><th>Change</th><th class="n">Mould index</th><th class="n">U-value</th><th>Result</th><th></th></tr></thead>
     <tbody><tr><td><b>Current design</b></td>${cells({ judgement: plain, result })}<td></td></tr>${rows.join('')}</tbody>
@@ -115,8 +123,11 @@ function fixesPanel() {
 }
 
 const drawingPanel = analysis => {
-  const { design } = analysis;
-  return `<div class="drawing" id="drawing"><h2>${escapeHtml(design.name)}</h2><p>${escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. '))}</p>${sectionFigure(analysis)}</div>`;
+  const { design } = analysis,
+    view = (name, text) => button(text, 'showDrawing', { value: name, pressed: state.drawing === name });
+  return `<div class="drawing" id="drawing"><h2>${escapeHtml(design.name)}</h2><p>${escapeHtml([placeLabel(design), placeSummary(design)].filter(Boolean).join('. '))}</p>${casesTable()}
+    <div class="views" role="group" aria-label="What the drawing shows">${view('months', 'Twelve months')}${view('day', 'Day by day')}</div>
+    ${state.drawing === 'months' ? monthsFigure(analysis) : sectionFigure(analysis)}</div>`;
 };
 function resultsPage() {
   const { analysis } = state;

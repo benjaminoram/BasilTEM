@@ -40,7 +40,8 @@ const names = [
     'repeatOption',
     'matchThickness',
   ],
-  ...['withOption', 'versionsOf', 'rankVersions', 'NO_LAYER', 'MAX_OPTIONS'],
+  ...['withOption', 'outcomeOf', 'versionsOf', 'rankVersions', 'NO_LAYER', 'MAX_OPTIONS'],
+  ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],
 ];
 module.exports = new Function(
   'localStorage',

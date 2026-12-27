@@ -1,6 +1,4 @@
 // ---------- comparing materials for one layer ----------
-const MAX_WORKERS = 3; // calculations side by side. More would run a phone out of memory
-const workerCount = () => clamp((navigator.hardwareConcurrency || 2) - 1, 1, MAX_WORKERS);
 let comparisonNumber = 0; // a newer number ends the run before it
 let comparedBuildUp = null; // id of the build-up whose comparison was started last
 const comparisonStops = new Set(); // end the calculations that are running
@@ -17,82 +15,107 @@ function stopComparison() {
   comparisonStops.clear();
   state.comparison.running = false;
 }
-// The next thing to calculate for the comparison as it is now: the plain area of every version first, then along the studs
-function nextTask(design, busy) {
-  const versions = versionsOf(design).filter(v => !busy.has(v.key)),
-    plain = versions.find(v => !resultOf(v));
-  if (plain) return { ...plain, kind: 'plain' };
-  const studs = versions.find(v => resultOf(v).studs === 'waiting');
-  return studs && { ...studs, kind: 'studs' };
-}
-// The results of the design in use are there already in most cases
-function takeCurrentResult(versions) {
-  const [current] = versions,
-    { analysis, stale, studs } = state;
-  if (stale || studs || !analysis || resultOf(current) || calculationKey(analysis.design) !== current.key) return;
-  calculated.results.set(current.key, { analysis, studs: null });
-}
 const runComparisonJob = (kind, input, onProgress) =>
   runJob(kind, [input], onProgress, stop => comparisonStops.add(stop));
-async function calculateVersion({ design, key, kind }, results, onProgress) {
-  try {
-    if (kind === 'plain') {
-      if (!canCalculate(design)) throw Error('it needs a layer that is not a membrane');
-      const input = engineInput(design, state.weatherFile),
-        [result] = await runComparisonJob('side', input, onProgress);
-      results.set(key, { analysis: analysisOf(design, input, result), studs: input.studs ? 'waiting' : null });
-    } else {
-      const { input, result } = results.get(key).analysis,
-        [studs] = await runComparisonJob('side studs', { ...input, years: result.years }, onProgress);
-      results.set(key, { analysis: analysisOf(design, input, withStuds(result, studs)), studs: null });
-    }
-  } catch (error) {
-    if (kind === 'plain') results.set(key, { error: error.message });
-    else results.get(key).studs = 'failed';
-  }
-}
+
+// Calculates what is missing, several at a time: every condition of each version first, then along the studs in the worst.
+// What to do next is looked up in the comparison as it is by then, so that options can be changed in the meantime.
 async function runComparison() {
   stopComparison();
   const number = ++comparisonNumber,
     { id } = state.design,
-    busy = new Map(), // share done of what is being calculated, by key
+    started = new Map(), // by key, for versions without an outcome: { waiting, done, cases }
+    checking = new Set(), // keys of the versions whose studs are being checked
+    shares = new Map(), // part done of each running job
+    running = new Set(), // promises of the running jobs
     isWanted = () => number === comparisonNumber && state.design.id === id;
   comparedBuildUp = id;
   Object.assign(state.comparison, { running: true, progress: 'Starting…' });
-  takeCurrentResult(versionsOf(state.design));
   dropUnusedResults(versionsOf(state.design));
-  const { results } = calculated;
+  const [current] = versionsOf(state.design),
+    known = !resultOf(current) && outcomeOfCurrent(),
+    { results } = calculated;
+  if (known) results.set(current.key, known);
 
+  async function calculateCase(version, c, report) {
+    const progress = started.get(version.key);
+    try {
+      if (!canCalculate(c.design)) throw Error('it needs a layer that is not a membrane');
+      const input = engineInput(c.design, state.weatherFile),
+        [result] = await runComparisonJob('side', input, report);
+      c.analysis = analysisOf(c.design, input, result);
+      progress.done++;
+      if (progress.done === progress.cases.length) results.set(version.key, outcomeOf(progress.cases));
+    } catch (error) {
+      progress.waiting = [];
+      results.set(version.key, { error: error.message });
+    }
+  }
+  async function checkStuds({ key }, report) {
+    const outcome = results.get(key),
+      { design, input, result } = outcome.analysis;
+    try {
+      const [studs] = await runComparisonJob('side studs', { ...input, years: result.years }, report);
+      results.set(key, { ...outcome, analysis: analysisOf(design, input, withStuds(result, studs)), studs: null });
+    } catch (error) {
+      results.set(key, { ...outcome, studs: 'failed' });
+      console.warn(error);
+    }
+  }
+  function nextJob() {
+    const versions = versionsOf(state.design);
+    for (const version of versions) {
+      if (resultOf(version)) continue;
+      if (!started.has(version.key)) {
+        const cases = casesOf(version.design);
+        started.set(version.key, { cases, waiting: [...cases], done: 0 });
+      }
+      const next = started.get(version.key).waiting.shift();
+      if (next) return report => calculateCase(version, next, report);
+    }
+    const version = versions.find(v => resultOf(v)?.studs === 'waiting' && !checking.has(v.key));
+    if (!version) return null;
+    checking.add(version.key);
+    return report => checkStuds(version, report);
+  }
   function showProgress() {
     if (!isWanted()) return;
     const versions = versionsOf(state.design),
-      outcomes = versions.map(resultOf),
-      plainDone = outcomes.filter(Boolean).length,
-      share = [...busy.values()].reduce((a, b) => a + b, 0),
-      withStudChecks = outcomes.filter(o => o?.analysis?.input.studs),
-      studsDone = withStudChecks.filter(o => o.studs !== 'waiting').length;
+      share = [...shares.values()].reduce((a, b) => a + b, 0),
+      each = casesOf(state.design).length,
+      done = versions.reduce((sum, v) => sum + (resultOf(v) ? each : (started.get(v.key)?.done ?? 0)), 0),
+      withStudChecks = versions.map(resultOf).filter(o => o?.analysis?.input.studs),
+      checked = withStudChecks.filter(o => o.studs !== 'waiting').length,
+      total = versions.length * each;
     state.comparison.progress =
-      plainDone < versions.length
-        ? `Calculating ${versions.length} versions, ${percent((plainDone + share) / versions.length)}`
-        : `Checking along the studs, ${percent((studsDone + share) / withStudChecks.length)}`;
+      done < total
+        ? `Calculating ${versions.length} versions${each > 1 ? ` in ${each} conditions` : ''}, ${percent(Math.min(1, (done + share) / total))}`
+        : `Checking along the ${studName(state.design)}s, ${percent(Math.min(1, (checked + share) / withStudChecks.length))}`;
     const line = $('comparison')?.querySelector('.row span');
     if (line) line.textContent = state.comparison.progress;
   }
-  async function work() {
-    for (let task; isWanted() && (task = nextTask(state.design, busy));) {
-      const { key } = task;
-      busy.set(key, 0);
+  async function start(job) {
+    shares.set(job, 0);
+    const finished = results.size;
+    await job(share => {
+      shares.set(job, share);
       showProgress();
-      await calculateVersion(task, results, share => {
-        busy.set(key, share);
-        showProgress();
-      });
-      busy.delete(key);
-      if (isWanted()) showComparison();
-    }
+    });
+    shares.delete(job);
+    if (!isWanted()) return;
+    if (results.size !== finished || checking.size) showComparison();
+    else showProgress();
   }
+
   showComparison();
-  await Promise.all(Array.from({ length: workerCount() }, work));
+  while (isWanted()) {
+    const job = running.size < workerCount() && nextJob();
+    if (job) {
+      const promise = start(job).then(() => running.delete(promise));
+      running.add(promise);
+    } else if (running.size) await Promise.race(running);
+    else break;
+  }
   if (number !== comparisonNumber) return;
   state.comparison.running = false;
   showComparison();

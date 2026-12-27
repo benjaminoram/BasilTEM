@@ -106,8 +106,21 @@ function studSimulationFacts({ design, result: { studs } }) {
     ],
   ];
 }
+// Every condition tested, with the condensation in the worst place of each
+function caseRows(cases) {
+  return cases.map(c => {
+    const { shown } = condensationOf(c.analysis),
+      { judgement } = c.analysis,
+      { worst, likely, likelyMonths } = shown,
+      months = likelyMonths ? monthRanges(likely) : 'None';
+    return `<tr><td>${escapeHtml(capitalise(caseName(c)))}${c === shownCase() ? ' (reported below)' : ''}</td><td>${REPORT_STATUS[judgement.status]}${isPending(c) ? ', studs not yet checked' : ''}</td>${numberCells([formatNumber(judgement.mouldIndex, 1), formatNumber(worst.total)])}<td>${escapeHtml(months)}</td><td>${worst.total ? escapeHtml(placeTitle(worst.position, c.design)) : ''}</td></tr>`;
+  });
+}
+const casesReport = cases => `<h3>Conditions tested</h3>
+  ${scrollTable(['Condition', 'Verdict', '#Mould index', '#Condensation, hours a year', 'Months where it is likely', 'Worst place'], caseRows(cases))}
+  <p class="note">Hours of the final year in which the air at the worst place is saturated (99.5% humidity or more). Likely means ${LIKELY_HOURS} hours or more in a month.</p>`;
 // The report itself, also used for the downloaded file
-function reportBody(analysis) {
+function reportBody(analysis, cases) {
   const { design, result, judgement } = analysis,
     today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
     bridges = BRIDGES.flatMap(bridge => {
@@ -123,7 +136,8 @@ function reportBody(analysis) {
     ['Purpose', 'Moisture and mould risk assessment by transient hygrothermal simulation'],
     ['Date', today],
   ])}
-  <h3>Result</h3>
+  ${casesReport(cases)}
+  <h3>Result${cases.length > 1 ? `, ${escapeHtml(caseName(shownCase()))}` : ''}</h3>
   <p><b>${escapeHtml(judgement.headline)}.</b> ${escapeHtml(judgement.detail)}</p>
   ${factTable(judgement.checks.map(c => [`${REPORT_STATUS[c.status]}: ${c.title}`, `${c.value}. ${c.text}`]))}
   <h3>Construction and material data, outside to room</h3>
@@ -223,7 +237,7 @@ function reportPage() {
         button('Export analysis (.json)', 'exportJson'),
         button('Copy export text', 'copyExport'),
       )}
-      ${reportBody(state.analysis)}
+      ${reportBody(state.analysis, state.cases)}
     </section>
     ${calculationChecks()}
     <section class="rep">${heading('How it follows BS EN 15026:2023')}<table>${clauses.join('')}</table></section>

@@ -1,7 +1,11 @@
 // ---------- calculations in the background ----------
 // The engine runs in a Web Worker made from the text of its own script, so that the page stays responsive.
 let workerUrl = null;
-let stopMain = () => {}; // ends the calculation of the design in use, if one is running
+const mainStops = new Set(); // each ends a running calculation of the design in use
+function stopMain() {
+  mainStops.forEach(stop => stop());
+  mainStops.clear();
+}
 
 // Runs inside the worker, where HX is the engine
 function workerMain() {
@@ -23,8 +27,8 @@ function newWorker() {
   return new Worker(workerUrl);
 }
 const isStudJob = kind => kind.endsWith('studs');
-// kind: 'main' or 'studs' for the design in use, which replace the calculation before them, 'benchmark', 'side' or
-// 'side studs'. onStart gets the function that ends the calculation
+// kind: 'main' or 'studs' for the design in use, which stopMain() ends, 'benchmark', 'side' or 'side studs'.
+// onStart gets the function that ends the calculation
 function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
   let worker;
   try {
@@ -32,15 +36,17 @@ function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
   } catch {
     // no workers here, such as in some previews: calculate in the page
     const run = isStudJob(kind) ? HX.assessStuds : HX.assess;
-    return Promise.resolve().then(() => (kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i))));
+    return new Promise(resolve => setTimeout(resolve)).then(() =>
+      kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i)),
+    );
   }
   return new Promise((resolve, reject) => {
-    const stop = () => worker.terminate();
+    const stop = () => {
+      worker.terminate();
+      mainStops.delete(stop);
+    };
     onStart(stop);
-    if (kind === 'main' || kind === 'studs') {
-      stopMain();
-      stopMain = stop;
-    }
+    if (kind === 'main' || kind === 'studs') mainStops.add(stop);
     worker.onmessage = ({ data: { progress, results, error } }) => {
       if (progress != null) return onProgress(progress);
       stop();
@@ -71,47 +77,104 @@ function cancelCalculation() {
   stopMain();
   showBusy();
 }
+const MOST_WORKERS = 4;
+const workerCount = () => clamp((navigator.hardwareConcurrency || 2) - 1, 1, MOST_WORKERS);
+// Runs one job for each case, several at a time, in the given order. run(case, report progress from 0 to 1)
+async function forEachCase(cases, run, onProgress) {
+  const waiting = [...cases],
+    shares = new Map();
+  const work = async () => {
+    while (waiting.length) {
+      const next = waiting.shift(),
+        report = share => {
+          shares.set(next, share);
+          onProgress([...shares.values()].reduce((a, b) => a + b, 0) / cases.length);
+        };
+      await run(next, report);
+      report(1);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(workerCount(), cases.length) }, work));
+}
+const ofCases = cases => (cases.length > 1 ? ` ${cases.length} conditions` : '');
+
 async function calculate() {
+  stopMain();
   const number = ++calculationNumber,
     isLatest = () => number === calculationNumber,
     design = clone(state.design);
   if (design.layers.every(l => material(l.id, design).mem)) return showBusy('Add at least one layer to calculate');
   try {
-    const input = engineInput(design, state.weatherFile);
-    showBusy('Calculating…');
-    const [result] = await runJob('main', [input], p => isLatest() && showBusy('Calculating, ' + percent(p)));
+    const cases = casesOf(design),
+      busy = share => isLatest() && showBusy(`Calculating${ofCases(cases)}, ${percent(share)}`);
+    showBusy(`Calculating${ofCases(cases)}…`);
+    await forEachCase(
+      cases,
+      async (c, report) => {
+        const input = engineInput(c.design, state.weatherFile),
+          [result] = await runJob('main', [input], report);
+        c.analysis = analysisOf(c.design, input, result);
+      },
+      busy,
+    );
     if (!isLatest()) return;
-    Object.assign(design, labelsOf(state.design)); // they can change during the calculation
-    setAnalysis(analysisOf(design, input, result));
-    state.studs = input.studs ? 'running' : null;
+    for (const c of cases) {
+      Object.assign(c.design, labelsOf(state.design)); // they can change during the calculation
+      if (c.analysis.input.studs) c.studs = 'waiting';
+    }
+    setCases(cases);
     keepResult();
     showBusy();
     render();
-    if (input.studs) await calculateStuds({ ...input, years: result.years }, isLatest);
+    if (isChecking()) await calculateStuds(cases, isLatest);
   } catch (error) {
-    if (isLatest()) showBusy('The calculation stopped: ' + error.message);
+    if (!isLatest()) return;
+    stopMain();
+    calculationNumber++;
+    showBusy('The calculation stopped: ' + error.message);
   }
 }
 
-// The section across a stud takes several times as long as the plain area, so it follows once those results are shown.
-async function calculateStuds(input, isLatest) {
-  const isWanted = () => isLatest() && state.studs === 'running',
-    name = studName(state.analysis.design);
-  showBusy(`Checking along the ${name}s…`);
-  try {
-    const [studs] = await runJob('studs', [input], p => {
-      if (isWanted()) showBusy(`Checking along the ${name}s, ${percent(p)}`);
-    });
-    if (!isWanted()) return;
-    addStuds(studs);
-    state.studs = null;
-  } catch (error) {
-    if (!isWanted()) return;
-    state.studs = 'failed';
-    console.warn(error);
-  }
+// The section across a stud takes several times as long as the plain area, so it follows once those results are shown,
+// starting with the case on the page and then the worst.
+async function calculateStuds(cases, isLatest) {
+  const name = studName(cases[0].design),
+    busy = share =>
+      isLatest() &&
+      showBusy(`Checking along the ${name}s in${ofCases(cases) || ' these conditions'}, ${percent(share)}`),
+    order = byRisk(cases).sort((a, b) => (b.id === state.shownCase) - (a.id === state.shownCase));
+  busy(0);
+  await forEachCase(
+    order,
+    async (c, report) => {
+      if (!isLatest()) return;
+      c.studs = 'running';
+      const { input, result } = c.analysis;
+      try {
+        const [studs] = await runJob('studs', [{ ...input, years: result.years }], report);
+        if (!isLatest()) return;
+        addStuds(c, studs);
+        c.studs = null;
+      } catch (error) {
+        if (!isLatest()) return;
+        c.studs = 'failed';
+        console.warn(error);
+      }
+      // the case on the page stays until all are checked, so that it does not change while it is read
+      if (isChecking()) {
+        if (c.id === state.shownCase) showCase(c.id);
+        showStudResults();
+      }
+    },
+    busy,
+  );
+  if (!isLatest()) return;
+  setCases(cases);
   showBusy();
   keepResult();
+  showStudResults();
+}
+function showStudResults() {
   // pages with fields are not drawn again, because the user may be typing by now
   if (['results', 'report'].includes(state.page)) render();
   else drawCharts();

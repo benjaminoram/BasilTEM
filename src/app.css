@@ -1375,6 +1375,94 @@ table,
   color: var(--mut);
 }
 
+/* the conditions tested, and the twelve months */
+.cases {
+  margin-bottom: 14px;
+}
+.cases table {
+  table-layout: fixed;
+  max-width: 640px;
+  margin-top: 6px;
+}
+.cases th,
+.cases td {
+  border: 0;
+  padding: 2px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+.cases thead th {
+  text-align: center;
+}
+.cases button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  padding: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.cases button em {
+  position: absolute;
+  top: -7px;
+  right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 650;
+}
+.cases button[aria-pressed='true'],
+.views button[aria-pressed='true'] {
+  border-color: var(--pick);
+  background: color-mix(in srgb, var(--pick) 18%, var(--bg));
+  font-weight: 650;
+}
+.views {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.key i.ring {
+  width: 16px;
+  height: 16px;
+  border: 4px solid var(--bad);
+  border-radius: 50%;
+}
+.months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.months button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: 5px 6px;
+  text-align: left;
+  font-size: 13px;
+}
+.months button b {
+  font-weight: 650;
+}
+.months button span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.months button i {
+  grid-column: 1/-1;
+  font-style: normal;
+}
+.tested {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
 /* the other pages: each part is a palette */
 main > .wrap {
   max-width: 1240px;
@@ -1809,6 +1897,27 @@ button.entry-name[aria-current] {
   }
   body {
     background: none;
+  }
+}
+@media (max-width: 760px) {
+  .months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .months button {
+    padding: 4px;
+  }
+  .cases button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 54px;
+  }
+  .cases th small {
+    display: block;
+    font-size: 11px;
+  }
+  .cases tbody th {
+    width: 62px;
   }
 }
 

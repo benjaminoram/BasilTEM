@@ -24,6 +24,11 @@ async function openPalette(page, id) {
   const tab = page.locator(`#dock [data-value=${id}]`);
   if ((await tab.isVisible()) && (await tab.getAttribute('aria-pressed')) === 'false') await tab.click();
 }
+// The large drawing of one day on the results page, in place of the twelve months
+async function showDays(page) {
+  await press(page, 'showDrawing', 'day');
+  await page.waitForSelector('#section-drawing svg');
+}
 async function type(page, field, value) {
   await page.fill(field, value);
   await page.press(field, 'Tab');
@@ -31,7 +36,7 @@ async function type(page, field, value) {
 // Waits until the calculation is done
 async function settled(page) {
   await page.waitForTimeout(500); // longer than the delay before a recalculation starts
-  await page.waitForFunction(() => document.querySelector('#busy').style.display === 'none', null, { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector('#busy').style.display === 'none', null, { timeout: 240000 });
 }
 const screenshot = (page, name, options) =>
   page.screenshot({ path: path.join(__dirname, 'shots', name + '.png'), ...options });
@@ -78,6 +83,7 @@ module.exports = {
   show,
   press,
   openPalette,
+  showDays,
   type,
   settled,
   screenshot,

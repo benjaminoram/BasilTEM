@@ -109,8 +109,7 @@ function steelStudU(inside, studs, Rse, Rsi) {
   return (steelStudResults[key] = solveSection(xs, ys, K, Rse, Rsi).flow / xs[xs.length - 1]);
 }
 
-const SATURATED = 0.995, // humidity that counts as condensation
-  BESIDE = 3; // columns next to the stud, about 20 mm, in which held water is reported
+const BESIDE = 3; // columns next to the stud, about 20 mm, in which held water is reported
 
 // Simulates the section hour by hour under the same conditions as assess(). design.years must be a number.
 // Returns null without studs, otherwise
@@ -120,6 +119,8 @@ const SATURATED = 0.995, // humidity that counts as condensation
 //   profile   side of the stud from outside to room: { depth, max, maxFinalYear, peakRH (daily), saturatedHours }
 //   timber    { moisture daily, max, decayDays } of the stud, or null for steel
 //   water     most water held in the insulation beside the stud, kg/m2 by day
+//   wettest   the point of its side with the most hours of condensation, like the places
+//   byMonth   see monthlyProfile()
 //   film      every fifth day of the final year: { day, T, f } of every cell, by rows
 //   section   { widths, studColumns, rows: [{ dx, x, layer }], stud: 1 for each cell of a stud }
 function assessStuds(design, onProgress) {
@@ -231,6 +232,7 @@ function assessStuds(design, onProgress) {
     dayF = new Float64Array(n),
     timber = stud.wood ? { moisture: [], max: 0, decayDays: 0 } : null,
     water = [],
+    byMonth = monthlyProfile(n, startMonth),
     film = [];
   // the 10 mm of timber next to the insulation, which gets wettest
   const strip = [];
@@ -265,11 +267,13 @@ function assessStuds(design, onProgress) {
     }
     water.push(most);
     if (day % 5 === 0) film.push({ day: day % 365, T: Float32Array.from(dayT, t => t / 24), f: Float32Array.from(dayF, x => x / 24) }); // prettier-ignore
+    byMonth.add(day, dayT, dayF);
     dayT.fill(0);
     dayF.fill(0);
   }
   function startYear() {
     film.length = 0;
+    byMonth.reset();
     points.forEach(p => {
       p.startYear();
       p.saturated = 0;
@@ -305,12 +309,15 @@ function assessStuds(design, onProgress) {
     peakOf = p => p.place.RH.slice(-365).reduce((a, b) => Math.max(a, b)),
     concern = p => p.place.maxFinalYear * 1000 + p.place.max * 100 + peakOf(p) / 10 + p.saturated / 1e4,
     worst = face.reduce((a, p) => (concern(p) > concern(a) ? p : a)),
+    wettest = face.reduce((a, p) => (p.saturated > a.saturated ? p : a), worst),
     result = p => ({ ...p.place, saturatedHours: p.saturated, ...(p.depth == null ? {} : { depth: p.depth }) });
   return {
     startMonth,
     years: design.years,
     steel,
     places: [worst, ...places].map(result),
+    wettest: result(wettest),
+    byMonth: byMonth.means(),
     profile: face.map(p => ({
       depth: p.depth,
       max: p.place.max,

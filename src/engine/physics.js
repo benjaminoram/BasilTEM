@@ -19,5 +19,6 @@ const dewPoint = p => {
   const x = Math.log(p / 610.5);
   return p >= 610.5 ? (237.3 * x) / (17.269 - x) : (265.5 * x) / (21.875 - x);
 };
+const SATURATED = 0.995; // humidity that counts as condensation
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const sum = a => a.reduce((s, x) => s + x, 0);

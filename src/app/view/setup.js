@@ -102,7 +102,8 @@ function placeStep(draft) {
   return (
     form(
       c('climate'),
-      ELEMENT(design).outside ? '' : c('orientation', { help: direction }),
+      hasDirection(design) ? c('directions') : '',
+      hasDirection(design) && design.conditions.directions === 'one' ? c('orientation', { help: direction }) : '',
       wall ? c('exposure') + c('drivingRain', { label: 'Driving rain on this wall' }) : '',
       c('designYear', { help: 'The cold design year is the safe choice for heated buildings.' }),
       c('altitude', { help: 'Optional.' }),
@@ -115,7 +116,7 @@ function roomStep(draft) {
       'Investigating a real home?',
       'Choose “My household, from daily habits”. It estimates humidity from people, washing and ventilation, so you can see which habit matters.',
     );
-  return `${form(fields.setting('conditions.room'))}${roomClimateFields(fields)}${draft.goal === 'damp' ? household : ''}${say('Why it matters', 'Room air holds the moisture that condenses on cold surfaces. A family gives off roughly 5 to 12 litres a day.')}`;
+  return `${form(fields.setting('conditions.room'), fields.setting('conditions.moistureLoads'))}${roomClimateFields(fields)}${draft.goal === 'damp' ? household : ''}${say('Why it matters', 'Room air holds the moisture that condenses on cold surfaces. A family gives off roughly 5 to 12 litres a day.')}`;
 }
 const SHORT_RAIN_LEAK = [
   [0, 'None'],
@@ -157,7 +158,7 @@ function checkStep(draft) {
   const { design } = draft,
     c = design.conditions,
     weakSpot = WEAK_SPOTS.find(w => w.factor === c.weakSpot)?.name || 'Own value',
-    exposure = `${ORIENTATIONS[c.orientation].name}, ${EXPOSURES[c.exposure].name.toLowerCase()}. ${DRIVING_RAIN[c.drivingRain].name}`;
+    exposure = `${directionsText(design)}, ${EXPOSURES[c.exposure].name.toLowerCase()}. ${DRIVING_RAIN[c.drivingRain].name}`;
   const rows = [
     ['Element', ELEMENT(design).name, 'element'],
     ['Construction', design.name, 'construction'],
@@ -165,7 +166,7 @@ function checkStep(draft) {
     ...(hasStuds(design) ? [[capitalise(studName(design)) + 's', studSummary(design), 'construction']] : []),
     ['Place', `${c.climate}, ${lowerFirst(DESIGN_YEARS[c.designYear].name)}`, 'place'],
     ...(isOutdoorWall(design) ? [['Exposure', exposure, 'place']] : []),
-    ['Room', ROOMS[c.room].name, 'room'],
+    ['Room', `${ROOMS[c.room].name}. ${loadsText(design)}`, 'room'],
     ['Weak spot', weakSpot, 'weakSpots'],
     ['Airtightness', AIRTIGHTNESS[c.airtightness]?.name || `q50 = ${c.airtightness}`, 'weakSpots'],
   ].map(

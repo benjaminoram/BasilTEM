@@ -4,9 +4,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const browser = require('./browser.js');
-const { DESKTOP, PHONE, stored, current, show, press, openPalette, type, settled, screenshot } = browser;
+const { DESKTOP, PHONE, stored, current, show, press, openPalette, showDays, type, settled, screenshot } = browser;
 
-const PAGES = ['results', 'build', 'conditions', 'library', 'saved', 'report'];
+const PAGES = ['results', 'build', 'compare', 'conditions', 'library', 'saved', 'report'];
 const DEVICES = { desktop: DESKTOP, phone: PHONE };
 const VERSION = fs.readFileSync(path.join(__dirname, '../VERSION'), 'utf8').split(' ')[0];
 
@@ -39,6 +39,13 @@ async function roundTrip(page) {
   await press(page, 'importText');
   assert.equal(await page.innerText('#import-message'), `Imported “${record.name} (imported)”. It is open now.`);
   return current(page);
+}
+
+// Checks along the studs take long, so those with many recalculations test one condition
+async function onlyOneCondition(page) {
+  await show(page, 'conditions');
+  await page.selectOption('#directions', 'one');
+  await page.selectOption('#moistureLoads', 'normal');
 }
 
 // A preset with brackets, an own value, saving and the guided setup
@@ -190,11 +197,12 @@ async function chimneyStack(open, device) {
 // A preset with steel studs, other studs, saving, and the guided setup
 async function studs(open, device) {
   const page = await openWithoutWelcome(open, device);
+  await onlyOneCondition(page);
   await show(page, 'library');
   await press(page, 'useConstruction', 'w_iwi_mwn');
   await page.waitForSelector('#palette-result >> text=so far', { timeout: 30000 }); // the plain area comes first
   await openPalette(page, 'studs');
-  await page.waitForSelector('#stud-map canvas', { timeout: 120000 });
+  await page.waitForSelector('#stud-map canvas', { timeout: 240000 });
   await settled(page);
   await assertFits(page, 'results page');
   await page.locator('#stud-map').scrollIntoViewIfNeeded();
@@ -204,6 +212,7 @@ async function studs(open, device) {
   assert.ok(await page.isVisible('h3 >> text=Mould along the studs'));
   assert.ok(await page.isVisible('text=Moisture in the timber studs'));
   await openPalette(page, 'studs');
+  await showDays(page);
   const label = await page.innerText('#stud-day-label');
   await page.locator('#stud-day').fill('30');
   assert.notEqual(await page.innerText('#stud-day-label'), label);
@@ -228,7 +237,7 @@ async function studs(open, device) {
   assert.equal((await stored(page, 'sets'))[0].buildUps[0].result, null);
   await settled(page);
   await page.waitForFunction(() => !/Checking|Calculating/.test(document.querySelector('#busy').textContent), null, {
-    timeout: 120000,
+    timeout: 240000,
   });
   assert.match(await drawing(), /400 mm.*Beside a steel stud, °C/);
   // text that is being typed when the studs are done is kept
@@ -238,12 +247,12 @@ async function studs(open, device) {
   );
   await page.locator('#stud-spacing').fill('400');
   await page.waitForFunction(() => /Beside a/.test(document.querySelector('#section-drawing').textContent), null, {
-    timeout: 120000,
+    timeout: 240000,
   });
   assert.equal(await page.inputValue('#stud-spacing'), '400');
   await page.press('#stud-spacing', 'Tab');
   await page.waitForTimeout(600);
-  await page.waitForFunction(() => document.querySelector('#busy').style.display === 'none', null, { timeout: 120000 });
+  await page.waitForFunction(() => document.querySelector('#busy').style.display === 'none', null, { timeout: 240000 });
   await show(page, 'report');
   await screenshot(page, `studs-report-${device}`, { fullPage: true });
   assert.match(await page.innerText('.rep'), /Light steel C-section, 50 mm wide of 1.6 mm steel, 400 mm apart/);
@@ -265,6 +274,81 @@ async function studs(open, device) {
   await screenshot(page, `studs-setup-${device}`);
   await next(page, 4);
   assert.ok(await page.isVisible('#setup >> text=400 mm apart'));
+}
+
+// Materials for one layer side by side, with the same figures as when each is the build-up in use
+const compared = page =>
+  page
+    .waitForSelector('#comparison .versions, #comparison p')
+    .then(() => page.waitForSelector('[data-action=stopComparison]', { state: 'detached', timeout: 240000 }));
+const figuresOf = (page, name) =>
+  page.evaluate(wanted => {
+    const row = [...document.querySelectorAll('.versions tbody tr')].find(tr => tr.querySelector('b').textContent.startsWith(wanted)); // prettier-ignore
+    return Object.fromEntries([...row.querySelectorAll('td.n')].map(td => [td.dataset.label, td.textContent]));
+  }, name);
+async function compareMaterials(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'build');
+  await page.click('.ops [data-action=pickMaterial][data-value="3"]');
+  await press(page, 'compareFrom', '3');
+  assert.equal(await page.getAttribute('[data-action=compareLayer][data-value="3"]', 'aria-pressed'), 'true');
+  await press(page, 'pickOptions');
+  await page.fill('#picker-search', 'pir');
+  await press(page, 'toggleOption', 'pir_f');
+  await page.fill('#picker-search', 'calcium');
+  await press(page, 'toggleOption', 'casi');
+  await screenshot(page, `compare-picker-${device}`);
+  await press(page, 'addPicked');
+  await press(page, 'repeatOption', '1');
+  await type(page, '#option-2-thickness', '30');
+  await press(page, 'addOption', 'none');
+  await press(page, 'runComparison');
+  await compared(page);
+  assert.equal(await page.locator('.versions tbody tr').count(), 5);
+  await assertFits(page, 'compare page');
+  await screenshot(page, `compare-${device}`, { fullPage: true });
+  await press(page, 'showComparisonChart', 'humidity');
+  assert.ok(await page.isVisible('#chart-comparison svg'));
+
+  // one more option needs only its own calculation
+  await type(page, '#option-2-thickness', '40');
+  assert.equal(await page.innerText('[data-action=runComparison]'), 'Calculate the rest');
+  await press(page, 'runComparison');
+  await compared(page);
+  const row = await figuresOf(page, 'PIR board');
+  assert.match(await page.innerText('.versions'), /of 8 conditions/);
+  await press(page, 'addOptionToSet', '0');
+  assert.equal((await stored(page, 'set')).buildUps.length, 2);
+  await press(page, 'useOption', '0');
+  assert.equal((await current(page)).layers[3].id, 'pir_f');
+  await settled(page);
+  assert.equal(await page.locator('[data-action=runComparison]').count(), 0, 'known results are lost');
+  await show(page, 'results');
+  const [mould, U] = await page.locator('#palette-result .kpi b').allInnerTexts();
+  assert.deepEqual([row['Mould index'], row['U-value, W/m²K']], [mould, U]);
+  await page.click('#undo');
+  await show(page, 'compare');
+  assert.ok(await page.isVisible('.versions >> text=PIR board'));
+  await settled(page);
+}
+// The check along the studs follows the plain area
+async function compareStuds(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await onlyOneCondition(page);
+  await show(page, 'library');
+  await press(page, 'useConstruction', 'w_iwi_mwn');
+  await show(page, 'compare');
+  await press(page, 'pickOptions');
+  await press(page, 'toggleOption', 'wf_flex');
+  await press(page, 'addPicked');
+  await press(page, 'runComparison');
+  await page.waitForSelector('.versions >> text=Still to check along the studs', { timeout: 60000 });
+  await press(page, 'stopComparison');
+  await press(page, 'runComparison');
+  await compared(page);
+  assert.equal(await page.locator('.versions >> text=Still to check').count(), 0);
+  assert.match(await page.innerText('.versions'), /studs meet/);
+  await screenshot(page, `compare-studs-${device}`, { fullPage: true });
 }
 
 // Share of the weather background on which white text has a contrast below 4.5 to 1
@@ -423,7 +507,7 @@ async function palettes(open, device) {
   await assertFits(page, 'results page');
   await screenshot(page, `palettes-charts-${device}`);
   await openPalette(page, 'layers');
-  const drawing = () => page.locator('#section-drawing svg').innerHTML(),
+  const drawing = () => page.locator('#months button:nth-child(2) svg').innerHTML(),
     plain = await drawing();
   await press(page, 'pickLayer', '1');
   assert.notEqual(await drawing(), plain);
@@ -433,7 +517,81 @@ async function palettes(open, device) {
   return page;
 }
 
+// The conditions tested, and the graphs of the twelve months
+async function monthsAndCases(open, device) {
+  const page = await openWithoutWelcome(open, device),
+    cases = page.locator('[data-action=chooseCase]'),
+    rings = () => page.locator('#months .condenses').count(),
+    pressed = () => page.locator('[data-action=chooseCase][aria-pressed=true]').getAttribute('data-value');
+  await show(page, 'library');
+  await press(page, 'useConstruction', 'w_new_part');
+  await settled(page);
+  assert.equal(await cases.count(), 8);
+  assert.equal(await page.locator('#months svg').count(), 12);
+  assert.equal(await page.locator('.cases em').count(), 1);
+  assert.match(await page.innerText('#palette-result'), /Worst of 8 conditions tested/);
+  const likely = +(await page.innerText('#drawing')).match(/likely in (\d+) months/)[1];
+  assert.equal(await rings(), likely);
+  await assertFits(page, 'results page');
+  await screenshot(page, `months-${device}`, { fullPage: true });
+  const worst = await pressed();
+  await press(page, 'chooseCase', 'S-normal');
+  assert.equal(await pressed(), 'S-normal');
+  assert.match(await page.innerText('#palette-result'), /Not the worst[^]*facing south, normal/);
+  assert.ok((await rings()) < likely);
+  await press(page, 'chooseCase', worst);
+  assert.equal(await rings(), likely);
+
+  await press(page, 'showMonth', '0');
+  assert.match(await page.innerText('#film-day-label'), /Jan$/);
+  await press(page, 'showDrawing', 'months');
+  await show(page, 'report');
+  assert.match(await page.innerText('.rep'), /Facing west, high indoor moisture/);
+  await assertFits(page, 'report page');
+
+  await show(page, 'conditions');
+  assert.equal(await page.locator('#orientation').count(), 0);
+  await page.selectOption('#directions', 'one');
+  await page.selectOption('#orientation', 'E');
+  await page.selectOption('#moistureLoads', 'normal');
+  await settled(page);
+  await show(page, 'results');
+  assert.equal(await cases.count(), 0);
+  assert.match(await page.innerText('#drawing'), /Facing east/);
+}
+
 const CHECKS = {
+  async 'months and conditions on a desktop'(open) {
+    await monthsAndCases(open, 'desktop');
+  },
+  async 'months and conditions on a phone'(open) {
+    await monthsAndCases(open, 'phone');
+  },
+  async 'studs are checked in every condition'(open) {
+    const page = await openWithoutWelcome(open, 'desktop');
+    await show(page, 'library');
+    await press(page, 'useConstruction', 'w_tf80');
+    const waiting = () => page.locator('[data-action=chooseCase]', { hasText: '…' }).count();
+    await page.waitForSelector('text=for now', { timeout: 60000 });
+    assert.equal(await waiting(), 8);
+    await settled(page);
+    assert.equal(await waiting(), 0);
+    await show(page, 'report');
+    assert.doesNotMatch(await page.innerText('.rep'), /not yet checked/);
+  },
+  async 'the months show the line with the higher risk and say why'(open) {
+    const page = await openWithoutWelcome(open, 'phone');
+    await show(page, 'conditions');
+    await page.selectOption('#directions', 'one');
+    await show(page, 'library');
+    await press(page, 'useConstruction', 'w_cont_mw');
+    await page.waitForSelector('text=for now', { timeout: 60000 });
+    await settled(page);
+    await screenshot(page, 'months-studs', { fullPage: true });
+    const text = await page.innerText('#drawing');
+    assert.match(text, /Shown (beside a|between the) studs?, where the condensation risk is higher/);
+    return text.match(/Shown .*/)[0];
+  },
   async 'palettes on a desktop can be folded and moved'(open) {
     const page = await palettes(open, 'desktop'),
       box = () => page.locator('#palette-checks').boundingBox(),
@@ -617,6 +775,8 @@ const CHECKS = {
       await show(page, name);
       await page.waitForTimeout(100);
     }
+    await onlyOneCondition(page); // the one that version 8 calculated
+    await settled(page);
     await show(page, 'results');
     assert.equal(await page.innerText('.headline'), record.result.head);
   },
@@ -628,6 +788,9 @@ const CHECKS = {
   'a chimney stack on a phone': open => chimneyStack(open, 'phone'),
   'studs on a desktop': open => studs(open, 'desktop'),
   'studs on a phone': open => studs(open, 'phone'),
+  'compare materials on a desktop': open => compareMaterials(open, 'desktop'),
+  'compare materials on a phone': open => compareMaterials(open, 'phone'),
+  'compare materials between studs': open => compareStuds(open, 'phone'),
   'sky and version on a desktop, light': open => skyAndVersion(open, DESKTOP),
   'sky and version on a desktop, dark': open => skyAndVersion(open, { ...DESKTOP, colorScheme: 'dark' }),
   'sky and version on a phone, light': open => skyAndVersion(open, { ...PHONE, colorScheme: 'light' }),

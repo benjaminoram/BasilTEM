@@ -2,6 +2,7 @@
 const PAGES = {
   results: { name: 'Results', draw: resultsPage },
   build: { name: 'Build-up', draw: buildUpPage },
+  compare: { name: 'Compare', draw: comparePage },
   conditions: { name: 'Conditions', draw: conditionsPage },
   library: { name: 'Library', draw: libraryPage },
   saved: { name: 'Sets', draw: setsPage },

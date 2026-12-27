@@ -1,7 +1,7 @@
 // One browser check for each fault that has been fixed, so that it cannot come back unnoticed.
 // Usage: node tests/regressions.js [part of a check's name]
 const assert = require('assert');
-const { runBrowserChecks, current, stored, show, type, settled, screenshot } = require('./browser.js');
+const { runBrowserChecks, current, stored, show, showDays, type, settled, screenshot } = require('./browser.js');
 
 const CHECKS = {
   // ui.js opened a bracket wall by its internal id, so it never followed the routes a person takes to find one.
@@ -73,6 +73,7 @@ const CHECKS = {
         await page.mouse.move(x + width / 2 + 3, y + 100);
         assert.ok(await readout(), 'no readout at the pointer');
       };
+    await showDays(page);
     await point();
     await page.evaluate(() => scrollTo(0, 200));
     await page.waitForTimeout(100);

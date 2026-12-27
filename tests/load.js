@@ -31,7 +31,17 @@ const names = [
   ...['ADDED_INSULATION', 'commit', 'undo', 'redo', 'swapLayers', 'store'],
   ...['newSet', 'showBuildUp', 'addConstruction', 'duplicateBuildUp', 'removeBuildUp', 'openSet', 'changeLabel'],
   ...['importSets', 'savedSets', 'saveOpenSet', 'setRecordOf', 'recordOf', 'cleanSet', 'fullTitle'],
-  ...['adoptSingleAnalyses', 'setAround'],
+  ...[
+    'adoptSingleAnalyses',
+    'setAround',
+    'comparisonOf',
+    'changeComparison',
+    'addOptions',
+    'repeatOption',
+    'matchThickness',
+  ],
+  ...['withOption', 'outcomeOf', 'versionsOf', 'rankVersions', 'NO_LAYER', 'MAX_OPTIONS'],
+  ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],
 ];
 module.exports = new Function(
   'localStorage',

@@ -8,6 +8,8 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 
 - Guided setup in seven steps, with prompts and sensible defaults.
 - 124 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
+- Every design is tested facing north, east, south and west, each with normal and high indoor moisture, unless you choose fewer. The pages open on the worst case, and a table shows the verdict of all of them. Flat roofs and floors are tested with both moisture loads only.
+- Twelve small graphs of temperature and dew point, one for each month. A thick red ring marks each place where condensation is likely: the air is saturated for 24 hours or more in that month. With studs, the graphs show the line with the higher risk, beside a stud or between them, and say why.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes.
 - Studs, rafters and joists, in timber or steel: a two-dimensional simulation of heat and moisture across one of them, with mould, condensation and timber moisture along its edges. The section drawing shows the studs, with temperature and dew point between them and beside one. Steel studs also get their U-value from a two-dimensional calculation.
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
@@ -17,6 +19,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Sets of build-ups, such as all the walls of one building. Each build-up has a location, a short name and a build-up name. The menu in the header switches between those of the open set and opens other saved sets.
 - The results page draws the section, with palettes round it for the layers, result, checks, charts and suggested changes, as in basilcad. On a wide screen they fold and can be dragged. On a phone they come out of a dock at the bottom edge.
 - Layers can swap places or material on the Build-up page.
+- The Compare page swaps one layer for up to seven other materials or thicknesses, or leaves it out, simulates every version in each tested condition and ranks them by the worst. The check along studs is made in that worst condition only. Any version can replace the build-up or join the set.
 - JSON export and import of sets and single analyses, daily CSV results and a calculation report.
 
 Everything runs in your browser. Saved sets stay on your device unless you export them.
@@ -39,7 +42,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 | --- | --- |
 | `src/engine/` | The calculation: weather, materials, brackets and wind posts, chimney stacks, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
-| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the open set (`sets.js`), saving, export and import (`saved.js`). It never touches the page |
+| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the conditions tested (`cases.js`), condensation by month (`condensation.js`), the open set (`sets.js`), comparing materials for one layer (`compare.js`), saving, export and import (`saved.js`). It never touches the page |
 | `src/app/view/` | What the pages, dialogs and charts look like |
 | `src/app/controller/` | What buttons and fields do, background calculations and downloads |
 | `src/app.css`, `head.html`, `body.html`, `logo.svg` | Styles and the frame of the page |

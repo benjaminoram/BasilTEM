@@ -81,6 +81,7 @@ const CHECKS = {
       designYear: 'warm',
       altitude: 300,
       useWeatherFile: false,
+      directions: 'four',
       orientation: 'N',
       tilt: 90,
       colour: 'dark',
@@ -89,6 +90,7 @@ const CHECKS = {
       coating: 'paint',
       rainLeak: 1,
       room: 'household',
+      moistureLoads: 'both',
       roomTemperature: 18,
       roomHumidity: 50,
       household: { people: 6, floorArea: 120, laundryLoads: 7, gasCooking: 1, airChanges: 0.8 },
@@ -217,6 +219,83 @@ const CHECKS = {
     const open = app.setAround(design);
     assert.deepEqual([open.buildUps[0].design, open.unsaved], [design, true]);
   },
+  'a design is tested in four directions with two moisture loads, unless it makes no difference'() {
+    const ids = design => app.casesOf(design).map(c => c.id),
+      wall = newDesign('w_solid9');
+    assert.deepEqual(ids(wall), [
+      ...['N-normal', 'E-normal', 'S-normal', 'W-normal'],
+      ...['N-high', 'E-high', 'S-high', 'W-high'],
+    ]);
+    for (const { design } of app.casesOf(wall)) assert.deepEqual(app.casesOf(design).length, 1);
+    changeSetting(wall, 'conditions.directions', 'one');
+    assert.deepEqual(ids(wall), ['SW-normal', 'SW-high']);
+    changeSetting(wall, 'conditions.moistureLoads', 'normal');
+    assert.deepEqual(ids(wall), ['SW-normal']);
+    for (const id of ['f_warm', 'g_slab', 's_timber']) assert.deepEqual(ids(newDesign(id)), ['any-normal', 'any-high']);
+    const flat = newDesign('f_warm');
+    changeSetting(flat, 'conditions.room', 'high');
+    assert.deepEqual(ids(flat), ['any-normal']);
+  },
+  'a high moisture load makes every room more humid, and a normal one leaves it alone'() {
+    for (const room in SETTINGS['conditions.room'].choices) {
+      const design = newDesign('w_solid9');
+      changeSetting(design, 'conditions.room', room);
+      const humidity = design => {
+        const { lo, cls, G, rh, mode } = app.roomClimate(design);
+        return { en: lo, class: cls, bal: G, const: rh }[mode];
+      };
+      const [normal, high] = ['N-normal', 'N-high'].map(id => app.casesOf(design).find(c => c.id === id)?.design);
+      assert.deepEqual(app.roomClimate(normal), app.roomClimate(design), room);
+      if (high) assert.ok(humidity(high) > humidity(normal), room);
+      else assert.ok(['high', 'laundry'].includes(room), room);
+    }
+  },
+  'condensation is counted by month, on the line with the higher risk'() {
+    const day = (from, to, hours) => Array.from({ length: 365 }, (_, i) => (i >= from && i < to ? hours : 0)),
+      place = (kind, wet, more) => ({ kind, left: 0, wet, RH: wet.map(h => 80 + h / 2), ...more }),
+      result = (positions, studs) => ({
+        design: newDesign('w_cav_block'),
+        result: { startMonth: 0, positions, studs },
+      }),
+      surface = place('surface', day(0, 0, 0)),
+      plain = place('interface', day(0, 31, 10)),
+      hidden = place('interface', day(0, 365, 24), { right: 1, info: true }),
+      corner = place('junction', day(334, 365, 24)),
+      studs = { wettest: place('studFace', day(0, 59, 10)), places: [surface, place('studSurface', surface.wet)] };
+    const alone = app.condensationOf(result([plain, hidden, surface, corner], null));
+    assert.equal(alone.line, 'between');
+    assert.deepEqual([alone.between.likelyMonths, alone.between.worst.total], [1, 310]);
+    assert.deepEqual(app.monthRanges(alone.shown.likely), 'December to January');
+    const both = app.condensationOf(result([plain, surface, corner], studs));
+    assert.equal(both.line, 'beside');
+    assert.deepEqual([both.beside.likelyMonths, both.shown.likelyMonths], [2, 3]);
+    const drier = { ...studs, wettest: place('studFace', day(0, 31, 1)) };
+    assert.equal(app.condensationOf(result([plain, surface], drier)).line, 'between');
+    assert.equal(app.monthRanges([...'100001100000'].map(Number)), 'January, and June to July');
+  },
+  'months of the simulation add up to its days'() {
+    const design = newDesign('w_new_part'),
+      result = app.HX.assess(app.engineInput(design, null, { years: 1 })),
+      { byMonth, room, positions } = result,
+      january = room.T.slice(92, 123); // the simulation starts in October
+    assert.ok(Math.abs(byMonth[0].air.Ti - january.reduce((a, b) => a + b) / 31) < 1e-6);
+    for (const { T, p } of byMonth)
+      T.forEach((t, i) => assert.ok(p[i] > 0 && p[i] < app.HX.psat(t) * 1.1, 'vapour pressure is out of range'));
+    for (const { wet, RH } of positions)
+      wet.forEach((hours, i) => assert.ok(hours < 24 || RH[i] > 99, 'a saturated day is not humid'));
+  },
+  'a suggested change is made to the design in use, not to the tested case'() {
+    const design = newDesign('w_solid9'),
+      worst = app.casesOf(design).find(c => c.id === 'N-high').design,
+      input = app.engineInput(worst, null, { years: 1 }),
+      fixes = app.possibleFixes(app.analysisOf(worst, input, app.HX.assess(input)));
+    for (const fix of fixes) {
+      const changed = app.clone(design);
+      fix.apply(changed);
+      assert.deepEqual([changed.conditions.orientation, changed.conditions.directions], ['SW', 'four'], fix.title);
+      assert.deepEqual(changed.layers, fix.design.layers, fix.title);
+    }
+  },
   'undo and redo'() {
     app.state.set = app.newSet(newDesign('w_solid9'));
     const thickness = () => app.state.design.layers[0].d,
@@ -240,6 +319,43 @@ const CHECKS = {
       assert.deepEqual(cleanDesign(app.clone(draft.design)), draft.design, where);
     }
     assert.deepEqual(design, before);
+  },
+  'versions of one layer'() {
+    const design = newDesign('w_iwi_mwn'),
+      before = app.clone(design),
+      edit = change => app.changeComparison(design, change),
+      wool = app.comparisonOf(design).layer;
+    assert.ok(MATERIALS[design.layers[wool].id].ins, 'the insulation is offered first');
+    edit(c => app.addOptions(c, design, ['pir_f', 'pir_f', design.layers[wool].id, 'vcl_hv', app.NO_LAYER]));
+    let { options } = app.comparisonOf(design);
+    assert.deepEqual(options, [{ id: 'pir_f', d: 75 }, { id: 'vcl_hv', d: 0 }, { id: 'none', d: 0 }]); // prettier-ignore
+    edit(c => app.repeatOption(c, 0));
+    edit(c => app.matchThickness(c, design, 'resistance'));
+    options = app.comparisonOf(design).options;
+    assert.deepEqual([options[0].d, options[1].d], [50, 50]); // 75 mm / 0.035 x 0.022, rounded up to 5 mm
+    edit(c => void c.options.splice(1, 1));
+    for (const { design: version, index } of app.versionsOf(design)) {
+      assert.deepEqual(cleanDesign(app.clone(version)), version);
+      assert.equal(version.layers.length, design.layers.length - (index === 2 ? 1 : 0));
+      const others = d => d.layers.filter(({ id }) => ![...options.map(o => o.id), 'mw35'].includes(id));
+      assert.deepEqual(others(version), others(design));
+    }
+    assert.deepEqual(design, before);
+    edit(c => app.addOptions(c, design, Object.keys(MATERIALS)));
+    assert.equal(app.comparisonOf(design).options.length, app.MAX_OPTIONS);
+  },
+  'a comparison follows the design'() {
+    const design = newDesign('w_cav_block'),
+      layer = 2;
+    app.changeComparison(design, () => ({ layer, now: { id: design.layers[layer].id, d: design.layers[layer].d }, options: [{ id: 'aac600', d: 100 }] })); // prettier-ignore
+    const used = app.withOption(design, layer, { id: 'aac600', d: 100 });
+    assert.deepEqual(app.comparisonOf(used).options, [{ id: 'block_med', d: 100 }]); // changes places
+    assert.deepEqual(app.comparisonOf(design).options, [{ id: 'aac600', d: 100 }]); // after an undo
+    const moved = app.clone(design);
+    app.swapLayers(moved, 2, 3);
+    assert.equal(app.comparisonOf(moved).layer, 3);
+    const gone = app.withOption(design, layer, { id: app.NO_LAYER, d: 0 });
+    assert.deepEqual(app.comparisonOf(gone).options, []);
   },
   'every suggested change is a valid design'() {
     for (const id of ['w_iwi_wf', 'w_solid13', 'w_wp_part', 'w_hh_conc', 'l_cold', 'l_chim', 'c_pool']) {

@@ -103,10 +103,11 @@ const FIXES = [
   },
   {
     title: 'Lower indoor humidity with better extraction',
-    why: 'Continuous extract fans or heat-recovery ventilation, and no washing dried indoors.',
+    why: 'Continuous extract fans or heat-recovery ventilation, and no washing dried indoors. This takes the high moisture load out of the test.',
     applies: ({ room, conditions }) =>
       conditions.room !== 'low' && MOISTURE_ROOM_MODES.includes(room.mode) && !(room.mode === 'class' && room.cls <= 2),
     change({ conditions: c }, { room }) {
+      c.moistureLoads = 'normal';
       if (room.mode === 'bal') {
         c.household.airChanges = Math.max(c.household.airChanges, 0.9);
         c.household.laundryLoads = 0;
@@ -143,7 +144,8 @@ const FIXES = [
   },
 ];
 
-// Changes worth testing for this analysis: [{ title, why, design }]
+// Changes worth testing for this analysis: [{ title, why, design, apply }]. design: the analysed one with the change.
+// apply(design) makes the same change to another design with the same layers
 function possibleFixes(analysis) {
   const facts = factsOf(analysis),
     bridgeFixes = BRIDGES.flatMap(bridge =>
@@ -157,6 +159,6 @@ function possibleFixes(analysis) {
     .map(({ title, why, change }) => {
       const design = { ...clone(analysis.design), id: newId() };
       change(design, facts);
-      return { title, why, design };
+      return { title, why, design, apply: other => change(other, facts) };
     });
 }

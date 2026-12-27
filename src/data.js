@@ -653,6 +653,16 @@ const ORIENTATIONS = {
   E: { name: 'East', azimuth: -90 },
   SE: { name: 'South-east', azimuth: -45 },
 };
+// which directions and indoor moisture loads are tested, see model/cases.js
+const DIRECTION_CHOICES = {
+  four: { name: 'North, east, south and west' },
+  one: { name: 'One direction only' },
+};
+const MOISTURE_CHOICES = {
+  both: { name: 'Normal and high' },
+  normal: { name: 'Normal only, the room use as chosen' },
+  high: { name: 'High only' },
+};
 // solar absorptance of the outer surface
 const SURFACE_COLOURS = {
   light: { name: 'Light', absorptance: 0.3 },

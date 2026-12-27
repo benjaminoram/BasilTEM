@@ -6,7 +6,7 @@ const STATUSES = ['ok', 'warn', 'fail'];
 
 const savedSets = () => store.get('sets', []);
 const savedSet = id => savedSets().find(record => record.id === id);
-const isCurrent = () => !!state.analysis && !state.stale && state.studs !== 'running';
+const isCurrent = () => !!state.cases && !state.stale && !isChecking();
 
 // Main figures, for the lists of build-ups and for other programs
 function resultSummary({ result, judgement }) {
@@ -76,10 +76,10 @@ const deleteSaved = id =>
     'sets',
     savedSets().filter(saved => saved.id !== id),
   );
-// Keeps the main figures once a calculation is done. A set that was saved before then gets them too.
+// Keeps the main figures of the worst case once a calculation is done. A set that was saved before then gets them too.
 function keepResult() {
   if (!isCurrent()) return;
-  const result = resultSummary(state.analysis),
+  const result = resultSummary(worstCase(state.cases).analysis),
     { set, design } = state;
   currentBuildUp().result = result;
   store.set('set', set);

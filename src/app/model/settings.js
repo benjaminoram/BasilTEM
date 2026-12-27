@@ -253,6 +253,12 @@ const SETTINGS = {
   },
   'conditions.useWeatherFile': { default: false, flag: true },
 
+  'conditions.directions': {
+    label: 'Directions to test',
+    help: 'Sun differs with the direction. The driving rain setting is used for each of them, unless a weather file gives the hourly wind direction.',
+    default: 'four',
+    choices: DIRECTION_CHOICES,
+  },
   'conditions.orientation': { label: 'Direction it faces', default: 'SW', choices: ORIENTATIONS },
   'conditions.tilt': { label: 'Roof pitch', unit: '°', default: design => ELEMENT(design).tilt, min: 0, max: 90 },
   'conditions.colour': {
@@ -301,6 +307,17 @@ const SETTINGS = {
     choices: ROOMS,
     groupOf: r => r.group,
     effect: useRoomClimate,
+  },
+  'conditions.moistureLoads': {
+    label: 'Indoor moisture to test',
+    help: design => {
+      const high = highLoad(design);
+      return high
+        ? `Normal is the room use as chosen. High is ${high.text}.`
+        : 'This room use already has the highest moisture load, so it is the only one tested.';
+    },
+    default: 'both',
+    choices: MOISTURE_CHOICES,
   },
   'conditions.roomTemperature': { label: 'Heating temperature', unit: '°C', default: 20, min: -30, max: 45 },
   'conditions.roomHumidity': { label: 'Relative humidity', unit: '%', default: 50, min: 1, max: 99 },

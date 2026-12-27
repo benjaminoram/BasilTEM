@@ -171,7 +171,31 @@ const ACTIONS = {
 
   // results
   ...PALETTE_ACTIONS,
+  ...COMPARE_ACTIONS,
   togglePlay,
+  chooseCase(id) {
+    const y = scrollY;
+    if (state.fixes === 'running' && !isChecking()) showBusy();
+    chooseCase(id);
+    render();
+    $('drawing').querySelector(`[data-value="${id}"]`).focus({ preventScroll: true });
+    scrollTo(0, y);
+  },
+  showDrawing(name) {
+    if (state.playing) togglePlay();
+    state.drawing = name;
+    render();
+    $('drawing').querySelector(`[data-action=showDrawing][data-value=${name}]`).focus({ preventScroll: true });
+  },
+  // The large drawing, on the day of the month nearest to condensation
+  showMonth(month) {
+    const { film, startMonth, positions } = state.analysis.result,
+      counted = positions.filter(p => !p.info),
+      dampest = ({ day }) => Math.max(...counted.map(p => finalYear(p.RH)[day])),
+      days = film.map((f, index) => ({ index, f })).filter(({ f }) => monthOfDay(startMonth, f.day) === +month);
+    state.filmDay = days.reduce((a, b) => (dampest(b.f) > dampest(a.f) ? b : a)).index;
+    ACTIONS.showDrawing('day');
+  },
   selectPosition(index) {
     const y = scrollY;
     choosePosition(+index);
@@ -180,8 +204,9 @@ const ACTIONS = {
   },
   testFixes,
   applyFix(index) {
-    const { id } = state.design;
-    replaceDesign({ ...clone(state.fixes[index].design), id, ...labelsOf(state.design) }, { now: true });
+    const design = clone(state.design);
+    state.fixes[index].apply(design);
+    replaceDesign(design, { now: true });
     scrollTo(0, 0);
   },
 
@@ -225,6 +250,7 @@ const ACTIONS = {
       design.materials[own.id] = own;
       putMaterial(design, state.picker, own.id);
     });
+    if (state.picker.kind === 'option') COMPARE_ACTIONS.addOption(own.id);
   },
   showLibrary(section) {
     state.library.section = section;

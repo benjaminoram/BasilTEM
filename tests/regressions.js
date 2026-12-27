@@ -18,6 +18,48 @@ async function type(page, field, value) {
 }
 
 const CHECKS = {
+  // ui.js opened a bracket wall by its internal id, so it never followed the routes a person takes to find one.
+  async 'helping hand brackets can be found from every page that offers walls'(page) {
+    const group = 'Rainscreen on helping hand brackets';
+    const cards = area => page.locator(`${area} .card`).count();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await show(page, 'library');
+    const all = await cards('#lib');
+    await page.selectOption('#lqt', group);
+    assert.equal(await cards('#lib'), 12);
+    for (const words of ['helping hands', 'Helping-hand', 'bracket helping']) {
+      await page.fill('#lq', words);
+      await page.waitForTimeout(300);
+      assert.equal(await cards('#lib'), 12, words);
+    }
+    await page.fill('#lq', '');
+    await page.waitForTimeout(300);
+    assert.equal(await cards('#lib'), all);
+
+    await show(page, 'build');
+    assert.match(await page.innerText('label[for=bk]'), /helping hand/i);
+    await page.click('[data-a=hhwalls]');
+    assert.equal(await cards('#pl'), 12);
+    await page.screenshot({ path: path.join(__dirname, 'shots/find_picker.png') });
+    await page.click('#pl .card >> nth=0');
+    await show(page, 'build');
+    assert.equal(await page.inputValue('#bk'), 'alu_c');
+    await page.locator('#bk').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(__dirname, 'shots/find_build.png') });
+
+    await page.click('header >> text=Guided setup');
+    await page.click('[data-a=zgoal][data-i=new]');
+    await page.click('[data-a=znext]');
+    await page.click('[data-a=zel][data-i=wall]');
+    await page.click('[data-a=znext]');
+    await page.selectOption('#zqt', group);
+    assert.equal(await cards('#zl'), 12);
+    await page.screenshot({ path: path.join(__dirname, 'shots/find_wizard.png') });
+    await page.click('#zl .card >> nth=0');
+    assert.match(await page.innerText('#wiz'), /helping hand brackets/i);
+    assert.equal(await page.inputValue('#zqt'), group);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page is wider than the screen');
+  },
   async 'household numbers survive a reload'(page) {
     await show(page, 'conditions');
     await page.selectOption('#room', 'household');

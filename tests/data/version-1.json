@@ -1,0 +1,149 @@
+{
+  "schema": "basilwet.hygrothermal/1",
+  "id": "my61d13iafbt4",
+  "name": "Version 1 example",
+  "saved": "2026-12-27T16:01:35.748Z",
+  "method": "BS EN 15026:2023",
+  "app": "BasilWET v8",
+  "input": {
+    "v": 1,
+    "id": "my61d13iafbt4",
+    "name": "Version 1 example",
+    "el": "wall",
+    "base": "w_wp_part",
+    "layers": [
+      {
+        "id": "brick_f",
+        "d": 102
+      },
+      {
+        "id": "air",
+        "d": 50,
+        "vent": 5
+      },
+      {
+        "id": "pir_f",
+        "d": 100
+      },
+      {
+        "id": "block_med",
+        "d": 100
+      },
+      {
+        "id": "u_my61d19988by3",
+        "d": 12.5
+      }
+    ],
+    "frame": 0.12,
+    "bk": "none",
+    "bn": 2,
+    "bx": 0.03,
+    "wp": "own",
+    "wm": "ss",
+    "ws": 2,
+    "wx": 0.12,
+    "mats": {
+      "u_my61d19988by3": {
+        "id": "u_my61d19988by3",
+        "name": "Test board",
+        "cat": "Your materials",
+        "rho": 300,
+        "k": 0.05,
+        "c": 1000,
+        "mu": 6,
+        "w80": 5,
+        "wf": 300,
+        "A": 0.02,
+        "sens": 2,
+        "muw": 5,
+        "por": 0.85,
+        "ins": 1,
+        "wood": 2,
+        "h": 1
+      }
+    },
+    "c": {
+      "clim": "Tokyo",
+      "alt": 300,
+      "shift": "warm",
+      "ori": "N",
+      "tilt": 90,
+      "sol": "dark",
+      "expo": "severe",
+      "rain": "full",
+      "wet": 1,
+      "coat": "paint",
+      "room": "household",
+      "T": 18,
+      "rh": 50,
+      "hh": {
+        "n": 6,
+        "area": 120,
+        "dry": 7,
+        "gas": 1,
+        "ach": 0.8
+      },
+      "fin": "vinyl",
+      "junc": 0.62,
+      "q50": 10,
+      "stack": 9,
+      "years": 3,
+      "f0": 95,
+      "start": 2,
+      "epw": false
+    }
+  },
+  "result": {
+    "over": "fail",
+    "head": "Timber gets too wet",
+    "mould": 2.13,
+    "U": 0.251,
+    "postU": 0.06,
+    "wood": 2.3,
+    "cond": 0,
+    "years": 3
+  },
+  "layers": [
+    {
+      "material": "Facing brick, clay",
+      "id": "brick_f",
+      "thickness": 102,
+      "lambda": 0.77,
+      "mu": 16,
+      "density": 1750
+    },
+    {
+      "material": "Air layer",
+      "id": "air",
+      "thickness": 50,
+      "lambda": 0.1,
+      "mu": 1,
+      "density": 1.2,
+      "ventilation": 5
+    },
+    {
+      "material": "PIR board, foil faced",
+      "id": "pir_f",
+      "thickness": 100,
+      "lambda": 0.022,
+      "mu": 10000,
+      "density": 32
+    },
+    {
+      "material": "Medium concrete block",
+      "id": "block_med",
+      "thickness": 100,
+      "lambda": 0.57,
+      "mu": 10,
+      "density": 1450
+    },
+    {
+      "material": "Test board",
+      "id": "u_my61d19988by3",
+      "thickness": 12.5,
+      "lambda": 0.05,
+      "mu": 6,
+      "density": 300
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+// ---------- changes that could help ----------
+// Each one is tried on a copy of the design and simulated, see testFixes().
+//   applies(facts)          whether it makes sense for this design
+//   change(design, facts)   makes the change
+const OPEN_TO_VAPOUR = ['brm', 'brm_air', 'paint_v', 'paint_br', 'paper'];
+const VAPOUR_BARRIERS = ['vcl_pe', 'vcl_pe25', 'vcl_foil'];
+const MOISTURE_ROOM_MODES = ['en', 'class', 'bal']; // room humidity that follows moisture production
+const TARGET_AIRTIGHTNESS = 3,
+  TARGET_WEAK_SPOT = 0.85;
+const isVapourControl = m => m.mem && !OPEN_TO_VAPOUR.includes(m.id);
+const isGap = layer => layer.id.startsWith('air');
+const renderedInsulation = d => [
+  { id: 'pl_sil', d: 7 },
+  { id: 'rw38', d },
+  { id: 'adh', d: 8 },
+];
+
+function factsOf({ design, input, judgement }) {
+  const { layers } = design,
+    materials = layers.map(l => material(l.id, design)),
+    insulation = mainInsulation(design),
+    outside = layers.slice(0, Math.max(insulation, 0)),
+    wall = isOutdoorWall(design),
+    masonry = wall && !!materials[0].min;
+  return {
+    design,
+    conditions: design.conditions,
+    room: ROOMS[design.conditions.room],
+    layers,
+    insulation,
+    hasInsulation: insulation >= 0,
+    vapourTight: !!materials[insulation]?.tight,
+    vapourControl: materials.findIndex((m, i) => i > insulation && isVapourControl(m)),
+    gap: outside.findLastIndex(isGap),
+    masonry,
+    // old wall with the insulation on the room side and no cavity in between
+    insulatedInside: masonry && insulation > 0 && !outside.some(isGap) && outside.reduce((sum, l) => sum + l.d, 0) > 90,
+    coldSurface:
+      input.weakSpotFactor > 0 &&
+      input.weakSpotFactor < TARGET_WEAK_SPOT - 0.01 &&
+      judgement.checks.some(c => ['surfaceMould', 'surfaceFactor'].includes(c.kind) && c.status !== 'ok'),
+  };
+}
+
+const FIXES = [
+  {
+    title: 'Add a variable vapour control layer',
+    why: 'Slows room moisture in winter and still lets the wall dry to the room in summer.',
+    applies: f => f.hasInsulation && f.vapourControl < 0 && !f.vapourTight,
+    change(design, f) {
+      design.layers.splice(f.insulation + 1, 0, { id: 'vcl_hv', d: 0 });
+      design.conditions.airtightness = Math.min(design.conditions.airtightness, TARGET_AIRTIGHTNESS);
+    },
+  },
+  {
+    title: 'Swap the vapour barrier for a variable membrane',
+    why: 'Keeps winter moisture out but allows drying towards the room.',
+    applies: f => VAPOUR_BARRIERS.includes(f.layers[f.vapourControl]?.id),
+    change: (design, f) => (design.layers[f.vapourControl].id = 'vcl_hv'),
+  },
+  {
+    title: 'Ventilate the gap outside the insulation',
+    why: 'Open the cavity top and bottom so outdoor air carries moisture away.',
+    applies: f => f.gap >= 0 && !(f.layers[f.gap].airChanges >= 20),
+    change(design, f) {
+      const gap = design.layers[f.gap];
+      gap.airChanges = 30;
+      gap.d = Math.max(gap.d, 50);
+    },
+  },
+  {
+    title: 'Replace the old felt with a breather membrane',
+    why: 'Lets the roof dry outwards through the underlay.',
+    applies: f => f.layers.some(l => l.id === 'felt1f'),
+    change: design => design.layers.filter(l => l.id === 'felt1f').forEach(l => (l.id = 'brm')),
+  },
+  {
+    title: 'Repoint and treat the outer face with water-repellent cream',
+    why: 'Cuts rain uptake while staying vapour open. Repair cracks and pointing first.',
+    applies: ({ masonry, conditions: c }) =>
+      masonry && c.coating === 'none' && DRIVING_RAIN[c.drivingRain].deposition > 0,
+    change: design => (design.conditions.coating = 'cream'),
+  },
+  {
+    title: 'Move the insulation to the outside',
+    why: 'Keeps the structure warm, dry and out of the rain.',
+    applies: f => f.insulatedInside,
+    change(design, f) {
+      const wall = f.layers.slice(0, f.insulation).filter(l => l.id !== 'adh');
+      design.layers = [...renderedInsulation(Math.max(f.layers[f.insulation].d, 80)), ...clone(wall)];
+      design.frameShare = 0;
+      design.bracket.type = 'none';
+    },
+  },
+  {
+    title: 'Use thinner internal insulation',
+    why: 'Less insulation leaves the old wall warmer, so it dries faster.',
+    applies: f => f.insulatedInside,
+    change(design, f) {
+      const layer = design.layers[f.insulation];
+      layer.d = Math.max(20, Math.round((layer.d * 0.5) / 5) * 5);
+    },
+  },
+  {
+    title: 'Lower indoor humidity with better extraction',
+    why: 'Continuous extract fans or heat-recovery ventilation, and no washing dried indoors.',
+    applies: ({ room, conditions }) =>
+      conditions.room !== 'low' && MOISTURE_ROOM_MODES.includes(room.mode) && !(room.mode === 'class' && room.cls <= 2),
+    change({ conditions: c }, { room }) {
+      if (room.mode === 'bal') {
+        c.household.airChanges = Math.max(c.household.airChanges, 0.9);
+        c.household.laundryLoads = 0;
+      } else if (room.mode === 'class') c.room = 'office';
+      else c.room = room.lo > 30 ? 'medium' : 'low';
+    },
+  },
+  {
+    title: 'Heat the room to 20 °C',
+    why: 'Warmer surfaces and drier air at the same moisture load.',
+    applies: ({ room, conditions }) => conditions.roomTemperature < 19 && room.mode !== 'const',
+    change: design => (design.conditions.roomTemperature = 20),
+  },
+  {
+    title: 'Seal air leaks',
+    why: 'Tape membranes, seal sockets, loft hatches and joist ends to reach q50 = 3.',
+    applies: ({ conditions }) => conditions.airtightness > TARGET_AIRTIGHTNESS,
+    change: design => (design.conditions.airtightness = TARGET_AIRTIGHTNESS),
+  },
+  {
+    title: 'Insulate the corners, reveals and junctions',
+    why: 'Raises the coldest surface to a temperature factor of 0.85.',
+    applies: f => f.coldSurface && f.hasInsulation,
+    change: design => (design.conditions.weakSpot = TARGET_WEAK_SPOT),
+  },
+  {
+    title: 'Insulate outside with 120 mm rock wool and render',
+    why: 'The lowest-risk way to insulate a solid wall.',
+    applies: f => f.masonry && !f.hasInsulation,
+    change(design) {
+      design.layers.unshift(...renderedInsulation(120));
+      design.conditions.weakSpot = Math.max(design.conditions.weakSpot, 0.75);
+    },
+  },
+];
+
+// Changes worth testing for this analysis: [{ title, why, design }]
+function possibleFixes(analysis) {
+  const facts = factsOf(analysis),
+    bridgeFixes = BRIDGES.map(bridge => ({
+      ...bridge.fix,
+      applies: ({ design }) => bridge.fix.applies(design, effectOf(bridge, analysis.result)),
+    }));
+  return [...FIXES, ...bridgeFixes]
+    .filter(fix => fix.applies(facts))
+    .map(({ title, why, change }) => {
+      const design = { ...clone(analysis.design), id: newId() };
+      change(design, facts);
+      return { title, why, design };
+    });
+}

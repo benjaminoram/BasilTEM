@@ -1,0 +1,100 @@
+// ---------- build-up page ----------
+const AIR_CHANGE_OPTIONS = [
+  [0, 'Sealed'],
+  [2, 'Slight'],
+  [5, 'Weak, 5/h'],
+  [10, 'Some, 10/h'],
+  [20, 'Good, 20/h'],
+  [30, 'Good, 30/h'],
+  [50, 'Open, 50/h'],
+  [100, 'Open, 100/h'],
+];
+const vapourText = mu => (mu >= 1e5 ? 'vapour tight' : mu);
+
+function layerRow(design, index, resistance) {
+  const layer = design.layers[index],
+    m = material(layer.id, design),
+    name = escapeHtml(m.name),
+    layerField = property => `data-layer="${property}" data-value="${index}"`;
+
+  let facts = `λ ${m.k} W/mK, μ ${vapourText(m.mu)}`;
+  if (m.mem) facts = typeof m.sd === 'number' ? `sd ${m.sd} m` : 'sd changes with humidity';
+  if (m.air) facts = `Resistance ${formatNumber(resistance, 2)} m²K/W`;
+
+  const thickness = m.mem
+    ? ''
+    : withUnit(
+        `<input type="number" inputmode="decimal" id="layer-${index}-thickness" min="${LAYER_LIMITS.d[0]}" max="${LAYER_LIMITS.d[1]}" step="any" value="${layer.d}" ${layerField('d')} aria-label="Thickness of ${name}">`,
+        'mm',
+      );
+
+  let extra = '';
+  if (m.air) {
+    const now = layer.airChanges || 0,
+      known = AIR_CHANGE_OPTIONS.some(([n]) => n === now),
+      options = known ? AIR_CHANGE_OPTIONS : [...AIR_CHANGE_OPTIONS, [now, `${now}/h`]];
+    extra = selectBox(
+      `layer-${index}-air-changes`,
+      `${layerField('airChanges')} aria-label="Ventilation of the air layer"`,
+      options,
+      now,
+    );
+  } else if (m.ins)
+    extra = `<label class="row" style="gap:6px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="layer-${index}-bridged" ${layerField('bridged')}${layer.bridged ? ' checked' : ''}>Between studs</label>`;
+
+  const operation = (sign, action, label, disabled) => button(sign, action, { value: index, label, disabled });
+  return `<div class="L">
+    <b>${index + 1}</b><span class="sw" style="background:${materialColour(m)}"></span>
+    <button class="nm" data-action="pickMaterial" data-value="${index}">${name}<small>${facts}</small></button>
+    <div class="thk">${thickness}</div>
+    <div class="vt">${extra}</div>
+    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
+  </div>`;
+}
+
+function heatLossText(design, wall) {
+  const studs = design.frameShare > 0 && design.layers.some(l => l.bridged),
+    bridges = BRIDGES.map(bridge => {
+      const effect = effectOf(bridge, wall);
+      if (effect) return bridge.added(effect, wall.U);
+      return hasBridge(bridge, design) && bridge.ignored(design);
+    });
+  return [
+    studs && `${formatNumber(wall.plainU, 2)} between the studs.`,
+    ...bridges,
+    `Surface temperature factor of the plain area: ${formatNumber(wall.factor, 2)}.`,
+    wall.vented >= 0 && 'Layers outside the ventilated gap do not count towards the U-value.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+const bracketWallsButton = () =>
+  `<div class="f">${button('Choose a wall with helping hand brackets', 'pickBracketWall')}<small>Lists ready-made rainscreen walls. Choosing one replaces the layers above. You can undo it.</small></div>`;
+
+function buildUpPage() {
+  const { design } = state,
+    fields = settingFields(design),
+    wall = HX.steady(engineInput(design, state.weatherFile)),
+    counted = design.layers.length - wall.layers.length, // layers before this one do not count towards the U-value
+    outsideGap = 0.18; // resistance shown for the air layers among them, m2K/W
+  const layers = design.layers.map((_, i) => layerRow(design, i, wall.layers[i - counted]?.R ?? outsideGap)),
+    bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
+  return `<div class="wrap">
+    <section>
+      ${heading('Build-up', 'List the layers from outside to room. Everything recalculates as you type.')}
+      <div class="form" style="margin-bottom:20px">${field('name', SETTINGS.name.label, `<input id="name" data-setting="name" value="${escapeHtml(design.name)}">`)}${fields.setting('element')}</div>
+      <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
+      <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
+      ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
+    </section>
+    <section>
+      ${heading('Heat loss and brackets')}
+      <div class="form">
+        ${fields.setting('frameShare')}
+        ${bridges.join('')}
+        ${design.element === 'wall' ? bracketWallsButton() : ''}
+        <div><p><b style="font-size:27px">${formatNumber(wall.U, 2)}</b> W/m²K overall U-value (BS EN ISO 6946)</p><p class="note">${heatLossText(design, wall)}</p></div>
+      </div>
+    </section>
+  </div>`;
+}

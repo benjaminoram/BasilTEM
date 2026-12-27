@@ -25,26 +25,37 @@ Everything runs in your browser. Saved analyses stay on your device unless you e
 
 ## Development
 
-There are no build dependencies. The app is `index.html`, which `build.sh` makes from `src/`. Edit `src/`, never `index.html`.
+The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never `index.html`. The build needs nothing installed. The tests and the format check need `npm install`.
 
-| File | Contents |
+| Folder or file | Contents |
 | --- | --- |
-| `src/engine.js` | Simulation, weather, mould model and benchmark |
+| `src/engine/` | The calculation: weather, materials, brackets and wind posts, U-value and dew-point method, hourly simulation, mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
+| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), saved analyses. It never touches the page |
+| `src/app/view/` | What the pages, dialogs and charts look like |
+| `src/app/controller/` | What buttons and fields do, background calculations and downloads |
+| `src/app.css`, `head.html`, `body.html`, `logo.svg` | Styles and the frame of the page |
 | `src/weather.js` | Weather background of the header and navigation |
 | `VERSION` | Release number, date and checksum of `src/`. `build.sh` writes it |
-| `src/app.js`, `app.css`, `head.html`, `body.html` | Interface |
-| `src/logo.svg` | Header logo, built into the page |
 | `icons/`, `manifest.webmanifest` | Browser tab and home screen icons |
 | `tools/` | Scripts that built the climate data. Kept for reference |
 
+`parts.txt` in `src/engine/` and `src/app/` lists the files to join, in order. Add a new file there.
+
+To add a setting, describe it once in `settings.js`, use it in `engineInput()` in `design.js`, and place its field on a page with `setting('its.path')`.
+
 ```sh
 ./build.sh
-node tests/engine.js          # benchmark and weather checks
-node tests/constructions.js   # runs every construction, or only the ids you name
-node tests/ui.js              # browser test, needs Playwright. Add general, old, sky, brackets or posts to run one part
+npm run lint                  # names, unused code and format. npm run format tidies the format
+npm test                      # everything below, in one to two minutes
+node tests/engine.js          # the engine against the standard's benchmark and published figures
+node tests/model.js           # designs, limits, older files, guided setup
+node tests/constructions.js   # every construction against its stored results, or only the ids you name
 node tests/regressions.js     # one browser check for each fault fixed so far
+node tests/ui.js              # every page and the main tasks in a browser
 ```
+
+Every test ends with an error code if a check fails. Most take part of a check's name to run only that one. If a change is meant to alter the results, run `node tests/constructions.js --update` and look at what changed in `tests/data/constructions.json` before you commit it.
 
 ## Publishing
 

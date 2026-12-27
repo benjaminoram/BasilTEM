@@ -3,7 +3,7 @@
 // mould class: 0 very sensitive, 1 sensitive, 2 medium resistant, 3 resistant (VTT 2010)
 // flags: m mineral, w solid wood, p wood panel, h organic hygroscopic, i insulation, x practically vapour tight
 // source: I = density, conductivity, heat capacity and mu from EN ISO 10456 tables; M = EN 1745 / masonry convention; P = typical product literature. Moisture storage and A-values are typical literature values.
-const MAT_ROWS = `
+const MATERIAL_ROWS = `
 brick_f|Facing brick, clay|Masonry|1750|0.77|1000|16|10|10|220|0.10|0.33|2|m|M
 brick_soft|Old solid brick, soft red|Masonry|1650|0.70|850|12|9|9|230|0.25|0.36|2|m|P
 brick_hist|Historic brick, very absorbent|Masonry|1550|0.60|850|10|8|6|260|0.36|0.40|2|m|P
@@ -152,7 +152,7 @@ air|Air layer|Air|1.2|0.1|1006|1|1|0.4|2|0|0.999|3|a|I
 air_r|Air layer, foil-faced (low emissivity)|Air|1.2|0.1|1006|1|1|0.4|2|0|0.999|3|ar|I
 `;
 // Membranes and films: id | name | sd in m, or humidity:sd pairs | mould class | note
-const MEM_ROWS = `
+const MEMBRANE_ROWS = `
 brm|Breather membrane, vapour open|0.03|3|Typical LR underlay or wall membrane, sd 0.02 to 0.05 m
 brm_air|Airtight breather membrane|0.10|3|Vapour open and airtight
 felt1f|Old bituminous sarking felt (1F)|30|2|Vapour tight roof underlay used in UK roofs before about 2000
@@ -171,14 +171,53 @@ paint_br|Mineral or silicate paint|0.02|2|Vapour open paint
 paper|Wallpaper, standard|0.05|0|Paper with paste, very sensitive to mould
 paper_v|Vinyl wallpaper|2|0|EN ISO 10456: vinyl wallcovering 2 m
 `;
-const FLAG = { m: 'min', w: 'wood', h: 'h', i: 'ins', x: 'tight', a: 'air', r: 'refl' };
-const MAT = {};
-MAT_ROWS.trim().split('\n').forEach(r => { const a = r.split('|'), f = a[13], m = { id: a[0], name: a[1], cat: a[2], rho: +a[3], k: +a[4], c: +a[5], mu: +a[6], muw: +a[7], w80: +a[8], wf: +a[9], A: +a[10], por: +a[11], sens: +a[12], src: a[14] }; for (const c of f) if (FLAG[c]) m[FLAG[c]] = 1; if (f.includes('w') || f.includes('p')) { m.wood = f.includes('w') ? 1 : 2; m.h = 1; m.mk = 1.5; } else if (f.includes('m')) m.mk = f.includes('i') ? 0 : m.rho > 1400 ? 10 : 5; MAT[m.id] = m; });
-MEM_ROWS.trim().split('\n').forEach(r => { const a = r.split('|'); MAT[a[0]] = { id: a[0], name: a[1], cat: 'Membranes and coatings', mem: 1, sd: a[2].includes(':') ? a[2].split(',').map(p => p.split(':').map(Number)) : +a[2], sens: +a[3], note: a[4], src: /10456/.test(a[4]) ? 'I' : 'P' }; });
+// What each flag letter sets on a material, besides the numbers. mk: rise of conductivity with moisture
+const FLAGS = {
+  m: () => ({ min: 1 }), // mineral
+  w: () => ({ wood: 1, h: 1, mk: 1.5 }), // solid timber
+  p: () => ({ wood: 2, h: 1, mk: 1.5 }), // wood-based panel
+  h: () => ({ h: 1 }), // hygroscopic, stores moisture like wood
+  i: () => ({ ins: 1 }), // insulation
+  x: () => ({ tight: 1 }), // practically vapour tight
+  a: () => ({ air: 1 }),
+  r: () => ({ refl: 1 }), // low-emissivity air layer
+};
+const NUMBER_COLUMNS = ['rho', 'k', 'c', 'mu', 'muw', 'w80', 'wf', 'A', 'por', 'sens']; // columns 4 to 13. sens: mould class
+const tableRows = text =>
+  text
+    .trim()
+    .split('\n')
+    .map(row => row.split('|'));
+
+const MATERIALS = {};
+for (const row of tableRows(MATERIAL_ROWS)) {
+  const [id, name, cat] = row,
+    flags = row[13],
+    m = { id, name, cat, src: row[14] };
+  NUMBER_COLUMNS.forEach((key, i) => (m[key] = +row[i + 3]));
+  if (flags.includes('m')) m.mk = flags.includes('i') ? 0 : m.rho > 1400 ? 10 : 5;
+  for (const letter of flags) Object.assign(m, FLAGS[letter]());
+  MATERIALS[id] = m;
+}
+for (const [id, name, sd, sens, note] of tableRows(MEMBRANE_ROWS)) {
+  const pairs = sd.split(',').map(pair => pair.split(':').map(Number));
+  MATERIALS[id] = {
+    id,
+    name,
+    cat: 'Membranes and coatings',
+    mem: 1,
+    sd: sd.includes(':') ? pairs : +sd,
+    sens: +sens,
+    note,
+    src: /10456/.test(note) ? 'I' : 'P',
+  };
+}
 
 // Constructions: id | name | element | group | layers outside to inside (material:mm, ~n after an air layer = ventilated at n air changes/h, * = bridged by framing) | options | note
-// element: wall, pitch, flat, loft, floor (on ground), susp (over void), bwall (basement), party (cold side air)
-const CON_ROWS = `
+// element: wall, pitch, flat, loft, floor (on ground), susp (over void), bwall (basement)
+// options: q50 airtightness, frame timber share, room, coat outer coating, bk and bn bracket type and number per m2,
+// wp and ws wind post type and spacing
+const CONSTRUCTION_ROWS = `
 w_solid9|Solid brick, 9 inch, uninsulated|wall|Existing walls|brick_soft:215,pl_lime:15|q50=10|The most common pre-1919 house wall in Britain. Cold surfaces, but the wall can dry both ways.
 w_solid13|Solid brick, 13 inch, uninsulated|wall|Existing walls|brick_soft:328,pl_lime:15|q50=10|Thicker solid wall found in larger Victorian buildings and lower storeys.
 w_cav_empty|Cavity wall, unfilled, 1930s to 1970s|wall|Existing walls|brick_f:102,air:50,brick_in:102,pl_gyp:13|q50=10|Brick outer and inner leaf with a clear cavity.
@@ -301,77 +340,448 @@ c_pool_cav|Pool hall, cavity wall with full fill|wall|Special buildings|brick_f:
 c_museum|Museum wall, solid brick with cavity lining|wall|Special buildings|brick_soft:440,pl_lime:15,air:50,mw35:50,vcl_foil:0,gyp_f:15|q50=3,room=museum|Humidified gallery in a historic building.
 c_barn|Barn conversion, stone with inner frame|wall|Special buildings|rubble:500,air:50~2,brm:0,mw35:100*,vcl_pe:0,gyp:12.5|q50=6,frame=.15|New insulated frame held off the stone by a ventilated gap.
 `;
-const CON = CON_ROWS.trim().split('\n').map(r => { const a = r.split('|'), o = {}; a[5].split(',').forEach(p => { const [k, v] = p.split('='); if (k) o[k] = isNaN(+v) ? v : +v; }); return { id: a[0], name: a[1], el: a[2], grp: a[3], layers: a[4].split(',').map(l => { const m = l.match(/^(\w+):([\d.]+)(?:~([\d.]+))?(\*)?$/); const L = { id: m[1], d: +m[2] }; if (m[3]) L.vent = +m[3]; if (m[4]) L.br = 1; return L; }), opt: o, note: a[6] }; });
+// Options in the table above, as paths of design settings
+const OPTION_SETTINGS = {
+  q50: 'conditions.airtightness',
+  frame: 'frameShare',
+  room: 'conditions.room',
+  coat: 'conditions.coating',
+  bk: 'bracket.type',
+  bn: 'bracket.density',
+  wp: 'post.type',
+  ws: 'post.spacing',
+};
+function parseLayer(text) {
+  const [, id, d, airChanges, bridged] = text.match(/^(\w+):([\d.]+)(?:~([\d.]+))?(\*)?$/);
+  return { id, d: +d, ...(airChanges && { airChanges: +airChanges }), ...(bridged && { bridged: 1 }) };
+}
+const parseOptions = text =>
+  Object.fromEntries(
+    text
+      .split(',')
+      .filter(Boolean)
+      .map(pair => pair.split('='))
+      .map(([key, value]) => [OPTION_SETTINGS[key], isNaN(value) ? value : +value]),
+  );
+// existing: an old wall as found, to which the guided setup can add insulation
+const CONSTRUCTIONS = tableRows(CONSTRUCTION_ROWS).map(([id, name, element, group, layers, options, note]) => ({
+  id,
+  name,
+  element,
+  group,
+  existing: group === 'Existing walls',
+  layers: layers.split(',').map(parseLayer),
+  settings: parseOptions(options),
+  note,
+}));
 
-const ELEM = {
-  wall: { name: 'External wall', tilt: 90, flow: 'side', ext: null, hint: 'Any wall with outdoor air on the other side.' },
-  pitch: { name: 'Pitched roof', tilt: 40, flow: 'up', ext: null, hint: 'Sloping roof with the insulation at rafter level, such as a loft conversion.' },
-  loft: { name: 'Ceiling below a cold loft', tilt: 35, flow: 'up', ext: null, hint: 'Insulation lies on the ceiling and the loft above is cold.' },
-  flat: { name: 'Flat roof', tilt: 2, flow: 'up', ext: null, hint: 'Roof with little or no slope.' },
-  floor: { name: 'Floor on the ground', tilt: 0, flow: 'down', ext: 'ground', hint: 'Solid floor with soil directly below.' },
-  susp: { name: 'Suspended floor', tilt: 0, flow: 'down', ext: 'void', hint: 'Floor above a vented void, garage or open space.' },
-  bwall: { name: 'Basement wall', tilt: 90, flow: 'side', ext: 'ground', hint: 'Wall with soil against it.' }
+// tilt in degrees. flow: direction of heat flow. outside: what is outside, null for open air
+const ELEMENTS = {
+  wall: {
+    name: 'External wall',
+    tilt: 90,
+    flow: 'side',
+    outside: null,
+    hint: 'Any wall with outdoor air on the other side.',
+  },
+  pitch: {
+    name: 'Pitched roof',
+    tilt: 40,
+    flow: 'up',
+    outside: null,
+    hint: 'Sloping roof with the insulation at rafter level, such as a loft conversion.',
+  },
+  loft: {
+    name: 'Ceiling below a cold loft',
+    tilt: 35,
+    flow: 'up',
+    outside: null,
+    hint: 'Insulation lies on the ceiling and the loft above is cold.',
+  },
+  flat: { name: 'Flat roof', tilt: 2, flow: 'up', outside: null, hint: 'Roof with little or no slope.' },
+  floor: {
+    name: 'Floor on the ground',
+    tilt: 0,
+    flow: 'down',
+    outside: 'ground',
+    hint: 'Solid floor with soil directly below.',
+  },
+  susp: {
+    name: 'Suspended floor',
+    tilt: 0,
+    flow: 'down',
+    outside: 'void',
+    hint: 'Floor above a vented void, garage or open space.',
+  },
+  bwall: { name: 'Basement wall', tilt: 90, flow: 'side', outside: 'ground', hint: 'Wall with soil against it.' },
 };
+// VTT mould sensitivity classes, by number (material key "sens"). Ojanen and others, 2010
+const MOULD_CLASSES = [
+  { name: 'Very sensitive', examples: 'untreated pine sapwood, wallpaper' },
+  { name: 'Sensitive', examples: 'planed timber, OSB, plasterboard paper, wood fibre' },
+  { name: 'Medium resistant', examples: 'concrete, brick, plaster, mineral wool, plastic foam' },
+  { name: 'Resistant', examples: 'glass, metal, foil, products with biocide' },
+];
+// Meaning of the VTT mould index, 0 to 6
+const MOULD_INDEX = [
+  'No growth',
+  'Small amounts, seen only under a microscope',
+  'Several local patches under a microscope',
+  'Visible patches, less than 10% cover',
+  'Visible patches, 10 to 50% cover',
+  'Plentiful growth, more than 50% cover',
+  'Heavy, tight growth, about 100% cover',
+];
+
 // Rooms. BS EN 15026 climate model for homes and offices; fixed, class-based or moisture balance for others.
-const ROOM = {
-  medium5: { name: 'Home or office, design value', T: 20, mode: 'en', lo: 35, grp: 'Homes and offices (BS EN 15026)', hint: 'Medium moisture load plus 5% humidity as a safety margin. Use this unless you have a reason not to.' },
-  medium: { name: 'Home or office, medium moisture load', T: 20, mode: 'en', lo: 30, grp: 'Homes and offices (BS EN 15026)', hint: 'Normal occupancy without the design margin. Good for comparing with measurements.' },
-  high: { name: 'Home, high moisture load', T: 20, mode: 'en', lo: 40, grp: 'Homes and offices (BS EN 15026)', hint: 'Crowded homes, little ventilation, washing dried indoors.' },
-  low: { name: 'Home or office, low moisture load', T: 20, mode: 'en', lo: 25, grp: 'Homes and offices (BS EN 15026)', hint: 'Few people and good mechanical ventilation.' },
-  household: { name: 'My household, from daily habits', T: 20, mode: 'bal', grp: 'Homes and offices (BS EN 15026)', hint: 'Works out humidity from people, cooking, drying clothes and ventilation.' },
-  coldhome: { name: 'Under-heated home, 16 °C', T: 16, mode: 'class', cls: 3, float: 1, grp: 'Homes in difficulty', hint: 'Fuel poverty case: low temperature with normal moisture production.' },
-  damphome: { name: 'Under-heated and crowded, 17 °C', T: 17, mode: 'class', cls: 4, float: 1, grp: 'Homes in difficulty', hint: 'Low heating, many people and little ventilation.' },
-  storage: { name: 'Unheated store or garage', T: 8, mode: 'class', cls: 1, float: 1, grp: 'Other buildings (ISO 13788)', hint: 'Humidity class 1, kept frost free.' },
-  office: { name: 'Shop or office, ventilated', T: 20, mode: 'class', cls: 2, float: 1, grp: 'Other buildings (ISO 13788)', hint: 'Humidity class 2.' },
-  school: { name: 'Classroom', T: 20, mode: 'class', cls: 3, float: 1, grp: 'Other buildings (ISO 13788)', hint: 'Humidity class 3.' },
-  sports: { name: 'Sports hall, commercial kitchen, canteen', T: 20, mode: 'class', cls: 4, float: 1, grp: 'Other buildings (ISO 13788)', hint: 'Humidity class 4.' },
-  laundry: { name: 'Laundry or brewery', T: 22, mode: 'class', cls: 5, float: 1, grp: 'Other buildings (ISO 13788)', hint: 'Humidity class 5, needs specialist design.' },
-  pool: { name: 'Swimming pool hall', T: 30, mode: 'const', rh: 60, grp: 'Controlled climates', hint: 'About 30 °C and 60% all year.' },
-  museum: { name: 'Museum or archive', T: 20, mode: 'const', rh: 50, grp: 'Controlled climates', hint: 'Held at 20 °C and 50%.' },
-  hospital: { name: 'Hospital ward, humidified', T: 22, mode: 'const', rh: 45, grp: 'Controlled climates', hint: 'About 22 °C and 45%.' },
-  datahall: { name: 'Data hall', T: 24, mode: 'const', rh: 45, grp: 'Controlled climates', hint: 'About 24 °C and 45%.' },
-  aircon: { name: 'Air-conditioned building, hot climate', T: 23, mode: 'const', rh: 50, grp: 'Controlled climates', hint: 'Cooled to 23 °C, which reverses the vapour flow.' },
-  coldstore: { name: 'Chilled store, 2 °C', T: 2, mode: 'const', rh: 85, grp: 'Controlled climates', hint: 'Chilled food storage.' },
-  freezer: { name: 'Freezer store, −20 °C', T: -20, mode: 'const', rh: 80, grp: 'Controlled climates', hint: 'Frozen storage. Ice can build up in the insulation.' },
-  custom: { name: 'Fixed temperature and humidity', T: 21, mode: 'const', rh: 50, grp: 'Controlled climates', hint: 'Type your own values, for example from a data logger.' }
+const ROOMS = {
+  medium5: {
+    name: 'Home or office, design value',
+    T: 20,
+    mode: 'en',
+    lo: 35,
+    group: 'Homes and offices (BS EN 15026)',
+    hint: 'Medium moisture load plus 5% humidity as a safety margin. Use this unless you have a reason not to.',
+  },
+  medium: {
+    name: 'Home or office, medium moisture load',
+    T: 20,
+    mode: 'en',
+    lo: 30,
+    group: 'Homes and offices (BS EN 15026)',
+    hint: 'Normal occupancy without the design margin. Good for comparing with measurements.',
+  },
+  high: {
+    name: 'Home, high moisture load',
+    T: 20,
+    mode: 'en',
+    lo: 40,
+    group: 'Homes and offices (BS EN 15026)',
+    hint: 'Crowded homes, little ventilation, washing dried indoors.',
+  },
+  low: {
+    name: 'Home or office, low moisture load',
+    T: 20,
+    mode: 'en',
+    lo: 25,
+    group: 'Homes and offices (BS EN 15026)',
+    hint: 'Few people and good mechanical ventilation.',
+  },
+  household: {
+    name: 'My household, from daily habits',
+    T: 20,
+    mode: 'bal',
+    group: 'Homes and offices (BS EN 15026)',
+    hint: 'Works out humidity from people, cooking, drying clothes and ventilation.',
+  },
+  coldhome: {
+    name: 'Under-heated home, 16 °C',
+    T: 16,
+    mode: 'class',
+    cls: 3,
+    float: 1,
+    group: 'Homes in difficulty',
+    hint: 'Fuel poverty case: low temperature with normal moisture production.',
+  },
+  damphome: {
+    name: 'Under-heated and crowded, 17 °C',
+    T: 17,
+    mode: 'class',
+    cls: 4,
+    float: 1,
+    group: 'Homes in difficulty',
+    hint: 'Low heating, many people and little ventilation.',
+  },
+  storage: {
+    name: 'Unheated store or garage',
+    T: 8,
+    mode: 'class',
+    cls: 1,
+    float: 1,
+    group: 'Other buildings (ISO 13788)',
+    hint: 'Humidity class 1, kept frost free.',
+  },
+  office: {
+    name: 'Shop or office, ventilated',
+    T: 20,
+    mode: 'class',
+    cls: 2,
+    float: 1,
+    group: 'Other buildings (ISO 13788)',
+    hint: 'Humidity class 2.',
+  },
+  school: {
+    name: 'Classroom',
+    T: 20,
+    mode: 'class',
+    cls: 3,
+    float: 1,
+    group: 'Other buildings (ISO 13788)',
+    hint: 'Humidity class 3.',
+  },
+  sports: {
+    name: 'Sports hall, commercial kitchen, canteen',
+    T: 20,
+    mode: 'class',
+    cls: 4,
+    float: 1,
+    group: 'Other buildings (ISO 13788)',
+    hint: 'Humidity class 4.',
+  },
+  laundry: {
+    name: 'Laundry or brewery',
+    T: 22,
+    mode: 'class',
+    cls: 5,
+    float: 1,
+    group: 'Other buildings (ISO 13788)',
+    hint: 'Humidity class 5, needs specialist design.',
+  },
+  pool: {
+    name: 'Swimming pool hall',
+    T: 30,
+    mode: 'const',
+    rh: 60,
+    group: 'Controlled climates',
+    hint: 'About 30 °C and 60% all year.',
+  },
+  museum: {
+    name: 'Museum or archive',
+    T: 20,
+    mode: 'const',
+    rh: 50,
+    group: 'Controlled climates',
+    hint: 'Held at 20 °C and 50%.',
+  },
+  hospital: {
+    name: 'Hospital ward, humidified',
+    T: 22,
+    mode: 'const',
+    rh: 45,
+    group: 'Controlled climates',
+    hint: 'About 22 °C and 45%.',
+  },
+  datahall: {
+    name: 'Data hall',
+    T: 24,
+    mode: 'const',
+    rh: 45,
+    group: 'Controlled climates',
+    hint: 'About 24 °C and 45%.',
+  },
+  aircon: {
+    name: 'Air-conditioned building, hot climate',
+    T: 23,
+    mode: 'const',
+    rh: 50,
+    group: 'Controlled climates',
+    hint: 'Cooled to 23 °C, which reverses the vapour flow.',
+  },
+  coldstore: {
+    name: 'Chilled store, 2 °C',
+    T: 2,
+    mode: 'const',
+    rh: 85,
+    group: 'Controlled climates',
+    hint: 'Chilled food storage.',
+  },
+  freezer: {
+    name: 'Freezer store, −20 °C',
+    T: -20,
+    mode: 'const',
+    rh: 80,
+    group: 'Controlled climates',
+    hint: 'Frozen storage. Ice can build up in the insulation.',
+  },
+  custom: {
+    name: 'Fixed temperature and humidity',
+    T: 21,
+    mode: 'const',
+    rh: 50,
+    group: 'Controlled climates',
+    hint: 'Type your own values, for example from a data logger.',
+  },
 };
-const EXPO = { sheltered: ['Sheltered', .7, 'Town centre, trees or other buildings close by'], normal: ['Normal', 1, 'Suburban street or low-rise estate'], severe: ['Severe', 1.4, 'Hilltop, coast, open fields or above four storeys'] };
-// name, rain deposition factor (after ASHRAE 160), mean share of driving rain that hits this direction, hint
-const RAIN = { no: ['Protected from rain', 0, 0, 'Deep eaves, porch, balcony above or cladding over the whole face'], some: ['Some driving rain', .35, .4, 'Below a pitched roof with normal eaves, not facing the main wind'], main: ['Faces the rain-bearing wind', .5, .65, 'Often south-west in the UK and Ireland. Small or no eaves'], full: ['Fully exposed or with run-off', 1, .65, 'Parapet, gable, tower, or water running down from above'] };
-const ORI = { S: ['South', 0], SW: ['South-west', 45], W: ['West', 90], NW: ['North-west', 135], N: ['North', 180], NE: ['North-east', -135], E: ['East', -90], SE: ['South-east', -45] };
-const SOLAR = { light: ['Light', .3], mid: ['Medium, such as red brick', .6], dark: ['Dark, such as slate or felt', .8], shade: ['Always shaded', .05] };
-const AIRT = { 1: 'Very airtight, tested (q50 = 1)', 3: 'Good new build (q50 = 3)', 5: 'Typical new build (q50 = 5)', 7: 'Average (q50 = 7)', 10: 'Leaky older building (q50 = 10)', 15: 'Very draughty (q50 = 15)' };
-// Cladding brackets ("helping hand"): name, point thermal transmittance chi W/K, hint. BR 443 (2019) clause 4.8.5: U = U0 + n chi, or U0 + 0.30 when unknown.
+// factor on driving rain
+const EXPOSURES = {
+  sheltered: { name: 'Sheltered', factor: 0.7, hint: 'Town centre, trees or other buildings close by' },
+  normal: { name: 'Normal', factor: 1, hint: 'Suburban street or low-rise estate' },
+  severe: { name: 'Severe', factor: 1.4, hint: 'Hilltop, coast, open fields or above four storeys' },
+};
+// deposition factor (after ASHRAE 160), and mean share of driving rain that hits this direction
+const DRIVING_RAIN = {
+  no: {
+    name: 'Protected from rain',
+    deposition: 0,
+    share: 0,
+    hint: 'Deep eaves, porch, balcony above or cladding over the whole face',
+  },
+  some: {
+    name: 'Some driving rain',
+    deposition: 0.35,
+    share: 0.4,
+    hint: 'Below a pitched roof with normal eaves, not facing the main wind',
+  },
+  main: {
+    name: 'Faces the rain-bearing wind',
+    deposition: 0.5,
+    share: 0.65,
+    hint: 'Often south-west in the UK and Ireland. Small or no eaves',
+  },
+  full: {
+    name: 'Fully exposed or with run-off',
+    deposition: 1,
+    share: 0.65,
+    hint: 'Parapet, gable, tower, or water running down from above',
+  },
+};
+// azimuth in degrees from south, west positive
+const ORIENTATIONS = {
+  S: { name: 'South', azimuth: 0 },
+  SW: { name: 'South-west', azimuth: 45 },
+  W: { name: 'West', azimuth: 90 },
+  NW: { name: 'North-west', azimuth: 135 },
+  N: { name: 'North', azimuth: 180 },
+  NE: { name: 'North-east', azimuth: -135 },
+  E: { name: 'East', azimuth: -90 },
+  SE: { name: 'South-east', azimuth: -45 },
+};
+// solar absorptance of the outer surface
+const SURFACE_COLOURS = {
+  light: { name: 'Light', absorptance: 0.3 },
+  mid: { name: 'Medium, such as red brick', absorptance: 0.6 },
+  dark: { name: 'Dark, such as slate or felt', absorptance: 0.8 },
+  shade: { name: 'Always shaded', absorptance: 0.05 },
+};
+// by q50, air changes an hour at 50 Pa
+const AIRTIGHTNESS = {
+  1: { name: 'Very airtight, tested (q50 = 1)' },
+  3: { name: 'Good new build (q50 = 3)' },
+  5: { name: 'Typical new build (q50 = 5)' },
+  7: { name: 'Average (q50 = 7)' },
+  10: { name: 'Leaky older building (q50 = 10)' },
+  15: { name: 'Very draughty (q50 = 15)' },
+};
+// Cladding brackets ("helping hand"). loss: point thermal transmittance chi, W/K. BR 443 (2019) clause 4.8.5: U = U0 + n chi, or U0 + 0.30 when unknown.
 // Aluminium and stainless: published manufacturer results on concrete (Hilti MFT). Brick, block or framed wall: URSA rainscreen tables, 0.036 W/K. Large and polymer types: published ranges.
-const BRK = {
-  none: ['No brackets through the insulation', 0, 'Choose this for battens or rails that stay outside the insulation.'],
-  alu_c: ['Aluminium with isolator pad, on concrete', .064, 'Medium bracket fixed to dense concrete.'],
-  alu_l: ['Aluminium, large, on concrete', .108, 'Large load-bearing bracket for heavy cladding.'],
-  alu_m: ['Aluminium with isolator pad, on brick, block or frame', .036, 'Walls that conduct less heat than concrete.'],
-  ss: ['Stainless steel', .017, 'Conducts about a tenth as much as aluminium.'],
-  tb: ['Polymer or composite, thermally broken', .0035, 'Confirm the value with the supplier.'],
-  unk: ['Not known, use the BR 443 default', 0, 'Adds 0.30 W/m²K to the U-value, as BR 443 asks when no calculation exists. This is severe on purpose.'],
-  own: ['Own value from the supplier', .03, 'Use a 3D calculation to BS EN ISO 10211 for your wall and insulation thickness.']
+const BRACKETS = {
+  none: {
+    name: 'No brackets through the insulation',
+    loss: 0,
+    hint: 'Choose this for battens or rails that stay outside the insulation.',
+  },
+  alu_c: {
+    name: 'Aluminium with isolator pad, on concrete',
+    loss: 0.064,
+    hint: 'Medium bracket fixed to dense concrete.',
+  },
+  alu_l: { name: 'Aluminium, large, on concrete', loss: 0.108, hint: 'Large load-bearing bracket for heavy cladding.' },
+  alu_m: {
+    name: 'Aluminium with isolator pad, on brick, block or frame',
+    loss: 0.036,
+    hint: 'Walls that conduct less heat than concrete.',
+  },
+  ss: { name: 'Stainless steel', loss: 0.017, hint: 'Conducts about a tenth as much as aluminium.' },
+  tb: { name: 'Polymer or composite, thermally broken', loss: 0.0035, hint: 'Confirm the value with the supplier.' },
+  unk: {
+    name: 'Not known, use the BR 443 default',
+    loss: 0,
+    hint: 'Adds 0.30 W/m²K to the U-value, as BR 443 asks when no calculation exists. This is severe on purpose.',
+  },
+  own: {
+    name: 'Own value from the supplier',
+    loss: 0.03,
+    hint: 'Use a 3D calculation to BS EN ISO 10211 for your wall and insulation thickness.',
+  },
 };
-// Masonry wind posts: name, linear thermal transmittance psi W/mK (null = worked out for the wall in two dimensions), shape, hint.
+// Masonry wind posts. loss: linear thermal transmittance psi, W/mK. calculated: worked out for the wall in two dimensions instead.
+// shape: how the post crosses the insulation, missing if it does not.
 // BR 443 (2019) clause 4.8.4: U = U0 + psi L / A, psi 0.18 when not calculated. Thermal posts: Ancon TWP2 brochure, 0.04 to 0.06.
-const POST = {
-  none: ['No wind posts', 0, '', 'Posts stiffen long or tall masonry panels. Your structural engineer decides if they are needed.'],
-  angle: ['Angle, one leg built into the inner leaf', null, 'angle', 'The common type. A 6 mm angle passes through the insulation into the blockwork.'],
-  channel: ['Channel, standing in the cavity', null, 'channel', 'A 4 mm channel in the cavity. The blockwork is not cut.'],
-  therm: ['Thermal post, slotted and insulated', .06, 'angle', 'Uses 0.06 W/mK, the top of the maker’s published range. Insulation must fit tightly.'],
-  spine: ['Flat plate inside the inner leaf only', 0, '', 'Does not pass through the insulation, so BR 443 adds nothing to the U-value.'],
-  br443: ['Not known, use the BR 443 value', .18, 'angle', 'BR 443 allows 0.18 W/mK when no calculation exists.'],
-  own: ['Own value from the supplier', null, 'angle', 'Use a 2D calculation to BS EN ISO 10211 for your wall and insulation thickness.']
+const POSTS = {
+  none: {
+    name: 'No wind posts',
+    loss: 0,
+    hint: 'Posts stiffen long or tall masonry panels. Your structural engineer decides if they are needed.',
+  },
+  angle: {
+    name: 'Angle, one leg built into the inner leaf',
+    calculated: true,
+    shape: 'angle',
+    hint: 'The common type. A 6 mm angle passes through the insulation into the blockwork.',
+  },
+  channel: {
+    name: 'Channel, standing in the cavity',
+    calculated: true,
+    shape: 'channel',
+    hint: 'A 4 mm channel in the cavity. The blockwork is not cut.',
+  },
+  therm: {
+    name: 'Thermal post, slotted and insulated',
+    loss: 0.06,
+    shape: 'angle',
+    hint: 'Uses 0.06 W/mK, the top of the maker’s published range. Insulation must fit tightly.',
+  },
+  spine: {
+    name: 'Flat plate inside the inner leaf only',
+    loss: 0,
+    hint: 'Does not pass through the insulation, so BR 443 adds nothing to the U-value.',
+  },
+  br443: {
+    name: 'Not known, use the BR 443 value',
+    loss: 0.18,
+    shape: 'angle',
+    hint: 'BR 443 allows 0.18 W/mK when no calculation exists.',
+  },
+  own: {
+    name: 'Own value from the supplier',
+    shape: 'angle',
+    hint: 'Use a 2D calculation to BS EN ISO 10211 for your wall and insulation thickness.',
+  },
 };
-const PSTEEL = { ss: ['Stainless steel', 17], galv: ['Galvanised carbon steel', 50] };
-const JUNC = [['Plain wall only, no weak spot', 0], ['Behind a wardrobe or sofa on an outside wall', -1], ['Well-designed new junction', .85], ['UK design target for homes', .75], ['Corner of an uninsulated cavity wall', .62], ['Unlined window reveal in an insulated solid wall', .55], ['Concrete lintel or balcony slab passing through', .5], ['Corner of an uninsulated solid wall', .45]];
-const FIN = { std: ['Emulsion paint', .1, 1], open: ['Mineral or clay paint', .02, 2], paper: ['Wallpaper', .15, 0], vinyl: ['Vinyl wallpaper', 2, 0], gloss: ['Gloss or oil paint', 3, 1], tiles: ['Ceramic tiles', 2, 3], bare: ['No coating', 0, 3] };
-const COAT = { none: ['Bare or as built', 1, 0], paint: ['Masonry paint', .15, .1], cream: ['Water-repellent cream', .1, .02], wood: ['Exterior wood paint or stain', .015, .5] };
-const SHIFT = { cold: ['Cold design year (−2 °C)', -2], mean: ['Average year', 0], warm: ['Warm design year (+2 °C)', 2] };
+// conductivity in W/mK
+const POST_STEELS = {
+  ss: { name: 'Stainless steel', conductivity: 17 },
+  galv: { name: 'Galvanised carbon steel', conductivity: 50 },
+};
+// Coldest surface to check, by temperature factor f. BEHIND_FURNITURE stands for a value worked out for the wall in use
+const BEHIND_FURNITURE = -1;
+const WEAK_SPOTS = [
+  { name: 'Plain wall only, no weak spot', factor: 0 },
+  { name: 'Behind a wardrobe or sofa on an outside wall', factor: BEHIND_FURNITURE },
+  { name: 'Well-designed new junction', factor: 0.85 },
+  { name: 'UK design target for homes', factor: 0.75 },
+  { name: 'Corner of an uninsulated cavity wall', factor: 0.62 },
+  { name: 'Unlined window reveal in an insulated solid wall', factor: 0.55 },
+  { name: 'Concrete lintel or balcony slab passing through', factor: 0.5 },
+  { name: 'Corner of an uninsulated solid wall', factor: 0.45 },
+];
+// sd of the room-side finish in m, and its mould class
+const FINISHES = {
+  std: { name: 'Emulsion paint', sd: 0.1, mouldClass: 1 },
+  open: { name: 'Mineral or clay paint', sd: 0.02, mouldClass: 2 },
+  paper: { name: 'Wallpaper', sd: 0.15, mouldClass: 0 },
+  vinyl: { name: 'Vinyl wallpaper', sd: 2, mouldClass: 0 },
+  gloss: { name: 'Gloss or oil paint', sd: 3, mouldClass: 1 },
+  tiles: { name: 'Ceramic tiles', sd: 2, mouldClass: 3 },
+  bare: { name: 'No coating', sd: 0, mouldClass: 3 },
+};
+// uptake: share of rain still absorbed. sd in m
+const COATINGS = {
+  none: { name: 'Bare or as built', uptake: 1, sd: 0 },
+  paint: { name: 'Masonry paint', uptake: 0.15, sd: 0.1 },
+  cream: { name: 'Water-repellent cream', uptake: 0.1, sd: 0.02 },
+  wood: { name: 'Exterior wood paint or stain', uptake: 0.015, sd: 0.5 },
+};
+// temperature shift in K
+const DESIGN_YEARS = {
+  cold: { name: 'Cold design year (−2 °C)', shift: -2 },
+  mean: { name: 'Average year', shift: 0 },
+  warm: { name: 'Warm design year (+2 °C)', shift: 2 },
+};
 // Climate normals 2010 to 2019. name, country, lat, lon, altitude, station, then monthly: T °C, vapour pressure Pa, daily range K, day-to-day s.d. K, lag-1 autocorrelation, wind m/s, wet-day share, rain mm/day, sun W/m2
 // T, humidity and wind: NOAA Global Surface Summary of the Day. Rain and sun: NASA POWER (MERRA-2 and CERES SYN1deg grid averages).
-const CLIM = [
+// prettier-ignore
+const CLIMATES = [
 ["London","UK",51.48,-0.46,25,"London Heathrow",[5.3,5.7,7.7,10.5,13.5,16.6,19.1,18.0,15.5,12.4,8.4,6.7],[757,744,790,871,1051,1279,1420,1434,1313,1184,957,856],[6.0,6.4,8.0,9.6,9.6,9.8,10.1,9.5,9.4,7.4,6.3,6.0],[3.3,3.1,3.0,3.0,3.1,2.7,2.7,2.4,2.4,2.8,3.2,3.7],0.77,[4.2,4.3,4.2,3.9,3.9,4.1,3.9,4.0,3.8,3.9,3.8,4.5],[0.39,0.35,0.3,0.26,0.26,0.26,0.24,0.32,0.26,0.3,0.39,0.37],[2.2,2.0,1.7,1.5,1.8,1.9,1.9,2.2,1.5,2.5,2.6,2.4],[35,63,110,168,203,221,212,174,135,77,41,28]],
 ["Manchester","UK",53.35,-2.27,78,"Manchester",[4.3,4.7,6.2,8.9,11.8,14.7,16.6,15.7,13.6,10.9,7.1,5.5],[726,715,749,837,1010,1240,1406,1391,1267,1105,884,804],[5.1,5.8,7.7,8.7,8.7,8.8,8.8,7.9,7.8,6.7,5.8,5.5],[3.2,3.1,2.9,2.8,3.0,2.5,2.4,2.0,2.4,2.9,3.3,3.8],0.74,[4.1,4.1,4.0,3.8,3.9,3.5,3.4,3.6,3.5,3.9,3.7,4.0],[0.47,0.44,0.39,0.36,0.39,0.46,0.48,0.49,0.44,0.49,0.5,0.5],[2.9,2.6,2.2,1.9,2.2,2.8,3.0,3.1,2.6,3.1,3.2,3.2],[27,55,105,164,204,210,200,167,120,67,33,20]],
 ["Birmingham","UK",52.45,-1.75,100,"Birmingham",[4.3,4.7,6.4,9.0,12.1,15.1,17.5,16.4,14.1,11.1,7.2,5.6],[740,733,766,850,1031,1260,1392,1391,1272,1131,920,825],[5.5,5.9,7.9,9.3,9.2,9.0,9.4,8.5,8.6,6.8,5.7,5.5],[3.4,3.2,3.1,2.8,2.9,2.6,2.5,2.1,2.3,2.9,3.3,3.9],0.75,[3.9,4.1,3.9,3.9,3.8,3.6,3.5,3.5,3.5,3.8,3.7,3.9],[0.38,0.36,0.34,0.33,0.37,0.39,0.4,0.4,0.34,0.43,0.41,0.4],[2.1,1.9,1.7,1.6,2.0,2.2,2.3,2.3,1.7,2.5,2.4,2.3],[32,62,108,166,204,214,208,171,130,74,39,26]],
@@ -448,4 +858,5 @@ const CLIM = [
 ["Singapore","Singapore",1.35,103.99,7,"Singapore Changi Intl",[27.1,27.5,28.1,28.4,28.8,28.7,28.4,28.3,28.2,28.1,27.5,27.1],[2929,2912,3000,3123,3204,3115,3070,3026,3002,3015,3040,2979],[6.4,7.0,7.4,7.4,6.8,6.3,6.1,6.0,6.5,7.0,6.9,6.4],[1.1,1.0,1.1,1.0,1.0,1.1,1.1,1.0,1.0,1.1,0.9,1.0],0.45,[2.8,3.2,2.7,2.1,2.0,2.3,2.7,2.9,2.5,2.0,1.8,2.2],[0.36,0.22,0.26,0.41,0.42,0.39,0.33,0.36,0.35,0.42,0.58,0.5],[7.5,3.6,5.4,6.5,6.4,5.4,5.6,5.6,5.6,6.8,9.4,9.7],[188,215,214,207,192,184,184,188,186,188,179,173]],
 ["Dubai","UAE",25.25,55.36,10,"Dubai Intl",[20.9,21.8,24.5,28.8,32.8,35.0,37.1,36.9,34.6,31.4,26.6,22.7],[1454,1429,1569,1646,1906,2469,2655,2619,2660,2440,1795,1566],[8.2,8.6,9.2,9.9,10.6,10.3,9.5,9.6,9.5,9.0,8.3,8.4],[1.6,2.5,2.7,2.8,2.1,2.0,1.7,1.5,1.5,1.3,2.0,1.6],0.75,[3.3,3.8,3.8,3.6,3.8,3.8,3.9,3.8,3.6,3.4,3.4,3.3],[0.07,0.06,0.08,0.06,0.03,0.02,0.02,0.02,0.02,0.02,0.03,0.05],[0.5,0.4,0.6,0.4,0.2,0.1,0.1,0.1,0.1,0.1,0.2,0.3],[163,197,234,268,302,306,285,272,254,220,179,155]],
 ["Santiago","Chile",-33.39,-70.79,474,"Arturo Merino Benitez Intl",[22.1,21.5,19.6,15.4,12.1,8.7,8.3,10.1,12.8,15.1,18.6,20.5],[1219,1191,1078,983,913,800,791,838,902,935,980,1089],[17.2,17.5,18.4,17.1,15.1,14.4,14.2,15.0,15.4,15.8,17.6,17.6],[2.0,2.0,2.0,2.3,2.2,2.1,2.1,2.4,2.4,2.6,2.8,2.5],0.67,[4.1,3.8,3.3,2.5,2.0,1.8,1.8,2.2,2.7,3.3,3.8,4.2],[0.01,0.0,0.01,0.02,0.1,0.13,0.1,0.09,0.06,0.04,0.01,0.01],[0.2,0.3,0.3,0.4,1.4,2.1,1.5,1.3,0.5,0.4,0.3,0.2],[366,330,269,186,120,89,98,131,187,249,322,367]]
-].map(a => ({ n: a[0], c: a[1], la: a[2], lo: a[3], el: a[4], st: a[5], T: a[6], e: a[7], dr: a[8], sd: a[9], ac: a[10], w: a[11], wd: a[12], pr: a[13], so: a[14] }));
+].map(([name, country, latitude, longitude, altitude, station, temperature, vapourPressure, dailyRange, spread, persistence, wind, wetShare, rain, sun]) =>
+  ({ name, country, latitude, longitude, altitude, station, temperature, vapourPressure, dailyRange, spread, persistence, wind, wetShare, rain, sun }));

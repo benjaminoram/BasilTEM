@@ -1,45 +1,369 @@
-const {chromium}=require('playwright');
-(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'}).catch(()=>chromium.launch());
-const errs=[];
-async function mk(w,h,scheme,mob){const c=await b.newContext({viewport:{width:w,height:h},colorScheme:scheme,isMobile:mob,hasTouch:mob});await c.route('**/*googleapis*/**',r=>r.abort());const p=await c.newPage();p.on('pageerror',e=>errs.push(w+' '+e.stack.slice(0,300)));p.on('console',m=>m.type()=='error'&&!/ERR_/.test(m.text())&&errs.push(m.text()));await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));return p}
-const ready=p=>p.waitForFunction(()=>document.querySelector('#verdict')&&document.getElementById('busy').style.display==='none',null,{timeout:60000});
-const wide=async(p,n)=>{const o=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);if(o>0)errs.push('overflow '+n+' '+o)};
-const only=process.argv[2]||'';if(!only||only==='general'){
-const p=await mk(1280,900,'light');let t=Date.now();await ready(p);console.log('first result',Date.now()-t,'ms');await p.screenshot({path:__dirname+'/shots/s1.png',fullPage:true});
-await p.click('text=Test improvements');await p.waitForSelector('text=Use this',{timeout:90000});console.log(await p.$eval('#fixsec',e=>e.innerText));
-for(const x of['build','conditions','library','saved','report']){await p.click(`nav a[href="#${x}"]`);await p.waitForTimeout(150);await p.screenshot({path:__dirname+`/shots/s_${x}.png`,fullPage:x!='library'});await wide(p,x)}
-await p.click('text=Run the benchmark');await p.waitForSelector('text=reference values matched',{timeout:60000});await p.click('text=Check grid and time step');await p.waitForSelector('text=Compared with',{timeout:90000});console.log(await p.$$eval('.rep p',a=>a.map(e=>e.innerText).filter(t=>/matched|Compared/.test(t))));
-// phone
-const m=await mk(390,844,'dark',true);await ready(m);await m.screenshot({path:__dirname+'/shots/m1.png',fullPage:true});
-for(const x of['results','build','conditions','library','saved','report']){await m.click(`nav a[href="#${x}"]`);await m.waitForTimeout(150);await wide(m,'m '+x);if(x=='build'||x=='conditions')await m.screenshot({path:__dirname+`/shots/m_${x}.png`,fullPage:true})}
-// wizard on phone
-await m.click('header >> text=Guided setup');const snap=async n=>{await m.waitForTimeout(100);await m.screenshot({path:__dirname+`/shots/w${n}.png`});const o=await m.evaluate(()=>{const e=document.querySelector('#wiz .mid');return e.scrollWidth-e.clientWidth});if(o>0)errs.push('wiz overflow '+n+' '+o)};
-await snap(0);await m.click('[data-a=znext]');await snap(1);await m.click('[data-a=zel][data-i=wall]');await m.click('[data-a=znext]');await m.click('[data-a=zcon][data-i=w_solid9]');await m.selectOption('#zadd','in');await m.selectOption('#zins','pir_f');await snap(2);await m.click('[data-a=znext]');await m.selectOption('#clim','Glasgow');await m.selectOption('#rain','main');await snap(3);await m.click('[data-a=znext]');await m.selectOption('#room','household');await snap(4);await m.click('[data-a=znext]');await snap(5);await m.click('[data-a=znext]');await snap(6);await m.click('[data-a=znext]');await m.waitForTimeout(300);await ready(m);console.log('wizard ->',await m.$eval('#verdict',e=>e.innerText));
-await m.click('header >> text=Save');await m.click('nav a[href="#saved"]');await m.waitForTimeout(200);console.log(await m.$eval('table',e=>e.innerText));
-await m.reload();await m.click('nav a[href="#results"]');await ready(m);console.log('after reload:',await m.$eval('.head h2',e=>e.innerText));
-// roundtrip export/import
-const r=await m.evaluate(()=>{const j=JSON.parse(localStorage['dratmech.saved']);return JSON.stringify(j)});await m.click('nav a[href="#saved"]');await m.fill('#imp',r);await m.click('[data-a=imp]');await m.waitForTimeout(100);console.log('import:',await m.$eval('#impm',e=>e.innerText));await m.fill('#imp','{"layers":[{"id":"<img src=x onerror=alert(1)>"}],"el":"wall"}');await m.click('[data-a=imp]');console.log('bad import:',await m.$eval('#impm',e=>e.innerText));
+// The app in a browser, on a desktop and a phone. Pictures of the pages go to tests/shots.
+// Usage: node tests/ui.js [part of a check's name]
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const browser = require('./browser.js');
+const { DESKTOP, PHONE, stored, current, show, press, type, settled, screenshot } = browser;
+
+const PAGES = ['results', 'build', 'conditions', 'library', 'saved', 'report'];
+const DEVICES = { desktop: DESKTOP, phone: PHONE };
+const VERSION = fs.readFileSync(path.join(__dirname, '../VERSION'), 'utf8').split(' ')[0];
+
+const isOpen = page => page.evaluate(() => !document.querySelector('#welcome').hidden);
+async function openWithoutWelcome(open, device) {
+  const page = await open(DEVICES[device]);
+  if (await isOpen(page)) await page.click('text=Look around first');
+  return page;
 }
-const idle=p=>p.waitForFunction(()=>document.getElementById('busy').style.display==='none',null,{timeout:60000});
-// version label, weather scenes (white text keeps 4.5 to 1 over at least 99.5% of the sky), gradual change, pause, reduced motion
-if(!only||only==='sky'){for(const [w,h,sc,mob] of [[1280,900,'light'],[1280,900,'dark'],[390,844,'light',true],[390,844,'dark',true]]){const q=await mk(w,h,sc,mob);await ready(q);const v=require('fs').readFileSync(__dirname+'/../VERSION','utf8').split(' ');if(!(await q.innerText('#ver')).startsWith('v'+v[0]))errs.push('version label');
-for(const n of await q.evaluate(()=>Object.keys(SKY.SCENES))){const o=await q.evaluate(n=>{SKY.show(n);const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};let bad=0,all=0;for(const c of document.querySelectorAll('.sky')){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4){all++;if(1.05/(.2126*lin(d[i])+.7152*lin(d[i+1])+.0722*lin(d[i+2])+.05)<4.5)bad++}}return bad/all},n);if(o>.005)errs.push(`contrast ${n} ${w} ${sc} ${(o*100).toFixed(2)}%`);if(n==='sun')await q.screenshot({path:__dirname+`/shots/sky_${w}_${sc}.png`,clip:{x:0,y:0,width:w,height:190}})}
-await q.evaluate(()=>scrollTo(0,900));await q.waitForTimeout(100);const bx=await q.locator("#ver").boundingBox();if(bx.y!==0||Math.round(bx.x+bx.width)!==w)errs.push('version label not fixed at the top right');await wide(q,'sky '+w)}
-const q=await mk(1280,900,'light');await ready(q);const r=await q.evaluate(()=>{const cv=document.querySelector('.sky'),px=()=>[...cv.getContext('2d').getImageData(5,cv.height-3,1,1).data].slice(0,3);SKY.run(false);const seen=new Set();let jump=0,a=px();for(let i=0;i<6000;i++){SKY.step(.1);if(i%5===0){SKY.paint();const b=px();jump=Math.max(jump,...b.map((v,k)=>Math.abs(v-a[k])));a=b}seen.add(SKY.name)}return [seen.size,jump]});console.log('scenes in ten minutes',r[0],'largest colour step in half a second',r[1]);if(r[0]<4||r[1]>30)errs.push('weather change '+r);
-await q.click('#sky');if(await q.getAttribute('#sky','aria-label')!=='Pause the weather background')errs.push('play');await q.click('#sky');await q.reload();await ready(q);if(await q.getAttribute('#sky','aria-label')!=='Play the weather background')errs.push('pause not remembered');
-const c=await b.newContext({reducedMotion:'reduce'}),z=await c.newPage();await z.goto('file://'+require('path').resolve(__dirname,'../index.html'));if(await z.evaluate(()=>SKY.on))errs.push('reduced motion ignored')}
-// an analysis saved before brackets and wind posts existed still opens on every page
-if(!only||only==='general'||only==='old'){const q=await mk(1280,900,'light');await ready(q);await q.click('header >> text=Save');await q.evaluate(()=>{const a=JSON.parse(localStorage['dratmech.saved']);for(const k of ['bk','bn','bx','wp','wm','ws','wx'])delete a[0].input[k];a[0].name=a[0].input.name='Old one';localStorage['dratmech.saved']=JSON.stringify(a)});await q.reload();await q.click('nav a[href="#saved"]');await q.click('text=Old one');await q.waitForTimeout(500);await ready(q);for(const x of ['build','conditions','report','results']){await q.click(`nav a[href="#${x}"]`);await q.waitForTimeout(200)}await q.click('nav a[href="#build"]');await q.waitForSelector('#bk',{timeout:5000}).catch(()=>errs.push('old analysis: build-up page failed'))}
-// brackets: preset, change type, own value, saved round trip, wizard overcladding, on desktop and phone
-if(!only||only==='brackets')for(const [q,n] of [[await mk(1280,900,'light'),'d'],[await mk(390,844,'dark',true),'p']]){await ready(q);if(await q.isVisible('#hello'))await q.click('text=Look around first');await q.click('nav a[href="#library"]');await q.fill('#lq','helping hand');await q.waitForTimeout(400);await q.screenshot({path:__dirname+`/shots/hh_lib_${n}.png`});await q.click('[data-i=w_hh_conc]');await q.waitForTimeout(500);await ready(q);await q.waitForSelector('text=Heat lost through the helping hand brackets');await q.screenshot({path:__dirname+`/shots/hh_res_${n}.png`,fullPage:true});
-await q.click('nav a[href="#build"]');await q.selectOption('#bk','own');await q.fill('#bx','0.05');await q.press('#bx','Tab');await q.fill('#bn','3');await q.press('#bn','Tab');await q.waitForTimeout(600);await idle(q);await wide(q,'hh '+n);await q.screenshot({path:__dirname+`/shots/hh_build_${n}.png`,fullPage:true});console.log('own value:',(await q.innerText('#main')).match(/[\d.]+ W\/m²K overall[^]*?which add [\d.]+/)?.[0].replace(/\n/g,' '));
-await q.click('header >> text=Save');const j=await q.evaluate(()=>JSON.parse(localStorage['dratmech.saved'])[0]);await q.click('nav a[href="#saved"]');await q.fill('#imp',JSON.stringify(j));await q.click('[data-a=imp]');const c=await q.evaluate(()=>{const s=JSON.parse(localStorage['dratmech.current']);return [s.bk,s.bn,s.bx]});if(c.join()!=='own,3,0.05')errs.push('bracket round trip '+c);
-await q.click('nav a[href="#report"]');await q.waitForTimeout(500);await idle(q);await q.waitForSelector('text=Own value from the supplier');
-await q.click('header >> text=Guided setup');for(let i=0;i<2;i++)await q.click('[data-a=znext]');await q.click('[data-a=zcon][data-i=w_solid9]');await q.selectOption('#zadd','rs');if(await q.inputValue('#zins')!=='alu_m')errs.push('brick bracket default');await q.waitForTimeout(100);await q.screenshot({path:__dirname+`/shots/hh_wiz_${n}.png`});for(let i=0;i<4;i++)await q.click('[data-a=znext]');await q.screenshot({path:__dirname+`/shots/hh_wiz7_${n}.png`});await q.click('[data-a=znext]');await q.waitForTimeout(500);await ready(q);console.log(n,await q.$eval('.head h2',e=>e.innerText))}
-// wind posts: preset, own value, round trip, ignored on a solid wall, wizard keeps the choice while the cavity fill changes
-if(!only||only==='posts')for(const [q,n] of [[await mk(1280,900,'light'),'d'],[await mk(390,844,'dark',true),'p']]){await ready(q);if(await q.isVisible('#hello'))await q.click('text=Look around first');await q.click('nav a[href="#library"]');await q.fill('#lq','wind post');await q.waitForTimeout(400);await q.screenshot({path:__dirname+`/shots/wp_lib_${n}.png`});await q.click('[data-i=w_wp_part]');await q.waitForTimeout(500);await ready(q);await q.waitForSelector('text=Heat lost through the wind posts');await q.screenshot({path:__dirname+`/shots/wp_res_${n}.png`});
-await q.click('nav a[href="#build"]');await q.selectOption('#wm','galv');await q.waitForTimeout(500);await idle(q);console.log('galvanised:',(await q.innerText('#main')).match(/The wind posts add[^.]*\.[^.]*\.\d+/)?.[0]);await q.selectOption('#wp','own');await q.fill('#wx','0.12');await q.press('#wx','Tab');await q.fill('#ws','2');await q.press('#ws','Tab');await q.waitForTimeout(600);await idle(q);await wide(q,'wp '+n);await q.screenshot({path:__dirname+`/shots/wp_build_${n}.png`,fullPage:true});if(!/wind posts add 0\.06/.test(await q.innerText('#main')))errs.push('own psi '+n);
-await q.click('header >> text=Save');const j=await q.evaluate(()=>JSON.parse(localStorage['dratmech.saved'])[0]);await q.click('nav a[href="#saved"]');await q.fill('#imp',JSON.stringify(j));await q.click('[data-a=imp]');const c=await q.evaluate(()=>{const s=JSON.parse(localStorage['dratmech.current']);return [s.wp,s.wm,s.ws,s.wx]});if(c.join()!=='own,galv,2,0.12')errs.push('post round trip '+c);
-await q.click('nav a[href="#report"]');await q.waitForTimeout(500);await idle(q);await q.waitForSelector('text=Own value from the supplier, 2 m apart');
-await q.click('header >> text=Guided setup');for(let i=0;i<2;i++)await q.click('[data-a=znext]');await q.click('[data-a=zcon][data-i=w_solid9]');if(await q.$('#wiz #wp'))errs.push('posts offered on a solid wall');await q.click('[data-a=zcon][data-i=w_cav_block]');await q.selectOption('#zadd','cav');await q.selectOption('#wiz #wp','angle');await q.selectOption('#zins','epsb');await q.screenshot({path:__dirname+`/shots/wp_wiz_${n}.png`});if(await q.inputValue('#wiz #wp')!=='angle')errs.push('wizard lost the post');for(let i=0;i<4;i++)await q.click('[data-a=znext]');await q.waitForSelector('#wiz >> text=3 m apart');await q.click('[data-a=znext]');await q.waitForTimeout(500);await ready(q);await q.waitForSelector('text=Heat lost through the wind posts');console.log(n,await q.$eval('.head h2',e=>e.innerText))}
-console.log('ERRORS',errs);await b.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)})
+async function assertFits(page, what) {
+  const excess = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(excess <= 0, `${what} is ${excess} px too wide`);
+}
+async function assertDialogFits(page, what) {
+  const excess = await page.evaluate(() => {
+    const body = document.querySelector('#setup .mid');
+    return body.scrollWidth - body.clientWidth;
+  });
+  assert.ok(excess <= 0, `${what} is ${excess} px too wide`);
+}
+async function next(page, steps = 1) {
+  for (let i = 0; i < steps; i++) await press(page, 'setupNext');
+}
+// Saves, imports the saved text again and returns the design
+async function roundTrip(page) {
+  await page.click('header >> text=Save');
+  const [record] = await stored(page, 'saved');
+  await show(page, 'saved');
+  await page.fill('#import-text', JSON.stringify(record));
+  await press(page, 'importText');
+  assert.equal(await page.innerText('#import-message'), 'Imported and opened.');
+  return current(page);
+}
+
+// A preset with brackets, an own value, saving and the guided setup
+async function brackets(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'library');
+  await page.fill('#library-search', 'helping hand');
+  await screenshot(page, `brackets-library-${device}`);
+  await press(page, 'useConstruction', 'w_hh_conc');
+  await settled(page);
+  assert.ok(await page.isVisible('text=Heat lost through the helping hand brackets'));
+  await screenshot(page, `brackets-results-${device}`, { fullPage: true });
+
+  await show(page, 'build');
+  await page.selectOption('#bracket-type', 'own');
+  await type(page, '#bracket-loss', '0.05');
+  await type(page, '#bracket-density', '3');
+  await settled(page);
+  await assertFits(page, 'build-up page');
+  await screenshot(page, `brackets-build-up-${device}`, { fullPage: true });
+  assert.match(await page.innerText('#main'), /without the brackets, which add 0\.15/);
+
+  const design = await roundTrip(page);
+  assert.deepEqual(design.bracket, { type: 'own', density: 3, loss: 0.05 });
+  await show(page, 'report');
+  await settled(page);
+  assert.ok(await page.isVisible('text=Own value from the supplier'));
+
+  await page.click('header >> text=Guided setup');
+  await next(page, 2);
+  await press(page, 'setupConstruction', 'w_solid9');
+  await page.selectOption('#added-where', 'rainscreen');
+  assert.equal(await page.inputValue('#added-type'), 'alu_m');
+  await screenshot(page, `brackets-setup-${device}`);
+  await next(page, 4);
+  await screenshot(page, `brackets-setup-check-${device}`);
+  await next(page);
+  await settled(page);
+  return page.innerText('.head h2 >> nth=0');
+}
+// A preset with wind posts, an own value, saving, a wall without them, and the guided setup
+async function windPosts(open, device) {
+  const page = await openWithoutWelcome(open, device);
+  await show(page, 'library');
+  await page.fill('#library-search', 'wind post');
+  await press(page, 'useConstruction', 'w_wp_part');
+  await settled(page);
+  assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
+  await screenshot(page, `posts-results-${device}`);
+
+  await show(page, 'build');
+  const lossOf = async steel => {
+    await page.selectOption('#post-steel', steel);
+    await settled(page);
+    return +(await page.innerText('#main')).match(/ψ = ([\d.]+)/)[1];
+  };
+  assert.ok((await lossOf('ss')) < (await lossOf('galv')));
+  await page.selectOption('#post-type', 'own');
+  await type(page, '#post-loss', '0.12');
+  await type(page, '#post-spacing', '2');
+  await settled(page);
+  await assertFits(page, 'build-up page');
+  await screenshot(page, `posts-build-up-${device}`, { fullPage: true });
+  assert.match(await page.innerText('#main'), /wind posts add 0\.06/);
+
+  const design = await roundTrip(page);
+  assert.deepEqual(design.post, { type: 'own', steel: 'galv', spacing: 2, loss: 0.12 });
+  await show(page, 'report');
+  await settled(page);
+  assert.ok(await page.isVisible('text=Own value from the supplier, 2 m apart'));
+
+  await page.click('header >> text=Guided setup');
+  await next(page, 2);
+  await press(page, 'setupConstruction', 'w_solid9');
+  assert.equal(await page.locator('#setup-post-type').count(), 0, 'posts are offered on a solid wall');
+  await press(page, 'setupConstruction', 'w_cav_block');
+  await page.selectOption('#added-where', 'cavity');
+  await page.selectOption('#setup-post-type', 'angle');
+  await page.selectOption('#added-type', 'epsb');
+  assert.equal(await page.inputValue('#setup-post-type'), 'angle');
+  await screenshot(page, `posts-setup-${device}`);
+  await next(page, 4);
+  assert.ok(await page.isVisible('#setup >> text=3 m apart'));
+  await next(page);
+  await settled(page);
+  assert.ok(await page.isVisible('text=Heat lost through the wind posts'));
+}
+
+// Share of the weather background on which white text has a contrast below 4.5 to 1
+function lowContrastShare(scene) {
+  SKY.show(scene);
+  const linear = v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  let low = 0,
+    all = 0;
+  for (const canvas of document.querySelectorAll('.sky')) {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) {
+      const luminance = 0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2]);
+      all++;
+      if (1.05 / (luminance + 0.05) < 4.5) low++;
+    }
+  }
+  return low / all;
+}
+// Ten minutes of weather: how many scenes, and the largest change of colour within half a second. The colour is the mean of
+// a patch, so that a single snowflake or raindrop does not count.
+function watchWeather() {
+  const canvas = document.querySelector('.sky'),
+    meanColour = () => {
+      const { data } = canvas.getContext('2d').getImageData(0, canvas.height - 20, 80, 20),
+        sums = [0, 0, 0];
+      data.forEach((v, i) => i % 4 < 3 && (sums[i % 4] += v));
+      return sums.map(sum => (sum * 4) / data.length);
+    },
+    seen = new Set();
+  SKY.run(false);
+  let jump = 0,
+    before = meanColour();
+  for (let i = 0; i < 6000; i++) {
+    SKY.step(0.1);
+    seen.add(SKY.name);
+    if (i % 5) continue;
+    SKY.paint();
+    const now = meanColour();
+    jump = Math.max(jump, ...now.map((v, k) => Math.abs(v - before[k])));
+    before = now;
+  }
+  return { scenes: seen.size, jump };
+}
+async function skyAndVersion(open, options) {
+  const page = await open(options),
+    { width, height } = options.viewport;
+  assert.ok((await page.innerText('#ver')).startsWith('v' + VERSION), 'version label');
+  for (const scene of await page.evaluate(() => Object.keys(SKY.SCENES))) {
+    const low = await page.evaluate(lowContrastShare, scene);
+    assert.ok(low <= 0.005, `${scene}: ${(low * 100).toFixed(2)}% of the sky has too little contrast`);
+  }
+  await screenshot(page, `sky-${width}-${options.colorScheme}`, { clip: { x: 0, y: 0, width, height: 190 } });
+  await page.evaluate(top => scrollTo(0, top), height);
+  await page.waitForTimeout(100);
+  const label = await page.locator('#ver').boundingBox();
+  assert.equal(label.y, 0);
+  assert.equal(Math.round(label.x + label.width), width);
+  await assertFits(page, 'page');
+}
+
+const CHECKS = {
+  async 'every page on a desktop'(open) {
+    const page = await open();
+    for (const name of PAGES) {
+      await show(page, name);
+      await page.waitForTimeout(150);
+      await assertFits(page, name);
+      await screenshot(page, `desktop-${name}`, { fullPage: name !== 'library' });
+    }
+  },
+  async 'every page on a phone'(open) {
+    const page = await open(PHONE);
+    for (const name of PAGES) {
+      await show(page, name);
+      await page.waitForTimeout(150);
+      await assertFits(page, name);
+      await screenshot(page, `phone-${name}`, { fullPage: name !== 'library' });
+    }
+  },
+  async 'suggested changes are tested and used'(open) {
+    const page = await open();
+    await press(page, 'testFixes');
+    await page.waitForSelector('[data-action=applyFix]', { timeout: 90000 });
+    const best = await page.innerText('#fixes tbody tr:nth-child(2) b'),
+      before = await current(page).catch(() => null);
+    await press(page, 'applyFix', 0);
+    await settled(page);
+    assert.notDeepEqual(await current(page), before);
+    return 'best is: ' + best;
+  },
+  async 'benchmark and grid check'(open) {
+    const page = await open();
+    await show(page, 'report');
+    await press(page, 'runBenchmark');
+    await page.waitForSelector('text=48 of 48 reference values matched', { timeout: 60000 });
+    await press(page, 'checkGrid');
+    await page.waitForSelector('text=Compared with', { timeout: 90000 });
+    return page.innerText('text=Compared with');
+  },
+  async 'files can be downloaded'(open) {
+    const page = await open();
+    await show(page, 'report');
+    const file = async action => {
+      const [download] = await Promise.all([page.waitForEvent('download'), press(page, action)]);
+      return fs.readFileSync(await download.path(), 'utf8');
+    };
+    const { result, input } = JSON.parse(await file('exportJson')),
+      csv = (await file('exportCsv')).split('\n');
+    assert.equal(input.version, 2);
+    assert.equal(csv.length, 1 + 365 * result.years);
+    assert.ok(csv.every(line => line.split(',').length === csv[0].split(',').length));
+    assert.match(await file('exportReport'), /Hygrothermal calculation report[^]*Positions assessed/);
+  },
+  async 'a weather file is used'(open) {
+    const page = await open(),
+      hour = (month, day, h) => {
+        const values = Array(35).fill('0');
+        Object.assign(values, [2020, month, day, h, 0, '', '9.0', '6.0', '80', '101325']);
+        Object.assign(values, { 13: 100, 14: 50, 15: 60, 20: 225, 21: '4.0', 33: '0.1' });
+        return values.join(',');
+      };
+    const days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31],
+      hours = days.flatMap((n, m) =>
+        Array.from({ length: n * 24 }, (_, i) => hour(m + 1, Math.floor(i / 24) + 1, (i % 24) + 1)),
+      ),
+      location = 'LOCATION,Testville,-,GBR,Test,0,51.5,-0.1,0,12';
+    const use = text =>
+      page.setInputFiles('#weather-file', { name: 'test.epw', mimeType: 'text/plain', buffer: Buffer.from(text) });
+    await show(page, 'conditions');
+    await use('nonsense');
+    await page.waitForSelector('#busy:has-text("not an EPW file")');
+    await use([location, ...Array(7).fill('-'), ...hours].join('\n'));
+    await page.waitForSelector('text=Using Testville');
+    await settled(page);
+    await show(page, 'report');
+    assert.match(await page.innerText('.rep'), /Hourly weather file, Testville[^]*Altitude\s+12 m/);
+    await show(page, 'conditions');
+    await press(page, 'dropWeatherFile');
+    assert.equal((await current(page)).conditions.useWeatherFile, false);
+  },
+  async 'guided setup on a phone, then save, reload and import'(open) {
+    const page = await open(PHONE);
+    await page.click('header >> text=Guided setup');
+    const step = async number => {
+      await screenshot(page, `setup-${number}`);
+      await assertDialogFits(page, 'setup step ' + number);
+      await next(page);
+    };
+    await step(1);
+    await press(page, 'setupElement', 'wall');
+    await step(2);
+    await press(page, 'setupConstruction', 'w_solid9');
+    await page.selectOption('#added-where', 'inside');
+    await page.selectOption('#added-type', 'pir_f');
+    await step(3);
+    await page.selectOption('#setup-climate', 'Glasgow');
+    await page.selectOption('#setup-drivingRain', 'main');
+    await step(4);
+    await page.selectOption('#setup-room', 'household');
+    await step(5);
+    await step(6);
+    await step(7);
+    await settled(page);
+    const name = await page.innerText('.head h2 >> nth=0'),
+      made = await current(page);
+    assert.match(name, /insulated inside/);
+    assert.deepEqual([made.conditions.climate, made.conditions.room], ['Glasgow', 'household']);
+    await page.click('header >> text=Save');
+    await show(page, 'saved');
+    assert.ok((await page.innerText('table')).includes(name));
+
+    await page.reload();
+    await settled(page);
+    await show(page, 'results');
+    assert.equal(await page.innerText('.head h2 >> nth=0'), name);
+    assert.deepEqual(await roundTrip(page), made);
+    await page.fill('#import-text', '{"layers":[{"id":"<img src=x onerror=alert(1)>"}],"element":"wall","version":2}');
+    await press(page, 'importText');
+    assert.match(await page.innerText('#import-message'), /Unknown material/);
+  },
+  async 'cancelling the guided setup changes nothing'(open) {
+    const page = await open();
+    await show(page, 'conditions');
+    await type(page, '#altitude', '100');
+    const before = await current(page);
+    await page.click('header >> text=Guided setup');
+    await press(page, 'setupGoal', 'damp');
+    await next(page, 2);
+    await press(page, 'setupConstruction', 'w_solid13');
+    await next(page);
+    await page.selectOption('#setup-climate', 'Oslo');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.inputValue('#climate'), 'London');
+    await settled(page);
+    assert.deepEqual(await current(page), before);
+  },
+  async 'what version 8 stored in the browser is kept'(open) {
+    const page = await open(),
+      record = require('./data/version-1.json');
+    await page.evaluate(saved => {
+      localStorage.clear();
+      localStorage['dratmech.saved'] = JSON.stringify([saved]);
+      localStorage['dratmech.current'] = JSON.stringify(saved.input);
+      localStorage['dratmech.seen'] = '1';
+    }, record);
+    await page.reload();
+    await settled(page);
+    assert.equal(await isOpen(page), false, 'the welcome note is shown again');
+    assert.equal(await page.innerText('.head h2 >> nth=0'), record.name);
+    await show(page, 'saved');
+    await press(page, 'openSaved', record.id);
+    await settled(page);
+    for (const name of PAGES) {
+      await show(page, name);
+      await page.waitForTimeout(100);
+    }
+    await show(page, 'results');
+    assert.equal(await page.innerText('#verdict h2'), record.result.head);
+  },
+  'brackets on a desktop': open => brackets(open, 'desktop'),
+  'brackets on a phone': open => brackets(open, 'phone'),
+  'wind posts on a desktop': open => windPosts(open, 'desktop'),
+  'wind posts on a phone': open => windPosts(open, 'phone'),
+  'sky and version on a desktop, light': open => skyAndVersion(open, DESKTOP),
+  'sky and version on a desktop, dark': open => skyAndVersion(open, { ...DESKTOP, colorScheme: 'dark' }),
+  'sky and version on a phone, light': open => skyAndVersion(open, { ...PHONE, colorScheme: 'light' }),
+  'sky and version on a phone, dark': open => skyAndVersion(open, PHONE),
+  async 'weather changes gradually and can be paused'(open) {
+    const page = await open(),
+      { scenes, jump } = await page.evaluate(watchWeather),
+      label = () => page.getAttribute('#sky', 'aria-label');
+    assert.ok(scenes >= 4 && jump <= 15, `${scenes} scenes, colour step ${jump}`);
+    await page.click('#sky');
+    assert.equal(await label(), 'Pause the weather background');
+    await page.click('#sky');
+    await page.reload();
+    assert.equal(await label(), 'Play the weather background');
+    const still = await open({ ...DESKTOP, reducedMotion: 'reduce' });
+    assert.equal(await still.evaluate(() => SKY.on), false);
+  },
+};
+browser.runBrowserChecks(CHECKS, process.argv[2]);

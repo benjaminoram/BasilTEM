@@ -1,0 +1,214 @@
+// ---------- judging the results ----------
+// Turns the engine's results into checks with a status, and one headline.
+// Status: ok, warn, fail or info.
+const SEVERITY = { ok: 0, info: 0, warn: 1, fail: 2 };
+const GROWTH_STARTS = 1, // mould index
+  GROWTH_VISIBLE = 3;
+const mouldStatus = index => (index >= GROWTH_VISIBLE ? 'fail' : index >= GROWTH_STARTS ? 'warn' : 'ok');
+
+// "between the brick and the plaster". position: from the engine
+function placeName(position, design) {
+  const name = i => shortName(design.layers[i].id, design).toLowerCase(),
+    isAir = i => material(design.layers[i].id, design).air,
+    { kind, left, right } = position;
+  if (kind === 'surface') return 'on the room surface';
+  if (kind === 'junction') {
+    if (design.conditions.weakSpot !== 0) return 'at cold corners and junctions';
+    return hasBridge(windPost, design) ? 'behind the wind posts' : 'behind the cladding brackets';
+  }
+  if (right == null) return `at the inner face of the ${name(left)}`;
+  if (isAir(left)) return `on the outer face of the ${name(right)}`;
+  if (isAir(right)) return `on the inner face of the ${name(left)}`;
+  return `between the ${name(left)} and the ${name(right)}`;
+}
+const placeTitle = (position, design) => capitalise(placeName(position, design));
+
+// Position that needs attention most, as an index
+function worstPosition(result) {
+  const concern = p => (p.info ? -1 : p.maxFinalYear + p.max * 0.1 + Math.max(...finalYear(p.RH)) / 1e4),
+    concerns = result.positions.map(concern);
+  return concerns.indexOf(Math.max(...concerns));
+}
+
+function mouldCheck(kind, title, positions, design) {
+  const concern = p => p.maxFinalYear + p.max / 10,
+    position = positions.reduce((worst, p) => (concern(p) > concern(worst) ? p : worst)),
+    { max, maxFinalYear: last } = position,
+    finalStatus = mouldStatus(last),
+    status = SEVERITY[finalStatus] >= SEVERITY[mouldStatus(max)] ? finalStatus : 'warn';
+  let text = 'Conditions stay too dry, too cold or too brief for mould to grow.';
+  if (last >= GROWTH_VISIBLE) text = 'Growth would be visible to the eye. The usual pass limit is an index below 3.';
+  else if (last >= GROWTH_STARTS)
+    text = 'Growth would start but stay microscopic. The usual pass limit is an index below 3.';
+  else if (max >= GROWTH_STARTS)
+    text = `The index peaks at ${formatNumber(max, 1)} while the construction dries out, then settles at ${formatNumber(last, 1)} or below in the final year.`;
+  if (max > 0.05) text = `${placeTitle(position, design)}. ${text}`;
+  return { kind, status, title, value: 'Index ' + formatNumber(last, 1), text, position };
+}
+function timberCheck({ layer, max, decayDays }, design) {
+  const { id } = design.layers[layer],
+    solid = material(id, design).wood === 1,
+    limit = solid ? 20 : 18, // % by mass
+    decay = decayDays ? ` The decay-risk humidity curve is exceeded on ${decayDays} days a year.` : '';
+  return {
+    kind: 'timber',
+    status: max > limit + 5 || decayDays > 60 ? 'fail' : max > limit ? 'warn' : 'ok',
+    title: `Moisture in the ${shortName(id, design).toLowerCase()}`,
+    value: formatNumber(max) + '%',
+    text: `Highest daily value in the wettest 10 mm, final year. Limit ${limit}% by mass for ${solid ? 'solid timber' : 'wood-based panels'}.${decay}`,
+  };
+}
+// Insulation that cannot absorb water: its peak water content, if there is enough to mention
+function wetInsulationChecks(result, design) {
+  return design.layers.flatMap(({ id, d }, i) => {
+    const m = material(id, design);
+    if (!m.ins || m.h || m.min || i <= result.vented) return [];
+    const grams = Math.max(...finalYear(result.layerWater[i])) * d;
+    if (grams <= 100) return [];
+    return {
+      kind: 'wetInsulation',
+      status: grams > 500 ? 'fail' : grams > 200 ? 'warn' : 'ok',
+      title: `Water in the ${shortName(id, design).toLowerCase()}`,
+      value: formatNumber(grams) + ' g/m²',
+      text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
+    };
+  });
+}
+function balanceCheck({ drift, totalWater, years }) {
+  const gain = drift * 1000, // g/m2 in the last year
+    total = mean(finalYear(totalWater)) * 1000,
+    rising = years > 1 && gain > 50 && gain / total > 0.01,
+    sign = Math.abs(gain) < 0.5 ? '' : gain > 0 ? '+' : '−';
+  let text = `The yearly cycle repeats after ${years} years, so moisture is not building up.`;
+  if (rising)
+    text = `Water content is still rising after ${years} years. Thick walls can take decades to settle. If the curve is not flattening, the build-up cannot dry fast enough.`;
+  else if (gain < -50) text = 'The construction is still drying out, year by year.';
+  return {
+    kind: 'balance',
+    status: rising ? 'warn' : 'ok',
+    title: 'Moisture balance over the years',
+    value: `${sign}${formatNumber(Math.abs(gain))} g/m² a year`,
+    text,
+  };
+}
+function dewPointCheck({ monthly }) {
+  const peak = monthly.peak * 1000,
+    left = monthly.left * 1000,
+    end =
+      left > 1
+        ? ` and ${formatNumber(left)} g/m² is left at the end of the year`
+        : ' and dries out completely in summer';
+  return {
+    kind: 'dewPoint',
+    status: left > 10 || peak > 200 ? 'warn' : 'ok',
+    title: 'Monthly dew-point check (BS EN ISO 13788)',
+    value: formatNumber(peak) + ' g/m²',
+    text:
+      peak < 1
+        ? 'No condensation predicted inside the construction in any month.'
+        : `Condensation peaks at ${formatNumber(peak)} g/m²${end}. This older method ignores rain, sun, storage and capillary flow, so the simulation above takes precedence.`,
+  };
+}
+const surfaceFactorCheck = (factor, { requiredFactor, worstMonth }) => ({
+  kind: 'surfaceFactor',
+  status: factor >= requiredFactor ? 'ok' : 'warn',
+  title: 'Surface temperature factor at the weak spot',
+  value: formatNumber(factor, 2),
+  text: `Needs at least ${formatNumber(requiredFactor, 2)} to keep surface humidity below 80% in the worst month, ${MONTHS[worstMonth]}.`,
+});
+const frostCheck = cycles => ({
+  kind: 'frost',
+  status: cycles > 10 ? 'warn' : 'info',
+  title: 'Frost cycles in wet masonry',
+  value: cycles + ' a year',
+  text: 'Number of freezes while the outer 5 mm is more than 85% saturated. Matters most for soft brick and stone.',
+});
+const errorCheck = percent => ({
+  kind: 'numerical',
+  status: 'warn',
+  title: 'Numerical moisture balance',
+  value: formatNumber(percent, 1) + '%',
+  text: 'The balance error is above 1%. Treat this run with care and try the grid check on the report page.',
+});
+
+function allChecks(result, design, input) {
+  const surfaces = result.positions.filter(p => p.kind !== 'interface'),
+    inside = result.positions.filter(p => p.kind === 'interface' && !p.info),
+    checks = [mouldCheck('surfaceMould', 'Mould on room surfaces', surfaces, design)];
+  if (inside.length) checks.push(mouldCheck('insideMould', 'Mould inside the construction', inside, design));
+  checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
+  checks.push(balanceCheck(result), dewPointCheck(result));
+  if (input.weakSpotFactor > 0) checks.push(surfaceFactorCheck(input.weakSpotFactor, result.monthly));
+  for (const bridge of BRIDGES) {
+    const effect = effectOf(bridge, result);
+    if (!effect) continue;
+    const value = `+${formatNumber(effect.added, 2)} W/m²K`;
+    checks.push({ kind: bridge.id, status: 'info', value, ...bridge.check(effect, result) });
+  }
+  if (result.frostCycles > 0) checks.push(frostCheck(result.frostCycles));
+  if (result.balanceError > 1) checks.push(errorCheck(result.balanceError));
+  return checks;
+}
+
+// The headline for the worst check, by its kind. Other kinds use their own title and text.
+const mouldHeadline = (worst, { result, design, checks }) => {
+  const humidity = finalYear(worst.position.RH),
+    peakDay = humidity.indexOf(Math.max(...humidity)),
+    month = MONTHS[monthOfDay(result.startMonth, peakDay)],
+    timber = checks.find(c => c.kind === 'timber' && c.status === worst.status);
+  return {
+    headline: (worst.status === 'fail' ? 'Mould is likely ' : 'Some mould risk ') + placeName(worst.position, design),
+    detail:
+      `Humidity there peaks at ${formatNumber(humidity[peakDay])}% in ${month}.` +
+      (timber ? ` ${timber.title} reaches ${timber.value}, above its limit.` : ''),
+  };
+};
+const HEADLINES = {
+  surfaceMould: mouldHeadline,
+  insideMould: mouldHeadline,
+  timber: c => ({ headline: 'Timber gets too wet', detail: `${c.title} reaches ${c.value}. ${c.text}` }),
+  wetInsulation: c => ({
+    headline: 'Water collects in the insulation',
+    detail: `${c.title} peaks at ${c.value}. ${c.text}`,
+  }),
+  balance: c => ({ headline: 'Not settled yet: moisture is still rising', detail: c.text }),
+  dewPoint: c => ({
+    headline: 'Passes the simulation, but the dew-point check shows condensation',
+    detail: c.text,
+  }),
+  surfaceFactor: c => ({
+    headline: 'Cold spots fall short of the safe surface temperature',
+    detail: c.text,
+  }),
+};
+const NO_PROBLEM = {
+  headline: 'No moisture problem found in this build-up',
+  detail:
+    'Room surfaces, the inside of the construction and any timber stay within the usual limits under the climate and room use you chose.',
+};
+
+// Lower is better. Used to rank the suggested changes. The two simple checks count for less than the simulation.
+const PENALTY = { fail: 10, warn: 3 };
+function riskScore(checks, result, mouldIndex) {
+  const weight = c => (c.kind === 'dewPoint' || c.kind === 'surfaceFactor' ? 0.3 : 1),
+    penalties = checks.reduce((sum, c) => sum + (PENALTY[c.status] || 0) * weight(c), 0),
+    timber = Math.max(0, ...result.timber.map(t => t.max / 40));
+  return penalties + mouldIndex + timber + result.monthly.peak * 0.3;
+}
+function judge(result, design, input) {
+  const checks = allChecks(result, design, input),
+    worst = checks.reduce((a, c) => (SEVERITY[c.status] > SEVERITY[a.status] ? c : a)),
+    status = SEVERITY[worst.status] ? worst.status : 'ok',
+    say = HEADLINES[worst.kind] || (c => ({ headline: c.title, detail: c.text })),
+    mouldIndex = Math.max(...result.positions.filter(p => !p.info).map(p => p.maxFinalYear));
+  return {
+    checks,
+    status,
+    ...(status === 'ok' ? NO_PROBLEM : say(worst, { result, design, checks })),
+    mouldIndex,
+    timberMoisture: result.timber.length ? Math.max(...result.timber.map(t => t.max)) : null,
+    score: riskScore(checks, result, mouldIndex),
+  };
+}
+// Everything the pages show about one calculated design
+const analysisOf = (design, input, result) => ({ design, input, result, judgement: judge(result, design, input) });

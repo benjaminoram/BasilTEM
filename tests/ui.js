@@ -91,6 +91,22 @@ async function junctions(open, device) {
   await page.waitForSelector('#junction-map canvas');
   await assertFits(page, 'materials of a junction');
 
+  // to basilcad, and back with a thicker lining. The file was saved by basilcad b570
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'exportDrawing')]);
+  assert.equal(download.suggestedFilename(), 'window-or-door-head-basilcad.json');
+  const usual = await psi();
+  await page.setInputFiles('#drawing-file', path.join(__dirname, 'data/junction-head.basil'));
+  await page.waitForSelector('[data-action=removeDrawing]');
+  await calculated();
+  assert.ok(+(await psi()) < +usual - 0.01, 'the drawing does not count');
+  await assertFits(page, 'junction with a drawing');
+  await screenshot(page, `junctions-drawing-${device}`);
+  await press(page, 'removeDrawing');
+  await calculated();
+  assert.equal(await psi(), usual);
+  await page.setInputFiles('#drawing-file', { name: 'x.json', mimeType: '', buffer: Buffer.from('{}') });
+  await page.waitForSelector('text=The drawing was not imported');
+
   await page.click('#save');
   const [record] = await stored(page, 'sets');
   assert.equal(record.junctions.length, 10);

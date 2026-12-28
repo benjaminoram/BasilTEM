@@ -42,6 +42,7 @@ const state = {
   askedToDelete: null, // id of the saved set whose delete button was pressed once
   junction: 0, // position of the junction shown on its page
   junctionView: 'temperature', // or 'materials': what its drawing shows
+  drawingImport: null, // of a file from basilcad: { junction, error } or { junction, reading, choices }, see drawings.js
   comparison: { chart: 'mould', running: false, progress: '' }, // of the page that compares materials, see compare.js
   library: { section: 'constructions', query: '' },
   mouldCalculator: { temperature: 16, humidity: 88, mouldClass: 1 },

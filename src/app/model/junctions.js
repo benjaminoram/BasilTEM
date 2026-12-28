@@ -1,9 +1,10 @@
 // ---------- junctions of the open set ----------
 // Where a wall of the set meets a window, floor, roof or another wall. Each one is plain data in set.junctions:
-//   { id, type, name, wall, other, length, options }
+//   { id, type, name, wall, other, length, options, drawing }
 //   type         key of JUNCTION_TYPES
 //   wall, other  the build-ups that meet: 'set:' and the id of a build-up, or 'preset:' and the id of a construction
 //   length       m of this junction in the building, or null
+//   drawing      shapes from basilcad in place of the detail, or null, see drawings.js
 //   options      settings that the user changed, by key of JUNCTION_SETTINGS. The others follow the build-ups
 // The engine does the calculation (engine/junctions.js). view/junctions.js draws it.
 const MAX_JUNCTIONS = 60,
@@ -400,6 +401,7 @@ function junctionInput(context) {
     other: otherDesign && buildUpInput(otherDesign),
     highIndoor: highLoad(wallDesign) ? roomClimate(high) : null,
     options: junctionOptions(context),
+    drawing: context.junction.drawing?.shapes ?? null,
   };
 }
 // Junctions with the same key have the same result
@@ -407,6 +409,7 @@ const junctionKey = context =>
   JSON.stringify([
     context.type,
     junctionOptions(context),
+    context.junction.drawing,
     ...[context.wallDesign, context.otherDesign].map(
       design => design && { ...design, id: 0, location: 0, shortName: 0, name: 0, preset: 0 },
     ),
@@ -461,6 +464,7 @@ const JUNCTION_FIXES = [
   { title: 'Stop the outer layers at the roof', change: { wallBelow: 'inner' }, applies: ({ value }) => value('wallBelow') === 'whole' }, // prettier-ignore
 ];
 function fixesOf(context) {
+  if (context.junction.drawing) return []; // they change settings, which the drawing replaces
   const shown = shownSettings(context);
   return JUNCTION_FIXES.filter(({ change, applies }) => shown.includes(Object.keys(change)[0]) && applies(context)).map(
     fix => ({
@@ -485,7 +489,7 @@ const currentJunction = () => junctionsOf(state.set)[clamp(state.junction, 0, ju
 const junctionName = ({ name, type }) => name || JUNCTION_TYPES[type].name;
 function newJunction(type) {
   const { other } = JUNCTION_TYPES[type];
-  return { id: newId(), type, name: '', wall: usualRef(['wall']), other: other ? usualRef(other) : null, length: null, options: {} }; // prettier-ignore
+  return { id: newId(), type, name: '', wall: usualRef(['wall']), other: other ? usualRef(other) : null, length: null, options: {}, drawing: null }; // prettier-ignore
 }
 function changeJunctions(change) {
   rememberForUndo();
@@ -554,6 +558,7 @@ function cleanJunction(data) {
       other: JUNCTION_TYPES[data.type].other ? refOf(data.other) : null,
       length: data.length == null ? null : toNumber(data.length, null, ...JUNCTION_LENGTH),
       options,
+      drawing: cleanDrawing(data.drawing),
     },
   ];
 }

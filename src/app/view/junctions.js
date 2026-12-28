@@ -48,7 +48,7 @@ function junctionRow(junction, index) {
       ? [formatNumber(result.psi, 3), formatNumber(result.factor, 2), junction.length ?? '', lossText(junction, result)]
       : ['', '', junction.length ?? '', ''];
   return `<tr>
-    <td><button class="lnk entry-name" data-action="showJunction" data-value="${index}"${isShown ? ' aria-current="true"' : ''}><b>${escapeHtml(title)}</b>${junction.name ? `<small>${JUNCTION_TYPES[junction.type].name}</small>` : ''}</button></td>
+    <td><button class="lnk entry-name" data-action="showJunction" data-value="${index}"${isShown ? ' aria-current="true"' : ''}><b>${escapeHtml(title)}</b>${junction.name || junction.drawing ? `<small>${[junction.name && JUNCTION_TYPES[junction.type].name, junction.drawing && 'Own drawing'].filter(Boolean).join(', ')}</small>` : ''}</button></td>
     <td>${status}</td>${numberCells(figures)}
     <td><div class="row" style="flex-wrap:nowrap;justify-content:flex-end">${button('Duplicate', 'duplicateJunction', { value: index, label: 'Duplicate ' + title, disabled: !canAddJunction() })}${button('Remove', 'removeJunction', { value: index, label: 'Remove ' + title })}</div></td>
   </tr>`;
@@ -110,16 +110,53 @@ function sideField(role, context) {
     help = value.startsWith('preset:') ? 'A preset from the library. Add it to the set to change its layers.' : '';
   return field(id, SIDE_LABELS[elements[0]], `<select id="${id}" data-junction="${role}">${tags.join('')}</select>`, help); // prettier-ignore
 }
+// Taking the detail to basilcad and back
+function junctionDrawingPart(context) {
+  const { junction } = context,
+    { drawing } = junction,
+    about = state.drawingImport?.junction === junction.id ? state.drawingImport : null;
+  if (!drawing && !fitsDrawing(context))
+    return `<h3 class="grp">Draw the detail</h3>
+    <p class="note">This junction has sloping layers, so it cannot be edited in basilcad yet. Junctions with only level and upright edges can.</p>`;
+  return `<div id="junction-drawing"><h3 class="grp">Draw the detail</h3>
+  ${drawing ? note({ title: 'This junction uses your drawing from basilcad', text: 'Its other settings are left out. The build-ups still apply beyond the frame of the drawing.' }) : ''}
+  <div class="row" style="margin:10px 0">
+    ${button('Edit in basilcad', 'exportDrawing')}
+    ${button(drawing ? 'Import another drawing' : 'Import the drawing', 'chooseDrawing')}
+    ${drawing ? button('Remove the drawing', 'removeDrawing') : ''}
+    <input type="file" id="drawing-file" hidden aria-label="Drawing from basilcad">
+  </div>
+  <ol class="note" style="margin:0;padding-left:20px">
+    <li>Edit in basilcad saves this detail as a file.</li>
+    <li>In <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a>, start a new drawing, then open the file. It replaces whatever drawing is open.</li>
+    <li>Change the shapes inside the red frame. The type of a shape is its material.</li>
+    <li>Choose File ▸ Save there, then import that file here.</li>
+  </ol>
+  ${about?.error ? note({ warning: true, title: 'The drawing was not imported', text: escapeHtml(about.error) }) : ''}
+  ${about?.reading ? unknownMaterials(about) : ''}</div>`; // prettier-ignore
+}
+// Asks what the types stand for that no material goes with
+function unknownMaterials({ reading, choices }) {
+  const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat), // prettier-ignore
+    options = value => `<option value="">Choose a material</option>${groups.map(([group, list]) => `<optgroup label="${escapeHtml(group)}">${optionTags(list.map(m => [m.id, m.name]), value)}</optgroup>`).join('')}`; // prettier-ignore
+  return `<h3 class="grp">Which materials are these?</h3>
+  <p class="note">The drawing has shapes whose type is not a known material.</p>
+  <div class="form" style="margin-top:8px">${reading.unknown
+    .map((name, n) => field(`drawn-${n}`, name ? escapeHtml(name) : 'Shapes without a type', `<select id="drawn-${n}" data-drawn="${n}">${options(choices[name])}</select>`)) // prettier-ignore
+    .join('')}</div>
+  <p style="margin-top:12px">${button('Use the drawing', 'useDrawing', { primary: true, disabled: !reading.unknown.every(name => choices[name]) })}</p>`; // prettier-ignore
+}
 function junctionFields(junction) {
   const context = junctionContext(junction),
-    changed = Object.keys(junction.options).length > 0;
+    changed = !junction.drawing && Object.keys(junction.options).length > 0;
   return `<div class="form">
     ${field('junction-name', 'Name', `<input id="junction-name" data-junction="name" maxlength="${MAX_JUNCTION_NAME}" value="${escapeHtml(junction.name)}" placeholder="${JUNCTION_TYPES[junction.type].name}">`)}
     ${sideField('wall', context)}${sideField('other', context)}
-    ${shownSettings(context).map(key => junctionField(key, context)).join('')}
+    ${(junction.drawing ? [] : shownSettings(context)).map(key => junctionField(key, context)).join('')}
     ${field('junction-length', 'Length in the building', withUnit(`<input type="number" inputmode="decimal" id="junction-length" data-junction="length" value="${junction.length ?? ''}" min="0" step="any">`, 'm'), 'Add up all places like this one. Optional.')}
   </div>
-  ${changed ? `<p style="margin-top:12px">${button('Back to the usual settings', 'usualJunctionSettings', { link: true })}</p>` : ''}`; // prettier-ignore
+  ${changed ? `<p style="margin-top:12px">${button('Back to the usual settings', 'usualJunctionSettings', { link: true })}</p>` : ''}
+  ${junctionDrawingPart(context)}`; // prettier-ignore
 }
 
 // ---------- result ----------
@@ -133,9 +170,10 @@ function flankText({ of, U, length, external }, { otherDesign }) {
   return `${name}: ${formatNumber(length, 2)} m inside, ${formatNumber(external, 2)} m outside, U = ${formatNumber(U, 2)}`;
 }
 function junctionFacts(context, result) {
-  const { climate, factor, factorUsual, flanks, change, settled, psiExternal } = result,
+  const { climate, factor, factorUsual, flanks, change, settled, psiExternal, gaps } = result,
     sap = JUNCTION_TYPES[context.type].sap?.(context);
   return [
+    ...(gaps.length ? [['Closed gaps in the drawing', `${gaps.map(([w, h]) => `${w} × ${h} mm`).join(', ')}, taken as still air`]] : []), // prettier-ignore
     ['ψ measured along the outer faces', psiText(psiExternal)],
     [`Coldest surface in ${MONTHS[climate.month]}`, `${formatNumber(climate.outside + factor * (climate.inside - climate.outside), 1)} °C`], // prettier-ignore
     ['Factor needed for this climate and room', `${formatNumber(climate.needed, 2)}, or ${formatNumber(climate.neededHigh, 2)} with high moisture`], // prettier-ignore
@@ -202,7 +240,7 @@ function junctionResultPanel() {
   </div>`;
 }
 const JUNCTION_LIMITS = [
-  'The details are typical shapes that you adjust, not your own drawings. Check that each one matches your building.',
+  'The details are typical shapes that you adjust, unless you draw your own in basilcad. Check that each one matches your building.',
   'Studs are averaged through their layer. Wall ties, fixings, gaps and air leakage are left out, so real junctions can lose more heat and be colder.',
   'It calculates steady heat flow only. The mould check covers the room surface, not damp inside the junction.',
   'Corners where three elements meet (χ-values) are not included. They can be colder than anything shown here.',
@@ -415,12 +453,12 @@ function junctionReport() {
     if (!result || result.error)
       return `<tr><td>${escapeHtml(junctionName(junction))}</td><td colspan="5">${result ? escapeHtml(result.error) : 'Calculating…'}</td></tr>`;
     const between = [context.wallDesign, context.otherDesign].filter(Boolean).map(fullTitle).join(' and '),
-      settings = shownSettings(context).map(key => {
+      settings = (junction.drawing ? [] : shownSettings(context)).map(key => {
         const s = JUNCTION_SETTINGS[key],
           value = context.value(key);
         return `${lowerFirst(s.label)} ${s.choices ? lowerFirst(s.choices[value].name) : `${value} ${s.unit}`}`;
       });
-    return `<tr><td><b>${escapeHtml(junctionName(junction))}</b><br>${escapeHtml(`${between}. ${capitalise(settings.join(', '))}`)}</td>${numberCells([formatNumber(result.psi, 3), formatNumber(result.psiExternal, 3), formatNumber(result.factor, 2), junction.length ?? '', lossText(junction, result)])}</tr>`; // prettier-ignore
+    return `<tr><td><b>${escapeHtml(junctionName(junction))}</b><br>${escapeHtml(`${between}. ${junction.drawing ? 'Detail drawn in basilcad' : capitalise(settings.join(', '))}`)}</td>${numberCells([formatNumber(result.psi, 3), formatNumber(result.psiExternal, 3), formatNumber(result.factor, 2), junction.length ?? '', lossText(junction, result)])}</tr>`; // prettier-ignore
   });
   if (!rows.length) return '';
   const { loss, count } = junctionTotals();

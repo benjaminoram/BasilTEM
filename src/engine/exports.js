@@ -13,6 +13,8 @@ const HX = {
   psatWater,
   dewPoint,
   junction,
+  junctionShapes,
+  checkJunctionDrawing,
   elementOf,
   VTT,
   criticalHumidity,

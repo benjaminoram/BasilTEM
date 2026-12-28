@@ -34,6 +34,23 @@ const everyJunction = Object.entries(JUNCTION_TYPES).flatMap(([type, { other }])
   other ? other.map(element => [type, OTHERS[element]]) : [[type, null]],
 );
 
+// ---------- drawings ----------
+const page = { title: 'Test', colourOf: () => '#ffffff', app: 'test' };
+const throughFile = drawing => JSON.parse(JSON.stringify(drawing));
+// Shapes of a junction for the engine after a change to its drawing
+function edited(context, change) {
+  const drawing = throughFile(app.drawingOf(context, page));
+  change(drawing);
+  return app.readDrawing(drawing).shapes.map(({ material, points }) => ({ ...material, points }));
+}
+// From 20 mm to 40 mm on the reveal of a window head
+function thickerLining({ objects }) {
+  for (const o of objects) {
+    if (o.type?.startsWith('Rigid insulation')) o.points = o.points.map(([x, y]) => [x, y < -5 ? -40 : y]);
+    if (o.type?.startsWith('Plasterboard')) o.points = o.points.map(([x, y]) => [x, y - 20]);
+  }
+}
+
 const CHECKS = {
   'BS EN ISO 10211 case 1, half a square column'() {
     const reference = [
@@ -180,6 +197,104 @@ const CHECKS = {
     assert.deepEqual(only.options, { setback: JUNCTION_SETTINGS.setback.max });
     assert.ok(app.junctionContext(only).wallDesign, 'no wall takes the place of the missing one');
     assert.deepEqual(app.cleanJunctions('x'), []);
+  },
+  'a junction comes back from a drawing with the same result'() {
+    let count = 0,
+      most = 0;
+    for (const wall of ['w_new_full', 'w_iwi_wf', 'w_tf_brick', 'w_lsf'])
+      for (const [type, other] of everyJunction) {
+        const context = app.junctionContext(usual(type, wall, other)),
+          input = app.junctionInput(context);
+        if (!HX.junctionShapes(input)) continue;
+        const { shapes, unknown } = app.readDrawing(throughFile(app.drawingOf(context, page))),
+          drawing = shapes.map(({ material, points }) => ({ ...material, points })),
+          [before, after] = [HX.junction(input), HX.junction({ ...input, drawing })],
+          name = [type, wall, other].join(' ');
+        assert.deepEqual(unknown, [], name);
+        assert.deepEqual(after.gaps, [], name);
+        near(after.psi, before.psi, 0.0025, name);
+        near(after.factor, before.factor, 0.005, name);
+        most = Math.max(most, Math.abs(after.psi - before.psi));
+        count++;
+      }
+    return `${count} junctions, psi within ${most.toFixed(4)} W/mK`;
+  },
+  'a changed drawing gives what the same change of a setting gives'() {
+    const context = app.junctionContext(usual('head', 'w_iwi_wf')),
+      thicker = calculate('head', 'w_iwi_wf', null, { lining: 40 }),
+      { psi, factor } = HX.junction({ ...app.junctionInput(context), drawing: edited(context, thickerLining) });
+    near(psi, thicker.psi, 0.001, 'psi');
+    near(factor, thicker.factor, 0.002, 'factor');
+  },
+  'drawings that cannot be calculated are refused with a reason'() {
+    const context = app.junctionContext(usual('head', 'w_iwi_wf')),
+      input = app.junctionInput(context),
+      check = change => HX.checkJunctionDrawing({ ...input, drawing: edited(context, change) }),
+      isWood = o => o.type?.startsWith('Wood fibre'),
+      isWall = o => o.kind === 'poly' && o.points.some(([, y]) => y > 400);
+    check(() => {});
+    // the layers no longer meet the frame where the wall goes on
+    assert.throws(() => check(d => d.objects.filter(isWood).forEach(o => (o.points = o.points.map(([x, y]) => [x + (x < -20 ? 20 : 0), y])))), /at the top of the frame/); // prettier-ignore
+    // a slot through the whole wall
+    assert.throws(() => check(d => {
+      for (const o of d.objects.filter(isWall)) {
+        const xs = o.points.map(([x]) => x);
+        o.points = o.points.map(([x, y]) => [x, Math.max(y, 250)]);
+        d.objects.push({ ...o, id: 900 + o.id, points: [[Math.min(...xs), 0], [Math.max(...xs), 0], [Math.max(...xs), 230], [Math.min(...xs), 230]] }); // prettier-ignore
+      }
+    }), /joins the room to the outdoor air/); // prettier-ignore
+    // a closed gap counts as still air
+    const { gaps } = HX.junction({ ...input, drawing: edited(context, d => {
+      const brick = d.objects.find(o => o.type?.startsWith('Old solid brick'));
+      brick.points = [[-90, 450], [-305, 450], [-305, 0], [-190, 0], [-190, 235], [-90, 235]];
+    }) }); // prettier-ignore
+    assert.deepEqual(gaps, [[100, 20]]);
+
+    const file = change => {
+      const drawing = throughFile(app.drawingOf(context, page));
+      change(drawing);
+      return app.readDrawing(drawing);
+    };
+    assert.throws(() => file(d => (d.objects[0].points[0][0] += 30)), /sloping or curved/);
+    assert.throws(() => file(d => (d.format = 'x')), /not a drawing/);
+    assert.throws(() => file(d => (d.version = 7)), /older basilcad/);
+    assert.throws(() => file(d => (d.objects = [])), /no closed shapes/);
+    assert.throws(() => app.readDrawing(null), /not a drawing/);
+    const { shapes, unknown } = file(d => {
+      d.objects[0].type = 'Cork board, λ 0,04';
+      d.objects[1].type = 'Mystery';
+      d.objects[2].type = 'XPS';
+      d.objects[3].points = [[0, 0], [90, 0], [90, 90], [0, 90], [0, 0], [30, 30], [30, 60], [60, 60], [60, 30], [30, 30]]; // prettier-ignore
+    });
+    assert.deepEqual([shapes[0].material.name, shapes[0].material.k], ['Cork board', 0.04]);
+    assert.equal(shapes[2].material.k, 0.034);
+    assert.deepEqual(unknown, ['Mystery']);
+    assert.equal(shapes[3].points.length, 20, 'a hole joined by a line that runs there and back');
+  },
+  'a drawing belongs to its junction, survives saving and can be undone'() {
+    state.set = app.newSet(app.newDesign('w_iwi_wf'), 'House');
+    app.addJunctions(['foot', 'head']);
+    state.junction = 1;
+    const reading = () => {
+      const drawing = app.drawingOf(app.junctionContext(app.currentJunction()), page);
+      thickerLining(drawing);
+      return app.readDrawing(throughFile(drawing));
+    };
+    const read = reading();
+    state.junction = 0;
+    app.putDrawing(read);
+    assert.equal(state.junction, 1);
+    const [foot, head] = state.set.junctions;
+    assert.ok(!foot.drawing && head.drawing);
+    const cleaned = app.cleanSet(JSON.parse(JSON.stringify(app.setRecordOf(state.set))));
+    assert.deepEqual(cleaned.junctions, state.set.junctions);
+    // it starts the next drawing
+    assert.deepEqual(app.readDrawing(throughFile(app.drawingOf(app.junctionContext(head), page))).shapes.map(s => s.points), head.drawing.shapes.map(s => s.points)); // prettier-ignore
+    app.undo();
+    assert.equal(state.set.junctions[1].drawing, null);
+    state.junction = 0;
+    assert.throws(() => app.putDrawing({ ...read, junction: 'elsewhere' }), /another kind of junction/);
+    assert.equal(app.cleanJunctions([{ type: 'head', drawing: { shapes: [{ k: -1, points: [0, 0, 1, 0, 1, 1] }, { k: 1, points: ['x'] }, null] } }])[0].drawing, null); // prettier-ignore
   },
 };
 runChecks(CHECKS, process.argv[2]);

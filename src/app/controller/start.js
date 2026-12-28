@@ -26,7 +26,9 @@ function changeAddedInsulation(draft, property, value) {
 document.addEventListener('change', ({ target }) => {
   const { setting, layer, added, value: index } = target.dataset,
     inDialog = state.setup && $('setup').contains(target);
-  if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
+  if (target.id === 'drawing-file') target.files[0] && importDrawing(target.files[0]);
+  else if (target.dataset.drawn) chooseDrawnMaterial(+target.dataset.drawn, target.value);
+  else if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
   else if (setting && inDialog) inSetup(draft => changeSetting(draft.design, setting, target.value));
   else if (LABELS.includes(setting)) changeLabel(setting, target.value);

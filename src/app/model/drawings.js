@@ -1,0 +1,222 @@
+// ---------- junctions drawn in basilcad ----------
+// A junction can be taken to basilcad as a drawing (.json) and back. In it every piece of material is a closed shape whose
+// type names the material, and only the part inside the frame counts. What comes back replaces the detail, while the
+// build-ups beyond the frame stay as they are (engine/drawn.js).
+//   junction.drawing   null, or { shapes: [{ name, k, cat, points }] } as the engine takes them
+const DRAWING_FORMAT = 'basil-drawing',
+  DRAWING_VERSION = 10, // basilcad's file format since its build 457
+  NOTES_KEY = 'x-basilwet', // basilcad leaves keys that start with x- alone
+  MAX_SHAPES = 400,
+  MAX_SHAPE_NUMBERS = 2000,
+  MAX_DRAWN = 100000, // mm from the room corner
+  LEVEL = 0.1; // mm by which an edge may be out of level
+// Library materials that the drawing offers as types besides its own
+const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel']; // prettier-ignore
+
+const threeDigits = k => String(+k.toPrecision(3));
+const typeNameOf = ({ name, k }) => (k > 0 ? `${name}, λ ${threeDigits(k)}` : name);
+const fitsDrawing = context => !!HX.junctionShapes(junctionInput(context));
+
+// ---------- to basilcad ----------
+// The drawing of a junction. title: its name. colourOf(shape) and app come from the page
+function drawingOf(context, { title, colourOf, app }) {
+  const start = HX.junctionShapes(junctionInput(context)),
+    shapes = context.junction.drawing?.shapes ?? start.shapes,
+    { window, air } = start,
+    [left, bottom, right, top] = window,
+    offered = DRAWN_MATERIALS.map(id => MATERIALS[id]),
+    types = new Map([...shapes, ...offered].map(m => [typeNameOf(m), m])),
+    line = (from, to) => ({ kind: 'line', layer: 'Frame', start: from, end: to, colour: '#d0342c', weight: 1.4 }),
+    note = (text, position, height = 16) => ({
+      kind: 'text',
+      layer: 'Notes',
+      text,
+      position,
+      height,
+      colour: '#333333',
+    }),
+    corners = [[left, bottom], [right, bottom], [right, top], [left, top]], // prettier-ignore
+    advice = [
+      title,
+      'Change the shapes inside the red frame. Keep the layers where they meet the frame.',
+      'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
+      'Use level and upright edges only. Later shapes cover earlier ones.',
+      'Then File ▸ Save, and import that file on the Junctions page of BasilWET.',
+    ];
+  return {
+    format: DRAWING_FORMAT,
+    version: DRAWING_VERSION,
+    generator: app,
+    units: 'mm',
+    layers: [
+      { name: 'Materials', colour: '#222222', visible: 1, locked: 0 },
+      { name: 'Frame', colour: '#d0342c', visible: 1, locked: 1 },
+      { name: 'Notes', colour: '#333333', visible: 1, locked: 1 },
+    ],
+    types: [...types].map(([name, m]) => ({
+      name,
+      visible: 1,
+      locked: 0,
+      appearance: { colour: '#222222', weight: 1, fill: colourOf(m), fillMode: 'solid' },
+      [NOTES_KEY]: { label: name, name: m.name, k: m.k > 0 ? m.k : null, cat: m.cat },
+    })),
+    objects: [
+      ...shapes.map(shape => ({
+        kind: 'poly',
+        layer: 'Materials',
+        type: typeNameOf(shape),
+        closed: 1,
+        points: pairs(shape.points),
+        colour: '#222222',
+        weight: 1,
+        lineStyleFrom: 'type',
+        fillFrom: 'type',
+      })),
+      ...corners.map((corner, n) => line(corner, corners[(n + 1) % 4])),
+      ...air.map(({ air: isRoom, at: [x, y] }) => note(isRoom ? 'Room' : 'Outdoors', [x - 30, y - 8])),
+      ...advice.map((text, n) => note(text, [left, bottom - 40 - n * 28], n ? 16 : 20)),
+    ].map((object, n) => ({ id: n + 1, ...object })),
+    currentLayer: 'Materials',
+    sheets: [],
+    [NOTES_KEY]: { junction: context.junction.id, type: context.type },
+  };
+}
+const pairs = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
+
+// ---------- from basilcad ----------
+const isPair = p => Array.isArray(p) && p.length >= 2 && p.slice(0, 2).every(v => Number.isFinite(v) && Math.abs(v) <= MAX_DRAWN); // prettier-ignore
+// Corners of a closed object, or null for one that is no area
+function cornersOf({ kind, start, end, points, closed }) {
+  if (kind === 'rect') {
+    if (!isPair(start) || !isPair(end)) return null;
+    const [[a, b], [c, d]] = [start, end];
+    return [[a, b], [c, b], [c, d], [a, d]]; // prettier-ignore
+  }
+  if (kind !== 'poly' || !Array.isArray(points)) return null;
+  const list = typeof points[0] === 'number' ? pairs(points.slice(0, points.length - (points.length % 2))) : points,
+    [first, last] = [list[0], list.at(-1)];
+  if (list.length < 3 || !list.every(isPair)) return null;
+  const meets = Math.abs(first[0] - last[0]) < LEVEL && Math.abs(first[1] - last[1]) < LEVEL;
+  return closed || meets ? list.map(([x, y]) => [x, y]) : null;
+}
+// The outline with exact right angles, or null if it has a sloping or curved edge. A hole can be joined to the outside by
+// a line that runs there and back, which may slope
+function squaredOf(corners) {
+  const edges = corners.map((a, n) => [a, corners[(n + 1) % corners.length]]),
+    near = (a, b) => Math.abs(a[0] - b[0]) < LEVEL && Math.abs(a[1] - b[1]) < LEVEL,
+    isSquare = ([a, b]) => Math.abs(a[0] - b[0]) < LEVEL || Math.abs(a[1] - b[1]) < LEVEL;
+  for (const edge of edges)
+    if (!isSquare(edge) && !edges.some(([a, b]) => near(a, edge[1]) && near(b, edge[0]))) return null;
+  const points = corners.map(p => [...p]);
+  points.forEach((p, n) => {
+    const next = points[(n + 1) % points.length];
+    for (const axis of [0, 1]) if (Math.abs(next[axis] - p[axis]) < LEVEL) next[axis] = p[axis];
+  });
+  // the first corner was set before the last was known
+  for (const axis of [0, 1])
+    for (let n = points.length - 1; n > 0 && Math.abs(points[n][axis] - points[0][axis]) < LEVEL; n--) points[n][axis] = points[0][axis]; // prettier-ignore
+  return points;
+}
+const LAMBDA_IN_NAME = /^(.*?)[,;]?\s*(?:λ|lambda|k)\s*=?\s*(\d*[.,]?\d+)\s*(?:W\/mK)?$/i;
+// The material that a type stands for, or null
+function materialOfType(name, type) {
+  const own = type?.[NOTES_KEY];
+  if (own && own.label === name) {
+    const k = own.k == null ? null : Number(own.k);
+    if (k === null || (k > 0 && k < 1000)) return cleanDrawnMaterial({ name: own.name, k, cat: own.cat });
+  }
+  const plain = name.trim().toLowerCase(),
+    known = Object.values(MATERIALS).find(m => !m.mem && m.k > 0 && m.name.toLowerCase() === plain);
+  if (known) return cleanDrawnMaterial(known);
+  const [, words, number] = LAMBDA_IN_NAME.exec(name) ?? [],
+    k = Number(number?.replace(',', '.'));
+  if (!(k >= 0.001 && k < 1000)) return null;
+  const like = Object.values(MATERIALS).find(m => m.name.toLowerCase() === words.trim().toLowerCase());
+  return cleanDrawnMaterial({ name: words.trim() || 'Own material', k, cat: like?.cat ?? (k < 0.07 ? 'Insulation' : 'Boards') }); // prettier-ignore
+}
+const DRAWN_GROUPS = ['Frame', 'Pane'];
+const cleanDrawnMaterial = ({ name, k, cat }) => ({
+  name: String(name ?? '').trim().slice(0, 100) || 'Material', // prettier-ignore
+  k: k == null ? null : Number(k),
+  cat: DRAWN_GROUPS.includes(cat) || Object.hasOwn(MATERIAL_GROUPS, String(cat)) ? cat : 'Boards',
+});
+const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
+
+// Reads a file of basilcad: { junction, type, shapes: [{ typeName, material, points }], unknown: [type name], walls }.
+// Throws a message for the user
+function readDrawing(data) {
+  if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
+    throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
+  if (!(data.version >= DRAWING_VERSION)) throw new Error('This drawing was saved by an older basilcad. Open it there and save it again.'); // prettier-ignore
+  const listOf = key => (Array.isArray(data[key]) ? data[key].filter(item => item && typeof item === 'object') : []),
+    types = new Map(listOf('types').map(t => [t.id ?? t.name, t])),
+    hidden = new Set(listOf('layers').filter(l => !l.visible).map(l => l.id ?? l.name)), // prettier-ignore
+    shapes = [],
+    sloping = [];
+  let walls = 0;
+  for (const object of listOf('objects')) {
+    if (hidden.has(object.layerId ?? object.layer) || object.callout || object.markerHost) continue;
+    if (object.wall && object.kind === 'line') walls++;
+    const type = types.get(object.typeId ?? object.type) ?? [...types.values()].find(t => t.name === object.type),
+      typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
+    if (object.kind === 'circle') sloping.push(typeName);
+    const corners = cornersOf(object);
+    if (!corners) continue;
+    const squared = squaredOf(corners);
+    if (!squared) {
+      sloping.push(typeName);
+      continue;
+    }
+    const points = squared.flat();
+    if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
+    shapes.push({ typeName, material: materialOfType(typeName, type), points });
+  }
+  if (sloping.length)
+    throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${sloping[0] ? ` (${[...new Set(sloping)].slice(0, 3).join(', ')})` : ''}. Only level and upright edges can be calculated for now.`); // prettier-ignore
+  if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
+  if (shapes.length > MAX_SHAPES) throw new Error(`The drawing has ${shapes.length} shapes. At most ${MAX_SHAPES} can be calculated.`); // prettier-ignore
+  return {
+    junction: String(data[NOTES_KEY]?.junction ?? ''),
+    type: String(data[NOTES_KEY]?.type ?? ''),
+    shapes,
+    unknown: [...new Set(shapes.filter(s => !s.material).map(s => s.typeName))],
+    walls,
+  };
+}
+// The junction of the set that a drawing belongs to. The one on the page if the drawing says nothing else
+function junctionForDrawing({ junction: id, type }) {
+  const list = junctionsOf(state.set),
+    own = list.findIndex(j => j.id === id && j.type === type);
+  if (own >= 0) return own;
+  const shown = list.indexOf(currentJunction());
+  if (type && Object.hasOwn(JUNCTION_TYPES, type) && list[shown].type !== type)
+    throw new Error(`This drawing is of another kind of junction: ${lowerFirst(JUNCTION_TYPES[type].name)}. Open that junction and import the drawing there.`); // prettier-ignore
+  return shown;
+}
+// Puts a drawing that was read in place of the detail. choices: id of the material for each unknown type name.
+// Throws a message for the user, and changes nothing then
+function putDrawing({ shapes, ...reading }, choices = {}) {
+  const index = junctionForDrawing(reading),
+    junction = junctionsOf(state.set)[index],
+    drawing = {
+      shapes: shapes.map(({ typeName, material, points }) => ({
+        ...(material ?? cleanDrawnMaterial(MATERIALS[choices[typeName]])),
+        points,
+      })),
+    };
+  HX.checkJunctionDrawing(junctionInput(junctionContext({ ...junction, drawing })));
+  state.junction = index;
+  changeJunctions(list => (list[index].drawing = drawing));
+}
+function cleanDrawing(data) {
+  if (!Array.isArray(data?.shapes)) return null;
+  const shapes = data.shapes.slice(0, MAX_SHAPES).flatMap(shape => {
+    const points = shape?.points,
+      k = shape?.k == null ? null : Number(shape.k);
+    if (!Array.isArray(points) || points.length < 6 || points.length % 2 || points.length > MAX_SHAPE_NUMBERS)
+      return [];
+    if (!points.every(v => Number.isFinite(v) && Math.abs(v) <= MAX_DRAWN) || !(k === null || (k > 0 && k < 1000))) return []; // prettier-ignore
+    return [{ ...cleanDrawnMaterial({ ...shape, k }), points: [...points] }];
+  });
+  return shapes.length ? { shapes } : null;
+}

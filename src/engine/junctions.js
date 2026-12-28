@@ -8,8 +8,8 @@
 //   q   outwards through the roof or floor, 0 at its room surface, or towards the opening of a window
 // So the room is where both are negative. Later rectangles cover earlier ones.
 //
-// input: { kind, wall, other, options, highIndoor }. wall and other come from engineInput() in the page code. options are
-// in metres and W/mK, see junctionInput() there. highIndoor: room climate with a high moisture load, or null.
+// input: { kind, wall, other, options, highIndoor, drawing }. wall and other come from engineInput() in the page code. options are
+// in metres and W/mK, see junctionInput() there. drawing: shapes that replace the detail, see drawn.js, or null. highIndoor: room climate with a high moisture load, or null.
 
 const LEG = 1, // m of each element beyond the junction, or three times its thickness if that is more
   FLOOR_HALF_WIDTH = 4, // m, half of a floor 8 m wide
@@ -577,12 +577,16 @@ const lossOf = (solved, flanks) => sum(roomSurfaces(solved).map(s => s.flow)) - 
 
 const PSI_STEP = 0.005, // W/mK by which a finer grid may still change the loss
   FINEST = [0.012, 0.006, 0.003]; // m, smallest cells of each grid in turn
-// Loss and coldest surface of a junction: { psi, psiExternal, factor, plainFactor, flanks, map, change, ... }
-function junction(input) {
-  const { kind, options } = input,
+function sectionOf(input) {
+  const { kind, options, drawing } = input,
     wall = elementOf(input.wall),
     other = input.other && elementOf(input.other),
-    section = JUNCTION_SECTIONS[kind](wall, other, options, input),
+    section = JUNCTION_SECTIONS[kind](wall, other, options, input);
+  return { wall, other, section: drawing ? drawnSection(section, drawing) : section };
+}
+// Loss and coldest surface of a junction: { psi, psiExternal, factor, plainFactor, flanks, map, change, ... }
+function junction(input) {
+  const { wall, other, section } = sectionOf(input),
     { flanks, up, theta = 0, outerCorner } = section;
   if (outerCorner) {
     // the outer faces meet beyond the room corner
@@ -615,6 +619,7 @@ function junction(input) {
     flanks,
     change,
     settled: change < PSI_STEP,
+    gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
     climate: junctionClimate(input),
     map: {
       columns: grid.qs.length,

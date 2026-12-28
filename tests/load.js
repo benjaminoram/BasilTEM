@@ -42,7 +42,7 @@ const names = [
   ],
   ...['withOption', 'outcomeOf', 'versionsOf', 'rankVersions', 'NO_LAYER', 'MAX_OPTIONS'],
   ...['JUNCTION_TYPES', 'JUNCTION_SETTINGS', 'junctionContext', 'junctionInput', 'addJunctions', 'changeJunction'],
-  ...['cleanJunctions'],
+  ...['cleanJunctions', 'drawingOf', 'readDrawing', 'putDrawing', 'currentJunction'],
   ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],
 ];
 module.exports = new Function(

@@ -11,4 +11,5 @@ studs.js
 benchmark.js
 plane.js
 junctions.js
+drawn.js
 exports.js

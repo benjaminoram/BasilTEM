@@ -363,7 +363,7 @@ const SETTINGS = {
 
   'conditions.weakSpot': {
     label: 'Coldest surface to check',
-    help: 'The temperature factor f says how warm the surface is between outdoors (0) and indoors (1). Values are typical. Use a 2D thermal bridge calculation for final design.',
+    help: 'The temperature factor f says how warm the surface is between outdoors (0) and indoors (1). Values are typical. The Junctions page works it out for your own build-ups.',
     default: 0.75,
     min: BEHIND_FURNITURE,
     max: 1,

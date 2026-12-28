@@ -13,6 +13,7 @@ model/state.js
 model/sets.js
 model/saved.js
 model/compare.js
+model/junctions.js
 view/html.js
 view/forms.js
 view/bridges.js
@@ -29,6 +30,7 @@ view/build-up.js
 view/conditions.js
 view/sets.js
 view/compare.js
+view/junctions.js
 view/report.js
 view/picker.js
 view/setup.js
@@ -38,5 +40,6 @@ controller/jobs.js
 controller/export.js
 controller/palettes.js
 controller/compare.js
+controller/junctions.js
 controller/actions.js
 controller/start.js

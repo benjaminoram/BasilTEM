@@ -9,6 +9,7 @@ function showPage(name) {
     }
   }
   render();
+  calculateJunctions();
   $('nav').querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function showResultsFromTop() {
@@ -172,6 +173,7 @@ const ACTIONS = {
   // results
   ...PALETTE_ACTIONS,
   ...COMPARE_ACTIONS,
+  ...JUNCTION_ACTIONS,
   togglePlay,
   chooseCase(id) {
     const y = scrollY;

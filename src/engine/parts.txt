@@ -9,4 +9,6 @@ transient.js
 assess.js
 studs.js
 benchmark.js
+plane.js
+junctions.js
 exports.js

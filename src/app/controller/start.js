@@ -30,6 +30,7 @@ document.addEventListener('change', ({ target }) => {
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
   else if (setting && inDialog) inSetup(draft => changeSetting(draft.design, setting, target.value));
   else if (LABELS.includes(setting)) changeLabel(setting, target.value);
+  else if (target.dataset.junction) changeJunction(target.dataset.junction, target.value);
   else if (target.dataset.option) setOptionThickness(+target.dataset.option, target.value);
   else if (target.id === 'set-name') renameSet(target.value);
   else if (setting) commit(design => changeSetting(design, setting, target.value));
@@ -126,6 +127,7 @@ onChange.push(({ now, labelsOnly }) => {
   if (state.comparison.running && comparedBuildUp !== state.design.id) stopComparison();
   if (!labelsOnly && !state.stale) cancelCalculation(); // the results are there already
   render();
+  calculateJunctions();
   if (state.stale && !labelsOnly) scheduleCalculation(now ? 0 : undefined);
 });
 function firstSet(kept) {

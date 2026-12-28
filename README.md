@@ -15,6 +15,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 - Rainscreen walls, with heat loss through “helping hand” cladding brackets added to the U-value (BR 443, clause 4.8.5). They are listed under “Rainscreen on helping hand brackets” in every list of walls, which can be filtered by type.
 - Masonry wind posts in cavity walls, by type, steel and spacing (BR 443, clause 4.8.4). Heat loss and the cold spot of angle and channel posts come from a two-dimensional calculation for the wall in use.
 - Chimney stacks through a ceiling or roof: a three-dimensional steady calculation (BS EN ISO 10211 method) of the heat conducted by the masonry and of the coldest surface beside the stack, for closed, vented, open and filled flues. Mould is then followed there hour by hour.
+- Junctions: ψ-value, coldest surface and mould risk where walls meet windows, doors, floors, roofs, parapets, lower roofs and each other, from a steady two-dimensional calculation (BS EN ISO 10211, with the conventions of BR 497). Each detail follows the build-ups of the set, has a drawing of materials and temperatures, and lists changes that would help. With the length of each junction the extra heat loss is added up.
 - A caution notice about accuracy and the knowledge needed. It opens on the first visit until it is accepted, then stays behind the warning icon in the header.
 - Sets of build-ups, such as all the walls of one building. Each build-up has a location, a short name and a build-up name. The menu in the header switches between those of the open set and opens other saved sets.
 - The results page draws the section, with palettes round it for the layers, result, checks, charts and suggested changes, as in basilcad. On a wide screen they fold and can be dragged. On a phone they come out of a dock at the bottom edge.
@@ -26,7 +27,8 @@ Everything runs in your browser. Saved sets stay on your device unless you expor
 
 ## Limits
 
-- It works in one dimension through the plain area of the element, and in two dimensions across studs, rafters and joists, which are taken as tightly insulated. Corners, joist ends, sole plates and window reveals need a separate 2D or 3D study.
+- It works in one dimension through the plain area of the element, and in two dimensions across studs, rafters and joists, which are taken as tightly insulated. Moisture at corners, joist ends, sole plates and window reveals needs a separate 2D or 3D study. The Junctions page covers their heat loss and mould on the room surface.
+- The junctions are typical details, not your drawings. Studs are spread evenly through their layer, voids and lofts count as outdoor air, and wall ties, fixings and air leakage are left out. Points where three junctions meet (χ-values) are not calculated. The SAP 10.2 values shown for comparison were copied from a secondary source.
 - A steel C-stud is drawn as an I with the same thickness, flange and depth. Tracks and fixings are left out.
 - Bracket heat loss values are typical published figures. Use the supplier's 3D calculation (BS EN ISO 10211) for your wall. The cold spot behind a bracket is an estimate, and is not given for insulated frames.
 - Wind posts are modelled as a 6 mm angle or a 4 mm channel with 60 mm flanges, with insulation fitted tightly against them. In a filled cavity the flange stops 10 mm short of the outer leaf. Gaps beside a post raise the heat loss.
@@ -40,9 +42,9 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 
 | Folder or file | Contents |
 | --- | --- |
-| `src/engine/` | The calculation: weather, materials, brackets and wind posts, chimney stacks, U-value and dew-point method, hourly simulation, section across a stud, mould model, benchmark. It never touches the page |
+| `src/engine/` | The calculation: weather, materials, brackets and wind posts, chimney stacks, U-value and dew-point method, hourly simulation, section across a stud, heat flow in two dimensions (`plane.js`), junction details (`junctions.js`), mould model, benchmark. It never touches the page |
 | `src/data.js` | Materials, constructions, rooms, exposure and climates |
-| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the conditions tested (`cases.js`), condensation by month (`condensation.js`), the open set (`sets.js`), comparing materials for one layer (`compare.js`), saving, export and import (`saved.js`). It never touches the page |
+| `src/app/model/` | Designs and rules: every setting with its default and limits (`settings.js`), designs and older files (`design.js`), judging (`judge.js`), suggested changes (`fixes.js`), guided setup (`setup.js`), the conditions tested (`cases.js`), condensation by month (`condensation.js`), the open set (`sets.js`), comparing materials for one layer (`compare.js`), junctions and their settings (`junctions.js`), saving, export and import (`saved.js`). It never touches the page |
 | `src/app/view/` | What the pages, dialogs and charts look like |
 | `src/app/controller/` | What buttons and fields do, background calculations and downloads |
 | `src/app.css`, `head.html`, `body.html`, `logo.svg` | Styles and the frame of the page |
@@ -61,6 +63,7 @@ npm run lint                  # names, unused code and format. npm run format ti
 npm test                      # everything below, in one to two minutes
 node tests/engine.js          # the engine against the standard's benchmark and published figures
 node tests/studs.js          # the section across a stud against the 1D result, a steady 2D solver and published U-values
+node tests/junctions.js       # junctions against BS EN ISO 10211 and an exact solution, and every type with many walls
 node tests/model.js           # designs, limits, older files, guided setup
 node tests/constructions.js   # every construction against its stored results, or only the ids you name
 node tests/regressions.js     # one browser check for each fault fixed so far

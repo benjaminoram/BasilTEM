@@ -12,6 +12,8 @@ const HX = {
   psat,
   psatWater,
   dewPoint,
+  junction,
+  elementOf,
   VTT,
   criticalHumidity,
   mouldStep,
@@ -28,4 +30,6 @@ const HX = {
   conductionBlock,
   stackEffect,
   transient,
+  solvePlane,
+  paintCells,
 };

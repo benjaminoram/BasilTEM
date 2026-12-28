@@ -36,12 +36,15 @@ async function unpackFromLink(text) {
 }
 
 // ---------- there ----------
+function drawingColour(m) {
+  const [shade] = partShades(m);
+  return shade.length === 7 ? shade : '#ffffff';
+}
 function currentDrawing() {
-  const context = junctionContext(currentJunction()),
-    shade = m => partShades(m)[0];
+  const context = junctionContext(currentJunction());
   return drawingOf(context, {
     title: `${junctionName(context.junction)}, ${fullTitle(context.wallDesign)}`,
-    colourOf: m => (shade(m).length === 7 ? shade(m) : '#ffffff'),
+    colourOf: drawingColour,
     app: APP_NAME,
     address: location.origin + location.pathname,
   });

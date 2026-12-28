@@ -13,4 +13,5 @@ plane.js
 junctions.js
 roof-junctions.js
 drawn.js
+details.js
 exports.js

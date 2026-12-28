@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(location.hash==="#panel"&&parent!==window)document.documentElement.className="in-panel"</script>
 <title>BasilWET hygrothermal analysis</title>
 <meta name="claude:search" content="A single-page tool that simulates heat, moisture and mould growth hour by hour through walls, roofs and floors, following BS EN 15026:2023. A guided wizard sets up the construction, climate and room use from a large preset library. Results show a coloured section drawing with temperature, dew point and humidity, a mould index and ranked fixes. Also called a condensation, dew point, Glaser or hygrothermal calculator.">
 <link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e4753">
@@ -2059,14 +2060,102 @@ button.entry-name[aria-current] {
     justify-content: flex-start;
   }
 }
+/* in a palette of basilcad: nothing but the panel (view/panel.js) */
+.in-panel body {
+  padding: 0;
+  background: var(--bg);
+}
+.in-panel body > :not(#panel, #tip, #busy) {
+  display: none;
+}
+#panel {
+  padding: 10px;
+  --mark: transparent;
+}
+#panel::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 2;
+}
+#panel.busy-now::before {
+  background: var(--acc);
+}
+#panel h3 {
+  margin: 14px 0 6px;
+}
+#panel .f {
+  margin-bottom: 8px;
+}
+#panel .old {
+  opacity: 0.45;
+}
+#panel .views {
+  flex-wrap: wrap;
+}
+#panel .views button {
+  min-height: 34px;
+  padding: 4px 10px;
+}
+#panel .figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+#panel .figures b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#panel .figures span {
+  color: var(--mut);
+  font-size: 12px;
+}
+#panel .st {
+  margin: 8px 0;
+}
+#panel .lnk {
+  min-height: 0;
+  padding: 0 2px;
+}
+#panel details {
+  margin-top: 8px;
+}
+#panel summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+#panel-map {
+  margin: 8px 0;
+}
+#panel-map .air {
+  position: absolute;
+  min-height: 30px;
+  padding: 2px 9px;
+  font-size: 13px;
+  border-radius: 15px;
+  white-space: nowrap;
+  border-color: var(--mut);
+}
+#panel-map .air.room {
+  background: var(--t);
+  border-color: var(--t);
+  color: #1d0d02;
+}
 </style></head><body>
 <header>
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvMk1UY3daRFkwTXkxa1lXUTRMVFJoTnpBdFlqQmpOaTFoTmprMVptVTVOekZqWXpNQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFGaGc3Y3pZVHZmOXg2MGIwb0lQVmhBQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaFptUXlZVFZpTXkxaU1UTmtMVFF4WkdZdFlUQTFNeTAxT0RSaU16TmpORFUzTWpSc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vVHh5RW1NWTdiME5BQmpOQ0VCZXFXUUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZzBLQ3VzZ0xVSTZGUzl3VXEzR1QzWlF2eW9HT3pHN0puT2tvdmxoY1Q0bmlrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFCZHd0U3NOZnlYU1M2UVlJM2h2UDlrQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUVWZmQ0RlNrL0lhbnpIWnRNTDhqM1NYa3RLaE1YVDdlYnFsTHZLcWowWk9aRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1JwNlpteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pZeE56QmtOalF6TFdSaFpEZ3ROR0UzTUMxaU1HTTJMV0UyT1RWbVpUazNNV05qTXk5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FNE16Wm1NemxsTFRkak9URXROR0l6TmkwNU5XRTNMVEl3TlRoaU9ETmpOekF3Wm5KamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0RRb0s2eUF0UWpvVkwzQlNyY1pQZGxDL0tnWTdNYnNtYzZTaStXRnhQaWVLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2dMWGtkWkZIbUtmSmZvU0NyMG03MDFnL2F4VFNkMXhGeVpVR3pFSXZJek1xaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ1gvYmh2NHdneFFDR0FndGVDYkZ4UnRCanBQYVBJM2ZnVlgvNVN3MWs2OVIwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOVTdVVWN6QkgxcGI2RWFBZzBvY09qc1NzaE1zd3UybXNqNVB0ZFlsV09WRDBCdmtIbDh0dkU2Q0pHSkRZMXlvekJuTHkyTDBUNlRONmpOVmxvSnZUaz08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilWET</h1>
-      <div id="ver" title="BasilWET version 23, updated 28 Dec 2026">
-        <b>v<span id="version-number">23</span></b
+      <div id="ver" title="BasilWET version 24, updated 28 Dec 2026">
+        <b>v<span id="version-number">24</span></b
         ><span class="vd"> updated 28 Dec 2026</span>
       </div>
     </div>
@@ -5557,10 +5646,25 @@ function junction(input) {
     flanks[0].external = flanks[0].length + (q - p * s) / c;
     flanks[1].external = flanks[1].length + (p - q * s) / c;
   }
+  const solved = solveUntilSettled(section, flanks),
+    { psi } = solved,
+    elements = flanks.map(f => ({ wall, other })[f.of]).filter(Boolean); // the plain areas in the section
+  return {
+    ...resultOf(section, solved, input),
+    psi,
+    psiExternal: psi - sum(flanks.map(f => f.U * (f.external - f.length))),
+    plainFactor: Math.min(...elements.map(e => 1 - 0.25 * plainU(e))),
+    flanks,
+    gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
+    steps: section.steps ?? [], // sides of the frame of a drawing where its layers differ from the build-up beyond
+  };
+}
+// Solves on finer and finer grids until the loss changes no more: { grid, warm, psi, change }
+function solveUntilSettled(section, flanks) {
   let grid,
+    warm,
     psi = NaN,
-    change = NaN,
-    warm;
+    change = NaN;
   for (const finest of FINEST) {
     grid = gridOf(section, finest);
     warm = solvePlane(grid, FILM.heat(section));
@@ -5569,20 +5673,17 @@ function junction(input) {
     change = Math.abs(psi - before);
     if (change < PSI_STEP / 2) break;
   }
+  return { grid, warm, psi, change };
+}
+// What every solved section has: its coldest surface, the climate and the temperatures to draw
+function resultOf(section, { grid, warm, change }, input) {
   const cold = solvePlane(grid, FILM.cold()),
-    coldest = coldestPoint(cold),
-    elements = flanks.map(f => ({ wall, other })[f.of]).filter(Boolean); // the plain areas in the section
+    coldest = coldestPoint(cold);
   return {
-    psi,
-    psiExternal: psi - sum(flanks.map(f => f.U * (f.external - f.length))),
     factor: coldest.factor,
     factorUsual: coldestPoint(warm).factor, // with the resistances of BR 497
-    plainFactor: Math.min(...elements.map(e => 1 - 0.25 * plainU(e))),
-    flanks,
     change,
     settled: change < PSI_STEP,
-    gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
-    steps: section.steps ?? [], // sides of the frame of a drawing where its layers differ from the build-up beyond
     climate: junctionClimate(input),
     map: {
       columns: grid.qs.length,
@@ -6127,6 +6228,243 @@ function drawnSection(section, shapes) {
 const checkJunctionDrawing = input => void sectionOf(input);
 // The section of a junction that a drawing starts from, see shapesOf
 const junctionShapes = input => shapesOf(sectionOf({ ...input, drawing: null }).section);
+// ---------- details drawn from scratch ----------
+// A section that belongs to no junction type: closed shapes of material, and the air round them. The user says which air is a
+// room. All the rest follows from the drawing: where walls and roofs are cut and go on, their plain area, and so psi.
+// input: { shapes, plan, cuts, airs, wall, highIndoor }
+//   shapes      as in drawn.js: { name, k, cat, points } in mm, x to the right and y upwards
+//   plan        seen from above, so that every surface is upright
+//   cuts        { left, right, bottom, top }: whether the elements go on beyond that side. A missing one is worked out
+//   airs        [{ at: [x, y] in mm, kind }]: what the air there is, 'room', 'outdoors' or 'gap' for still air
+//   wall        any design in the right place and room, for the climate
+
+const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
+  JOINT = 0.025, // m by which a layer may stop short of a cut
+  LEAST_CUT = 0.1, // m of one shape at a side, less is only a sill or a coping that ends there
+  WIDEST_GAP = 0.15, // m, a wider space that reaches a cut is not taken as a cavity
+  VENTILATED = { air: 0, R: 0.13 };
+const DETAIL_SIDES = { right: ['p', 0], left: ['p', 1], bottom: ['q', 0], top: ['q', 1] };
+const AIR_KINDS = ['outdoors', 'room', 'gap'];
+const isAir = part => part.air != null;
+
+// Coordinates that almost agree are one line. Returns the line of any of them
+function commonLines(values) {
+  const lines = [],
+    lineOf = new Map();
+  for (const v of [...values].sort((a, b) => a - b)) {
+    if (!lines.length || (v - lines.at(-1)) * MM > DRAWN_TOLERANCE) lines.push(v);
+    lineOf.set(v, lines.at(-1));
+  }
+  return v => lineOf.get(v);
+}
+// Whether a layer runs into this side of the box, or only lies along it
+function runsInto(shapes, [axis, end], box) {
+  const [along, across] = axis === 'p' ? [0, 1] : [1, 0],
+    edge = box[axis][end];
+  let running = 0,
+    lying = 0,
+    count = 0;
+  for (const { points, part } of shapes) {
+    const touching = points.reduce((total, a, n) => {
+        const b = points[(n + 1) % points.length];
+        return sameLine(a[along], edge) && sameLine(b[along], edge) ? total + Math.abs(b[across] - a[across]) : total;
+      }, 0),
+      values = points.map(point => point[along]),
+      reach = Math.max(...values) - Math.min(...values);
+    if (!touching) continue;
+    if (part.frame || part.cat === 'Pane') return true;
+    if (reach > touching * 1.001) {
+      running += touching;
+      count++;
+    } else lying += touching;
+  }
+  return running > lying && (count > 1 || running >= LEAST_CUT);
+}
+
+// What the drawing says before anything is calculated: its cells, its cuts and the air in it
+function readDetail({ shapes: drawn, cuts: given = {}, airs = [] }) {
+  const inMetres = drawn.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM])),
+    lineOf = [0, 1].map(axis => commonLines(inMetres.flat().map(point => point[axis]))),
+    shapes = drawn.map(({ name, k, cat }, n) => ({
+      points: inMetres[n].map(point => point.map((v, axis) => lineOf[axis](v))),
+      part: k > 0 ? solid(name, k, cat) : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
+    })),
+    corners = shapes.flatMap(s => s.points),
+    box = Object.fromEntries(['p', 'q'].map((axis, a) => [axis, [Math.min(...corners.map(c => c[a])), Math.max(...corners.map(c => c[a]))]])), // prettier-ignore
+    cuts = Object.fromEntries(Object.entries(DETAIL_SIDES).map(([side, at]) => [side, given[side] ?? runsInto(shapes, at, box)])), // prettier-ignore
+    window = { p: [...box.p], q: [...box.q] };
+  for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES))
+    if (!cuts[side]) window[axis][end] += end ? AIR_BEYOND : -AIR_BEYOND;
+  const rects = shapes.flatMap(({ points, part }) => rectsOf(points, part)),
+    [ps, qs] = ['p', 'q'].map(axis => linesWithin(window, axis, rects)),
+    [nP, nQ] = [ps.length - 1, qs.length - 1],
+    EMPTY = {},
+    { parts, content } = paintCells(ps, qs, [{ p: window.p, q: window.q, part: EMPTY }, ...rects]),
+    cells = Array.from(content, index => parts[index]),
+    sizeOf = cell => [ps[Math.floor(cell / nQ) + 1] - ps[Math.floor(cell / nQ)], qs[(cell % nQ) + 1] - qs[cell % nQ]],
+    // the cells of each side, each with those behind it
+    lanes = Object.fromEntries(
+      Object.entries(DETAIL_SIDES).map(([side, [axis, end]]) => {
+        const [along, across] = axis === 'p' ? [nP, nQ] : [nQ, nP],
+          cellAt = (a, n) => (axis === 'p' ? n * nQ + a : a * nQ + n);
+        return [side, Array.from({ length: across }, (_, a) => Array.from({ length: along }, (_, n) => cellAt(a, end ? along - 1 - n : n)))]; // prettier-ignore
+      }),
+    );
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const axis = DETAIL_SIDES[side][0] === 'p' ? 0 : 1;
+    for (const lane of lanes[side]) {
+      const first = lane.findIndex(cell => cells[cell] !== EMPTY);
+      if (first > 0 && sum(lane.slice(0, first).map(cell => sizeOf(cell)[axis])) <= JOINT)
+        lane.slice(0, first).forEach(cell => (cells[cell] = cells[lane[first]]));
+    }
+  }
+
+  const onSide = open => new Set(Object.keys(cuts).filter(side => cuts[side] !== open).flatMap(side => lanes[side].map(lane => lane[0]))), // prettier-ignore
+    [open, cut] = [onSide(true), onSide(false)],
+    regions = groupsOf(nP, nQ, cell => (cells[cell] === EMPTY ? 1 : null)).map(group => {
+      const bounds = [ps, qs].map((lines, axis) => {
+          const at = group.map(cell => (axis ? cell % nQ : Math.floor(cell / nQ)));
+          return [lines[Math.min(...at)], lines[Math.max(...at) + 1]];
+        }),
+        spans = bounds.map(([from, to]) => to - from),
+        area = sum(group.map(cell => sizeOf(cell)[0] * sizeOf(cell)[1])),
+        isRectangle = area > 0.999 * spans[0] * spans[1],
+        thickness = isRectangle ? Math.min(...spans) : area / sum(spans),
+        inside = new Set(group),
+        rectangles = group.map(cell => {
+          const [i, j] = [Math.floor(cell / nQ), cell % nQ];
+          return [-ps[i + 1], qs[j], -ps[i], qs[j + 1]].map(v => v * MM);
+        }),
+        chosen = airs.find(({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)),
+        usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
+        middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
+      return { group, inside, spans, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
+    });
+  for (const region of regions) {
+    const { kind, usual, thickness, group } = region,
+      part = { room: INDOORS, outdoors: usual === 'gap' ? VENTILATED : OUTDOORS }[kind] ?? solid('Closed gap', thickness / stillAirR(thickness), 'Air'); // prettier-ignore
+    group.forEach(cell => (cells[cell] = part));
+  }
+  const has = kind => regions.some(r => r.kind === kind),
+    problem = !regions.some(r => r.usual === 'outdoors') ? 'full' : !has('room') ? 'room' : !has('outdoors') ? 'joined' : null; // prettier-ignore
+  return { ps, qs, cells, sizeOf, lanes, cuts, window, regions, problem };
+}
+const pairsOf = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
+
+// How far the room surface of an element runs inwards from a cut. lanes: the air beside it and then the element, outwards. It
+// ends where the element ends, or has a room on its other side too. A floor that ends at a wall is passed, and counts as part
+// of the wall (BR 497). Where the wall goes on to the opposite cut, each side has the part up to the middle of the widest floor
+function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCut) {
+  const partAt = (lane, n) => cells[lane[n]],
+    hasEnded = n => isAir(partAt(element[0], n)) || element.map(lane => partAt(lane, n)).find(isAir)?.air === 1;
+  let length = 0,
+    widest = 0,
+    middle = null;
+  for (let n = 0; n < airLane.length; n++) {
+    if (hasEnded(n)) return length;
+    const size = sizeOf(airLane[n])[axis];
+    if (partAt(airLane, n).air === 1) {
+      length += size;
+      continue;
+    }
+    const next = airLane.findIndex((cell, m) => m > n && isAir(cells[cell]));
+    if (next < 0 || partAt(airLane, next).air !== 1 || airLane.some((_, m) => m > n && m <= next && hasEnded(m))) return length; // prettier-ignore
+    const across = sum(airLane.slice(n, next).map(cell => sizeOf(cell)[axis]));
+    if (across > widest) [widest, middle] = [across, length + across / 2];
+    length += across;
+    n = next - 1;
+  }
+  return reachesCut ? (middle ?? length / 2) : length;
+}
+// The plain elements that go on beyond the cuts: { list: [{ side, U, length }], loose }.
+// loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
+function flanksOf(reading, plan) {
+  const { cells, sizeOf, lanes, cuts } = reading,
+    list = [];
+  let loose = null;
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [name, end] = DETAIL_SIDES[side],
+      [axis, across] = name === 'p' ? [0, 1] : [1, 0],
+      opposite = Object.keys(DETAIL_SIDES).find(other => DETAIL_SIDES[other][0] === name && DETAIL_SIDES[other][1] !== end), // prettier-ignore
+      row = lanes[side],
+      partAt = n => cells[row[n][0]];
+    for (let from = 0; from < row.length; from++) {
+      if (isAir(partAt(from))) continue;
+      let to = from;
+      while (to + 1 < row.length && !isAir(partAt(to + 1))) to++;
+      const run = Array.from({ length: to - from + 1 }, (_, n) => from + n),
+        [before, after] = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        isLeftOut = run.some(n => !(partAt(n).k > 0));
+      if (!isLeftOut && (!before || !after)) {
+        if (before || after) loose ??= side;
+      } else if (!isLeftOut && before.air !== after.air) {
+        // rows run upwards on the left and right, so the room is below the element if it comes first
+        const roomFirst = before.air === 1,
+          Rsi = plan || across === 0 ? RSI.side : roomFirst ? RSI.up : RSI.down,
+          R = Rsi + (roomFirst ? after : before).R + sum(run.map(n => sizeOf(row[n][0])[across] / partAt(n).k)),
+          outwards = roomFirst ? row.slice(from - 1) : row.slice(0, to + 2).reverse(),
+          length = surfaceLength(outwards, reading, axis, cuts[opposite]);
+        list.push({ side, U: 1 / R, depth: sum(run.map(n => sizeOf(row[n][0])[across])), length });
+      }
+      from = to;
+    }
+  }
+  return { list, loose };
+}
+
+// What the page shows before there is a result. All in mm. problem: 'full' no air at all, 'room' none is marked as a room,
+// 'joined' the room is joined to all other air
+function detailLayout(input) {
+  const { window, cuts, regions, problem } = readDetail(input);
+  return {
+    box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
+    cuts,
+    regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
+    problem,
+  };
+}
+const DETAIL_PROBLEMS = {
+  full: 'There is no air beside these shapes.',
+  room: 'No room is marked in this drawing.',
+  joined: 'The room is joined to the outdoor air.',
+};
+// Heat flow and coldest surface of a detail, as junction() returns them. psi is null if a side has no U-value of its own
+function detail(input) {
+  const reading = readDetail(input),
+    { ps, qs, cells, cuts, window, regions, problem } = reading;
+  if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
+  const nQ = qs.length - 1,
+    { list: flanks, loose } = flanksOf(reading, input.plan),
+    range = { p: [...window.p], q: [...window.q] };
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [axis, end] = DETAIL_SIDES[side],
+      own = flanks.filter(f => f.side === side),
+      leg = Math.max(LEG, ...own.map(f => 3 * f.depth));
+    range[axis][end] += end ? leg : -leg;
+    own.forEach(f => (f.length += leg));
+  }
+  const reach = (lines, axis, n) => (n === 0 ? range[axis][0] : n === lines.length - 1 ? range[axis][1] : lines[n]),
+    rects = [];
+  for (let i = 0; i < ps.length - 1; i++)
+    for (let j = 0, start = 0; j < nQ; j++)
+      if (j === nQ - 1 || cells[i * nQ + j + 1] !== cells[i * nQ + j]) {
+        rects.push({ p: [reach(ps, 'p', i), reach(ps, 'p', i + 1)], q: [reach(qs, 'q', start), reach(qs, 'q', j + 1)], part: cells[i * nQ + j] }); // prettier-ignore
+        start = j + 1;
+      }
+  const section = { rects, range, view: window, up: input.plan ? 0 : 1, theta: 0 },
+    solved = solveUntilSettled(section, flanks);
+  return {
+    ...resultOf(section, solved, input),
+    psi: loose ? null : solved.psi,
+    flanks,
+    loose,
+    gaps: regions.filter(r => r.kind === 'gap').map(r => r.spans.map(v => Math.round(v * MM))),
+    steps: [],
+  };
+}
 // ---------- what the page and the tests may use ----------
 // eslint-disable-next-line no-unused-vars -- build.sh returns it from the joined engine
 const HX = {
@@ -6144,6 +6482,8 @@ const HX = {
   junction,
   junctionShapes,
   checkJunctionDrawing,
+  detail,
+  detailLayout,
   elementOf,
   VTT,
   criticalHumidity,
@@ -10455,17 +10795,21 @@ function junctionOptions({ value }) {
     parapetInsulation: faces === 'none' ? 0 : value('parapetInsulation') / 1000,
   };
 }
+// A wall with the place and room that a section is in, and the room with a high moisture load if there is one
+function climateInput(design) {
+  const [normal, high] = ['normal', 'high'].map(load => {
+    const copy = clone(design);
+    copy.conditions.moistureLoads = load;
+    return copy;
+  });
+  return { wall: buildUpInput(normal), highIndoor: highLoad(design) ? roomClimate(high) : null };
+}
 function junctionInput(context) {
-  const { type, wallDesign, otherDesign } = context,
-    normal = clone(wallDesign);
-  normal.conditions.moistureLoads = 'normal';
-  const high = clone(wallDesign);
-  high.conditions.moistureLoads = 'high';
+  const { type, wallDesign, otherDesign } = context;
   return {
     kind: type,
-    wall: buildUpInput(normal),
+    ...climateInput(wallDesign),
     other: otherDesign && buildUpInput(otherDesign),
-    highIndoor: highLoad(wallDesign) ? roomClimate(high) : null,
     options: junctionOptions(context),
     drawing: context.junction.drawing?.shapes ?? null,
   };
@@ -10719,7 +11063,18 @@ function drawingOf(context, { title, colourOf, app, address }) {
     ].map((object, n) => ({ id: n + 1, ...object })),
     currentLayer: 'Materials',
     sheets: [],
-    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address },
+    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) },
+  };
+}
+// What the live panel in basilcad needs to calculate the junction without this page: the build-ups that meet, and the
+// one in use, whose place and room the presets take
+function setForPanel({ junction, wallRef, otherRef }) {
+  const { buildUps, current } = state.set,
+    used = buildUps.filter((b, n) => n === current || [wallRef, otherRef].includes('set:' + b.design.id));
+  return {
+    current: used.indexOf(buildUps[current]),
+    buildUps: used.map(({ design }) => ({ design })),
+    junctions: [{ ...junction, name: junctionName(junction), wall: wallRef, other: otherRef, drawing: null }],
   };
 }
 const pairs = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
@@ -10783,9 +11138,9 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 });
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
-// Reads a file of basilcad: { junction, type, shapes: [{ typeName, material, points }], unknown: [type name], walls }.
-// Throws a message for the user
-function readDrawing(data) {
+// Everything in a file of basilcad that could be a material: { shapes: [{ typeName, material, points }], sloping: [{ typeName,
+// material }], walls }. Throws a message for the user if it is no drawing
+function readShapes(data) {
   if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
     throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
   if (!(data.version >= DRAWING_VERSION)) throw new Error('This drawing was saved by an older basilcad. Open it there and save it again.'); // prettier-ignore
@@ -10800,22 +11155,34 @@ function readDrawing(data) {
     if (object.wall && object.kind === 'line') walls++;
     const type = types.get(object.typeId ?? object.type) ?? [...types.values()].find(t => t.name === object.type),
       typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
-    if (object.kind === 'circle') sloping.push(typeName);
+    if (object.kind === 'circle') sloping.push({ typeName, material: materialOfType(typeName, type) });
     const corners = cornersOf(object);
     if (!corners) continue;
     const squared = squaredOf(corners);
     if (!squared) {
-      sloping.push(typeName);
+      sloping.push({ typeName, material: materialOfType(typeName, type) });
       continue;
     }
     const points = squared.flat();
     if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
     shapes.push({ typeName, material: materialOfType(typeName, type), points });
   }
-  if (sloping.length)
-    throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${sloping[0] ? ` (${[...new Set(sloping)].slice(0, 3).join(', ')})` : ''}. Only level and upright edges can be calculated for now.`); // prettier-ignore
-  if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
+  return { shapes, sloping, walls };
+}
+function refuseSloping(sloping) {
+  if (!sloping.length) return;
+  const names = [...new Set(sloping.map(s => s.typeName).filter(Boolean))].slice(0, 3).join(', ');
+  throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${names && ` (${names})`}. Only level and upright edges can be calculated for now.`); // prettier-ignore
+}
+function refuseTooMany(shapes) {
   if (shapes.length > MAX_SHAPES) throw new Error(`The drawing has ${shapes.length} shapes. At most ${MAX_SHAPES} can be calculated.`); // prettier-ignore
+}
+// Reads a drawing for a junction: { junction, type, shapes, unknown: [type name], walls }. Throws a message for the user
+function readDrawing(data) {
+  const { shapes, sloping, walls } = readShapes(data);
+  refuseSloping(sloping);
+  if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
+  refuseTooMany(shapes);
   return {
     junction: String(data[NOTES_KEY]?.junction ?? ''),
     type: String(data[NOTES_KEY]?.type ?? ''),
@@ -10862,6 +11229,144 @@ function cleanDrawing(data) {
     return [{ ...cleanDrawnMaterial({ ...shape, k }), points: [...points] }];
   });
   return shapes.length ? { shapes } : null;
+}
+// ---------- the live panel in basilcad ----------
+// basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
+// came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
+// the user says about it here is kept in the drawing by basilcad, as plain data:
+//   { plan, cuts, airs, climate, room, materials }
+//   plan, cuts, airs   see engine/details.js
+//   climate, room      as in the conditions of a design
+//   materials          material for types that name none, { type name: id }
+// Nothing is stored in this browser.
+const MAX_AIRS = 60,
+  MAX_CHOSEN_TYPES = 200;
+const PANEL_WALL = 'w_new_full'; // any wall, for the climate of the room
+// Shapes that hold no heat of their own
+const LEFT_OUT = {
+  frame: { name: 'Window or door frame, left out of the calculation', k: null, cat: 'Frame' },
+  glass: { name: 'Glass, left out of the calculation', k: null, cat: 'Pane' },
+};
+const materialForShape = id => (Object.hasOwn(LEFT_OUT, id) ? LEFT_OUT[id] : Object.hasOwn(MATERIALS, id) && MATERIALS[id].k > 0 ? cleanDrawnMaterial(MATERIALS[id]) : null); // prettier-ignore
+
+const panel = {
+  id: null, // of the drawing in basilcad
+  detail: null, // what the user said about it, or null for a junction
+  junction: null, // context of the junction, or null for a detail
+  selected: 0, // closed shapes that are selected in basilcad
+  input: null, // for the engine, or null if there is nothing to calculate
+  layout: null, // of a detail, see detailLayout() in the engine
+  shapes: [], // of a detail
+  leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
+  message: null, // { title, text }: why there is no result
+  result: null,
+  first: null, // { psi, factor } that the result is compared with
+  view: 'temperature', // or 'materials'
+};
+
+function cleanDetail(data) {
+  const own = data && typeof data === 'object' ? data : {},
+    { cuts, airs, materials } = own,
+    design = newDesign(PANEL_WALL),
+    conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
+  return {
+    plan: !!own.plan,
+    cuts: Object.fromEntries(['left', 'right', 'top', 'bottom'].filter(side => typeof cuts?.[side] === 'boolean').map(side => [side, cuts[side]])), // prettier-ignore
+    airs: (Array.isArray(airs) ? airs : [])
+      .filter(air => isPair(air?.at) && ['room', 'outdoors', 'gap'].includes(air.kind))
+      .slice(0, MAX_AIRS)
+      .map(({ at: [x, y], kind }) => ({ at: [x, y], kind })),
+    climate: conditionOf('climate'),
+    room: conditionOf('room'),
+    materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
+  };
+}
+// The design that stands for the place and room of a detail
+function detailDesign({ climate, room }) {
+  const design = newDesign(PANEL_WALL);
+  changeSetting(design, 'conditions.climate', climate);
+  changeSetting(design, 'conditions.room', room);
+  return design;
+}
+function detailInput({ plan, cuts, airs, ...place }, shapes) {
+  const { wall, highIndoor } = climateInput(detailDesign(place));
+  return { shapes, plan, cuts, airs, wall, highIndoor };
+}
+
+// Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
+function readForPanel(drawing) {
+  Object.assign(panel, { input: null, layout: null, shapes: [], leftOut: [], message: null });
+  try {
+    if (panel.junction) readJunctionForPanel(drawing);
+    else readDetailForPanel(drawing);
+  } catch (error) {
+    panel.message = { title: 'This drawing cannot be calculated yet', text: error.message };
+  }
+}
+function readJunctionForPanel(drawing) {
+  const { shapes, unknown } = readDrawing(drawing);
+  if (unknown.length) throw new Error(`Give ${unknown.length === 1 ? 'this type a material' : 'these types materials'}: ${unknown.map(name => name || 'shapes without a type').join(', ')}. Select the shapes in the drawing, then choose the material below.`); // prettier-ignore
+  const { junction } = panel.junction,
+    drawn = { shapes: shapes.map(({ material, points }) => ({ ...material, points })) },
+    context = junctionContext({ ...junction, drawing: drawn }),
+    input = junctionInput(context);
+  HX.checkJunctionDrawing(input);
+  Object.assign(panel, { junction: context, input });
+}
+function readDetailForPanel(drawing) {
+  const { shapes, sloping } = readShapes(drawing),
+    { detail } = panel,
+    materialOf = ({ typeName, material }) => material ?? materialForShape(detail.materials[typeName]),
+    known = shapes.filter(materialOf),
+    left = [...shapes, ...sloping].filter(shape => !materialOf(shape));
+  panel.leftOut = groupBy(left, s => s.typeName).map(([typeName, list]) => ({ typeName, count: list.length }));
+  refuseSloping(sloping.filter(materialOf));
+  refuseTooMany(known);
+  if (!known.length) {
+    panel.message = {
+      title: 'Which materials are these shapes?',
+      text: 'Draw the section with closed shapes, one for each piece of material. Select a shape and choose its material below.',
+    };
+    return;
+  }
+  panel.shapes = known.map(shape => ({ ...materialOf(shape), points: shape.points }));
+  const input = detailInput(detail, panel.shapes);
+  panel.layout = HX.detailLayout(input);
+  const { problem } = panel.layout;
+  if (problem) panel.message = PANEL_PROBLEMS[problem];
+  else panel.input = input;
+}
+const PANEL_PROBLEMS = {
+  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on.' }, // prettier-ignore
+  room: {
+    title: 'Which side is the room?',
+    text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',
+  },
+  joined: { title: 'The room is joined to the outdoor air', text: 'Close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on below.' }, // prettier-ignore
+};
+// The air of one space of a detail
+function setAir({ at, usual, rectangles }, kind) {
+  const isInside = ({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d),
+    { detail } = panel;
+  detail.airs = detail.airs.filter(air => !isInside(air));
+  if (kind !== usual) detail.airs.push({ at: at.map(v => Math.round(v * 10) / 10), kind });
+}
+const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
+
+// Starts with another drawing
+function openInPanel({ id, drawing, detail }) {
+  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null });
+  const set = drawing?.[NOTES_KEY]?.set;
+  try {
+    if (set) {
+      state.set = cleanSet(set);
+      const [junction] = junctionsOf(state.set);
+      if (junction) panel.junction = junctionContext(junction);
+    }
+  } catch {
+    // the build-ups cannot be read: the drawing still can
+  }
+  if (!panel.junction) panel.detail = cleanDetail(detail);
 }
 // ---------- parts of the page ----------
 const $ = id => document.getElementById(id);
@@ -13356,14 +13861,17 @@ function junctionDrawingPart(context) {
 // The page may be drawn again while it is open, so what is in it is kept in the state
 const pasteBox = text => `<div class="form">${field('pasted-drawing', 'Paste the drawing here', `<textarea id="pasted-drawing" rows="3" autocomplete="off" spellcheck="false">${escapeHtml(text)}</textarea>`)}</div>
   <p style="margin-top:12px">${button('Use the drawing', 'usePastedDrawing', { primary: true })}</p>`; // prettier-ignore
+// Materials that a shape can be of. more: [[value, text], ...] to list first
+function drawnMaterialOptions(value, more = []) {
+  const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat); // prettier-ignore
+  return `<option value="">Choose a material</option>${optionTags(more, value)}${groups.map(([group, list]) => `<optgroup label="${escapeHtml(group)}">${optionTags(list.map(m => [m.id, m.name]), value)}</optgroup>`).join('')}`; // prettier-ignore
+}
 // Asks what the types stand for that no material goes with
 function unknownMaterials({ reading, choices }) {
-  const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat), // prettier-ignore
-    options = value => `<option value="">Choose a material</option>${groups.map(([group, list]) => `<optgroup label="${escapeHtml(group)}">${optionTags(list.map(m => [m.id, m.name]), value)}</optgroup>`).join('')}`; // prettier-ignore
   return `<h3 class="grp">Which materials are these?</h3>
   <p class="note">The drawing has shapes whose type is not a known material.</p>
   <div class="form" style="margin-top:8px">${reading.unknown
-    .map((name, n) => field(`drawn-${n}`, name ? escapeHtml(name) : 'Shapes without a type', `<select id="drawn-${n}" data-drawn="${n}">${options(choices[name])}</select>`)) // prettier-ignore
+    .map((name, n) => field(`drawn-${n}`, name ? escapeHtml(name) : 'Shapes without a type', `<select id="drawn-${n}" data-drawn="${n}">${drawnMaterialOptions(choices[name])}</select>`)) // prettier-ignore
     .join('')}</div>
   <p style="margin-top:12px">${button('Use the drawing', 'useDrawing', { primary: true, disabled: !reading.unknown.every(name => choices[name]) })}</p>`; // prettier-ignore
 }
@@ -13609,12 +14117,14 @@ function drawJunction() {
   const box = $('junction-map'),
     context = box && junctionContext(currentJunction()),
     result = context && junctionResult(context);
-  if (!box?.clientWidth || !result?.map) return;
-  const { map, climate } = result,
-    [left, right, bottom, top] = map.box,
+  if (box?.clientWidth && result?.map) drawSectionMap(box, result, { name: junctionName(currentJunction()), view: state.junctionView }); // prettier-ignore
+}
+// Temperatures or materials of a solved section. noAirNames: the names of the air are put there by the caller
+function drawSectionMap(box, { map, climate }, { name, view, noAirNames }) {
+  const [left, right, bottom, top] = map.box,
     scale = Math.min(Math.min(box.clientWidth, JUNCTION_MAP.width) / (right - left), JUNCTION_MAP.height / (top - bottom)), // prettier-ignore
     [W, H] = [Math.round((right - left) * scale), Math.round((top - bottom) * scale)],
-    isTemperature = state.junctionView === 'temperature',
+    isTemperature = view === 'temperature',
     colourOf = colourScale(temperatureColours()),
     dark = pageTheme() === 'dark' ? 1 : 0,
     shades = map.parts.map(p => (p.name && partShades(p)[dark].length === 7 ? rgbOf(partShades(p)[dark]) : null)),
@@ -13642,10 +14152,8 @@ function drawJunction() {
       levels.push((t - climate.outside) / (climate.inside - climate.outside));
   const { edges, isotherms } = junctionLines(map, toX, toY, levels),
     [coldX, coldY] = [toX(map.coldest[0]), toY(map.coldest[1])],
-    names = [
-      [1, 'Room'],
-      [0, 'Outdoors'],
-    ].map(([air, name]) => {
+    airNames = noAirNames ? [] : [[1, 'Room'], [0, 'Outdoors']], // prettier-ignore
+    names = airNames.map(([air, name]) => {
       const at = middleOfAir(cellAt, map, air, W, H);
       return at ? svgText(clamp(at[0], LABEL_ROOM, W - LABEL_ROOM), at[1] + 4, name, `font-weight="700" text-anchor="middle" ${HALO_STYLE}`) : '';
     }),
@@ -13653,7 +14161,7 @@ function drawJunction() {
     lines = `<path d="${isotherms}" fill="none" stroke="var(--ink)" stroke-opacity=".28"/><path d="${edges}" fill="none" stroke="var(--ink)" stroke-opacity="${isTemperature ? 0.6 : 0.8}"/>`; // prettier-ignore
   const holder = document.createElement('div');
   holder.style.cssText = `position:relative;width:${W}px;height:${H}px;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-sizing:content-box`;
-  holder.innerHTML = svg(W, H, `${junctionName(currentJunction())}: ${isTemperature ? 'temperatures' : 'materials'} in the section`, lines + names.join('') + ring, `width="${W}" style="position:absolute;inset:0;width:${W}px;pointer-events:none"`); // prettier-ignore
+  holder.innerHTML = svg(W, H, `${name}: ${isTemperature ? 'temperatures' : 'materials'} in the section`, lines + names.join('') + ring, `width="${W}" style="position:absolute;inset:0;width:${W}px;pointer-events:none"`); // prettier-ignore
   holder.prepend(canvas);
   box.replaceChildren(holder);
 
@@ -13688,6 +14196,166 @@ function junctionReport() {
   return `<h3>Junctions of the set</h3>
   ${scrollTable(['Junction', '#ψ inside, W/mK', '#ψ outside, W/mK', '#Temperature factor', '#Length, m', '#Heat loss'], rows)}
   <p class="note">Steady two-dimensional conduction (BS EN ISO 10211) with the conventions of BR 497. ψ inside goes with areas measured in the rooms, ψ outside with outer faces. The temperature factor is that of the coldest room surface with 0.25 m²K/W.${count ? ` Total ${formatNumber(loss, 1)} W/K.` : ''}</p>`; // prettier-ignore
+}
+// ---------- the live panel in basilcad ----------
+const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
+const SIDE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+const signed = (value, digits) => (value > 0 ? '+' : '') + formatNumber(value, digits).replace('-', '−');
+
+function panelResult() {
+  const { result, message, first, view } = panel,
+    warning = message ? note({ warning: !!result, title: message.title, text: escapeHtml(message.text) }) : '';
+  if (!result) return `${warning || '<p class="waiting">Calculating…</p>'}<div id="panel-map"></div>`;
+  const { psi, factor, climate } = result,
+    { status, title, text } = judgeJunction(result),
+    change = [psi != null && first?.psi != null ? psi - first.psi : 0, factor - first.factor],
+    hasChanged = Math.abs(change[0]) >= 0.0005 || Math.abs(change[1]) >= 0.005,
+    toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
+    coldest = climate.outside + factor * (climate.inside - climate.outside);
+  // figures of an earlier drawing are faded
+  return `${warning}<div${message ? ' class="old" inert' : ''}>
+    <div class="figures">
+      <div><b>${psi == null ? '–' : formatNumber(psi, 3)}</b><span>ψ, W/mK</span></div>
+      <div><b>${formatNumber(factor, 2)}</b><span>Temperature factor</span></div>
+      <div><b>${formatNumber(coldest, 1)} °C</b><span>Coldest surface</span></div>
+    </div>
+    <p class="note">${hasChanged ? `Change: ψ ${psi == null || first.psi == null ? '–' : signed(change[0], 3)}, factor ${signed(change[1], 2)} ${button('Compare from here', 'panelCompare', { link: true })}` : 'Edit the drawing to see what changes.'}</p>
+    <p class="st">${icon(status)}${title}</p>
+    <div class="views">${toggle('temperature', 'Temperature')}${toggle('materials', 'Materials')}</div>
+  </div>
+  <div id="panel-map"${message && !panel.layout ? ' class="old"' : ''}></div>
+  <div${message ? ' class="old" inert' : ''}>
+    ${view === 'materials' ? junctionKeyLine(result.map) : ''}
+    <details data-kept="more"><summary>About this result</summary>
+      <p>${text}</p>
+      <table>${panelFacts(result).map(([name, value]) => `<tr><td>${name}</td><td class="n">${value}</td></tr>`).join('')}</table>
+      <p class="note">Steady heat flow in two dimensions (BS EN ISO 10211). Use it to compare options. It is not a value for SAP or building control.</p>
+    </details>
+  </div>`; // prettier-ignore
+}
+function panelFacts(result) {
+  if (panel.junction) return [
+    ...(result.steps.length ? [['Differs from the build-up', `At the ${result.steps.join(' and ')} of the red frame. ψ includes the difference`]] : []), // prettier-ignore
+    ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilWET']] : []), // prettier-ignore
+    ...junctionFacts(panel.junction, result),
+  ]; // prettier-ignore
+  const { flanks, loose, climate, gaps, change, settled, factorUsual } = result;
+  return [
+    ...(loose ? [['ψ', `Not known: at the ${loose} an element reaches the corner of the drawing, so it has no U-value. Draw air on both of its sides, or switch that side off`]] : []), // prettier-ignore
+    ['Taken off as plain area', flanks.map(f => `${SIDE_NAMES[f.side]}: ${formatNumber(f.length, 2)} m on the room side, U = ${formatNumber(f.U, 2)}`).join('<br>') || 'Nothing'], // prettier-ignore
+    ...(gaps.length ? [['Closed gaps', `${gaps.map(([w, h]) => `${w} × ${h} mm`).join(', ')}, taken as still air`]] : []), // prettier-ignore
+    ['Factor needed for this climate and room', `${formatNumber(climate.needed, 2)}, or ${formatNumber(climate.neededHigh, 2)} with high moisture`], // prettier-ignore
+    ['Factor as in BR 497, for comparison with 0.75', formatNumber(factorUsual, 2)],
+    ['Grid check', settled ? `A finer grid changes ψ by ${formatNumber(change, 4)}` : `Not settled: a finer grid still changes ψ by ${formatNumber(change, 3)}`], // prettier-ignore
+  ];
+}
+const usesOwnWeather = ({ wallDesign }) => !!wallDesign.conditions.useWeatherFile;
+
+const leftOutOptions = Object.entries(LEFT_OUT).map(([id, { name }]) => [id, name.replace(' of the calculation', '')]);
+const shapeCount = n => (n === 1 ? '1 shape' : `${n} shapes`);
+function panelSettings() {
+  const { selected, detail, leftOut } = panel,
+    material = `<h3>Material of the selected shapes</h3>
+    <div class="f"><select id="panel-material" data-panel="material" aria-label="Material of the selected shapes"${selected ? '' : ' disabled'}>${drawnMaterialOptions('', leftOutOptions)}</select>
+    <small>${selected ? `${shapeCount(selected)} selected in the drawing.` : 'Select closed shapes in the drawing first.'} For a material of your own, name a type like “Cork board, λ 0.04”.</small></div>`; // prettier-ignore
+  if (!detail) return material;
+  const design = detailDesign(detail),
+    { setting } = settingFields(design, 'panel-'),
+    placeField = key => setting('conditions.' + key, { help: '' }).replace(`data-setting="conditions.${key}"`, `data-panel="${key}"`), // prettier-ignore
+    cuts = panel.layout?.cuts ?? {};
+  return `${material}
+  ${leftOut.length ? `<h3>Left out, because their type names no material</h3>${leftOut.slice(0, 12).map(({ typeName, count }, n) => (typeName ? field(`panel-type-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-type-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${drawnMaterialOptions('', leftOutOptions)}</select>`) : `<p class="note">${shapeCount(count)} without a type</p>`)).join('')}` : ''}
+  ${panel.layout ? `<h3>Sides where walls, roofs or floors go on</h3>
+  <div class="views">${Object.entries(SIDE_NAMES).map(([side, name]) => button(name, 'panelCut', { value: side, pressed: !!cuts[side] })).join('')}</div>` : ''}
+  <h3>The drawing is seen</h3>
+  <div class="views">${button('From the side', 'panelPlan', { value: 'section', pressed: !detail.plan })}${button('From above', 'panelPlan', { value: 'plan', pressed: detail.plan })}</div>
+  <h3>Place and room</h3>
+  ${placeField('climate')}${placeField('room')}`; // prettier-ignore
+}
+
+// Puts html where it differs, so that an open list or part stays as it is
+function putHtml(id, html) {
+  const box = $(id);
+  if (box.dataset.shown === String(html.length) && box.shownHtml === html) return false;
+  const open = [...box.querySelectorAll('details[open]')].map(d => d.dataset.kept),
+    focused = box.contains(document.activeElement) && document.activeElement.id;
+  box.innerHTML = html;
+  box.shownHtml = html;
+  box.dataset.shown = html.length;
+  open.forEach(kept => box.querySelector(`details[data-kept="${kept}"]`)?.setAttribute('open', ''));
+  if (focused) $(focused)?.focus({ preventScroll: true });
+  return true;
+}
+function drawPanel() {
+  putHtml('panel-result', panelResult());
+  putHtml('panel-settings', panelSettings());
+  drawPanelMap();
+}
+
+// ---------- picture ----------
+const PANEL_MAP = { width: 560, height: 420 }; // px at most
+function drawPanelMap() {
+  const box = $('panel-map'),
+    { result, layout, message, view } = panel;
+  if (!box?.clientWidth) return;
+  if (result && !message) drawSectionMap(box, result, { name: 'Detail', view, noAirNames: !!layout });
+  else if (layout) drawPanelSketch(box);
+  else if (result) return drawSectionMap(box, result, { name: 'Detail', view });
+  else return box.replaceChildren();
+  if (layout) nameAirs(box.firstChild);
+}
+// The shapes alone, while there is no result
+function drawPanelSketch(box) {
+  const [left, right, bottom, top] = panel.layout.box,
+    scale = Math.min(Math.min(box.clientWidth, PANEL_MAP.width) / (right - left), PANEL_MAP.height / (top - bottom)),
+    [W, H] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
+    at = (x, y) => `${((x - left) * scale).toFixed(1)} ${((top - y) * scale).toFixed(1)}`,
+    paths = panel.shapes.map(({ points, ...m }) => `<path d="M${pairs(points).map(([x, y]) => at(x, y)).join('L')}Z" style="fill:${partColour(m)}" fill-rule="evenodd" stroke="var(--ink)" stroke-opacity=".7"/>`), // prettier-ignore
+    holder = document.createElement('div');
+  holder.style.cssText = `position:relative;width:${W}px;height:${H}px;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-sizing:content-box`;
+  holder.innerHTML = svg(W, H, 'Shapes of the drawing', paths.join(''), `width="${W}" style="display:block"`);
+  box.replaceChildren(holder);
+}
+// A button on every space, which changes what the air there is. Narrow gaps have none, but can be tapped all the same
+const LEAST_BUTTON = 26; // px
+function nameAirs(holder) {
+  const [left, right, , top] = panel.layout.box,
+    scale = holder.clientWidth / (right - left);
+  panel.layout.regions.forEach((region, n) => {
+    const [a, b, c, d] = largestRectangle(region.rectangles),
+      size = Math.min(c - a, d - b) * scale;
+    if (size < LEAST_BUTTON && region.usual === 'gap') return;
+    const name = document.createElement('button');
+    Object.assign(name, { type: 'button', className: 'air ' + region.kind, textContent: AIR_NAMES[region.kind] });
+    Object.assign(name.dataset, { action: 'panelAir', value: n });
+    name.title = 'Tap to change what this air is';
+    holder.append(name);
+    const [w, h] = [name.offsetWidth, name.offsetHeight];
+    name.style.left = clamp(((a + c) / 2 - left) * scale - w / 2, 2, Math.max(2, holder.clientWidth - w - 2)) + 'px';
+    name.style.top = clamp((top - (b + d) / 2) * scale - h / 2, 2, Math.max(2, holder.clientHeight - h - 2)) + 'px';
+  });
+}
+// The cells of a space are cut by every line of the drawing. This joins those that make up the roundest free rectangle
+function largestRectangle(rectangles) {
+  const xs = [...new Set(rectangles.flatMap(([a, , c]) => [a, c]))].sort((a, b) => a - b),
+    ys = [...new Set(rectangles.flatMap(([, b, , d]) => [b, d]))].sort((a, b) => a - b),
+    index = (list, v) => list.indexOf(v),
+    free = new Set(rectangles.map(([a, b]) => index(xs, a) + ',' + index(ys, b)));
+  let best = rectangles[0],
+    most = 0;
+  for (const key of free) {
+    const [i, j] = key.split(',').map(Number);
+    let highest = Infinity;
+    for (let m = i; free.has(m + ',' + j); m++) {
+      let n = j;
+      while (n < highest && free.has(m + ',' + n)) n++;
+      highest = n;
+      const [w, h] = [xs[m + 1] - xs[i], ys[highest] - ys[j]],
+        score = Math.min(w, h) + Math.sqrt(w * h) / 100;
+      if (score > most) [most, best] = [score, [xs[i], ys[j], xs[m + 1], ys[highest]]];
+    }
+  }
+  return best;
 }
 // ---------- report page ----------
 const REPORT_STATUS = { ok: 'Pass', warn: 'Caution', fail: 'Fail', info: 'Note' };
@@ -14389,7 +15057,9 @@ function workerMain() {
   onmessage = ({ data: { kind, inputs } }) => {
     try {
       const share = (done, i) => postMessage({ progress: (i + done) / inputs.length }),
-        run = kind.endsWith('studs') ? HX.assessStuds : kind === 'junctions' ? HX.junction : HX.assess,
+        run = kind.endsWith('studs')
+          ? HX.assessStuds
+          : ({ junctions: HX.junction, detail: HX.detail }[kind] ?? HX.assess),
         results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => run(input, p => share(p, i)));
       postMessage({ results });
     } catch (error) {
@@ -14404,7 +15074,8 @@ function newWorker() {
   return new Worker(workerUrl);
 }
 const isStudJob = kind => kind.endsWith('studs');
-// kind: 'main' or 'studs' for the design in use, which stopMain() ends, 'benchmark', 'side', 'side studs' or 'junctions'.
+// kind: 'main' or 'studs' for the design in use, which stopMain() ends, 'benchmark', 'side', 'side studs', 'junctions'
+// or 'detail'.
 // onStart gets the function that ends the calculation
 function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
   let worker;
@@ -14412,7 +15083,7 @@ function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
     worker = newWorker();
   } catch {
     // no workers here, such as in some previews: calculate in the page
-    const run = isStudJob(kind) ? HX.assessStuds : kind === 'junctions' ? HX.junction : HX.assess;
+    const run = isStudJob(kind) ? HX.assessStuds : ({ junctions: HX.junction, detail: HX.detail }[kind] ?? HX.assess);
     return new Promise(resolve => setTimeout(resolve)).then(() =>
       kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i)),
     );
@@ -15207,12 +15878,15 @@ async function unpackFromLink(text) {
 }
 
 // ---------- there ----------
+function drawingColour(m) {
+  const [shade] = partShades(m);
+  return shade.length === 7 ? shade : '#ffffff';
+}
 function currentDrawing() {
-  const context = junctionContext(currentJunction()),
-    shade = m => partShades(m)[0];
+  const context = junctionContext(currentJunction());
   return drawingOf(context, {
     title: `${junctionName(context.junction)}, ${fullTitle(context.wallDesign)}`,
-    colourOf: m => (shade(m).length === 7 ? shade(m) : '#ffffff'),
+    colourOf: drawingColour,
     app: APP_NAME,
     address: location.origin + location.pathname,
   });
@@ -15271,6 +15945,110 @@ addEventListener('message', async ({ origin, source, data }) => {
   const answer = await takeDrawing(data.drawing, { sent: true });
   source.postMessage({ kind: 'basilwet-answer', id: data.id, ...answer }, origin);
 });
+// ---------- the live panel in basilcad ----------
+// Messages, all with the window that holds this one:
+//   here   { kind: 'basilwet-live', id, drawing, detail, selected, theme }   after each edit. Without drawing only the rest changed
+//   back   { kind: 'basilwet-panel', ready: true }          this page listens now
+//          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
+//          { kind: 'basilwet-panel', id, material }         { name, fill, note }: a type for the selected shapes
+// Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
+const IN_PANEL = location.hash === '#panel' && parent !== window;
+let holderOrigin = null,
+  stopPanelRun = () => {},
+  panelRun = 0,
+  calculatedKey = '';
+
+const tellBasilcad = message => parent.postMessage({ kind: 'basilwet-panel', id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
+
+function startPanel() {
+  state.page = 'panel';
+  state.set = newSet(newDesign(PANEL_WALL));
+  const main = document.createElement('main');
+  main.id = 'panel';
+  main.innerHTML = `<div id="panel-result"><p class="waiting">Waiting for the drawing…</p></div><div id="panel-settings"></div><p class="note">BasilWET v${$('version-number').textContent}</p>`;
+  document.body.prepend(main);
+  addEventListener('message', ({ source, origin, data }) => {
+    if (source !== parent || data?.kind !== 'basilwet-live') return;
+    holderOrigin = origin === 'null' ? '*' : origin;
+    takeLiveDrawing(data);
+  });
+  let width = 0;
+  new ResizeObserver(() => {
+    if (Math.abs(main.clientWidth - width) <= 2) return;
+    width = main.clientWidth;
+    drawPanelMap();
+  }).observe(main);
+  tellBasilcad({ ready: true });
+}
+function takeLiveDrawing({ id, drawing, detail, selected, theme }) {
+  if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
+    document.documentElement.dataset.theme = theme;
+    drawPanelMap();
+  }
+  panel.selected = Math.max(0, Math.trunc(Number(selected)) || 0);
+  if (drawing) {
+    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) openInPanel({ id, drawing, detail });
+    else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
+    panel.drawing = drawing;
+    updatePanel();
+  } else putHtml('panel-settings', panelSettings());
+}
+// Reads the drawing again and calculates it if anything that counts has changed
+async function updatePanel() {
+  readForPanel(panel.drawing);
+  const { input } = panel,
+    key = JSON.stringify([panel.id, input]);
+  if (input && key === calculatedKey && panel.result) return drawPanel();
+  const number = ++panelRun;
+  stopPanelRun();
+  calculatedKey = '';
+  if (!input) return drawPanel();
+  putHtml('panel-settings', panelSettings());
+  $('panel').classList.add('busy-now');
+  try {
+    const [result] = await runJob(panel.junction ? 'junctions' : 'detail', [input], undefined, stop => (stopPanelRun = stop)); // prettier-ignore
+    if (number !== panelRun) return;
+    calculatedKey = key;
+    panel.result = result;
+    panel.first ??= { psi: result.psi, factor: result.factor };
+  } catch (error) {
+    if (number !== panelRun) return;
+    panel.message = { title: 'This drawing cannot be calculated yet', text: error.message };
+  }
+  $('panel').classList.remove('busy-now');
+  drawPanel();
+}
+function changeDetail(change) {
+  change(panel.detail);
+  tellBasilcad({ detail: panel.detail });
+  updatePanel();
+}
+const PANEL_ACTIONS = {
+  panelView(view) {
+    panel.view = view;
+    drawPanel();
+  },
+  panelCompare() {
+    panel.first = { psi: panel.result.psi, factor: panel.result.factor };
+    drawPanel();
+  },
+  panelAir(index) {
+    const region = panel.layout.regions[index];
+    changeDetail(() => setAir(region, NEXT_AIR[region.kind]));
+  },
+  panelCut: side => changeDetail(detail => (detail.cuts[side] = !panel.layout.cuts[side])),
+  panelPlan: value => changeDetail(detail => (detail.plan = value === 'plan')),
+};
+// The lists of the panel, by data-panel
+function changeInPanel({ dataset: { panel: what, type }, value }) {
+  if (what === 'type') return value && changeDetail(({ materials }) => (materials[type] = value));
+  if (what !== 'material') return changeDetail(detail => (detail[what] = value));
+  const material = materialForShape(value);
+  if (!material) return;
+  const name = typeNameOf(material);
+  tellBasilcad({ material: { name, fill: drawingColour(material), note: { label: name, ...material } } });
+  $('panel-material').value = '';
+}
 // ---------- what the buttons do ----------
 function showPage(name) {
   state.page = Object.hasOwn(PAGES, name) ? name : 'results';
@@ -15447,6 +16225,7 @@ const ACTIONS = {
   ...PALETTE_ACTIONS,
   ...COMPARE_ACTIONS,
   ...JUNCTION_ACTIONS,
+  ...PANEL_ACTIONS,
   togglePlay,
   chooseCase(id) {
     const y = scrollY;
@@ -15651,6 +16430,7 @@ document.addEventListener('change', ({ target }) => {
   const { setting, layer, added, value: index } = target.dataset,
     inDialog = state.setup && $('setup').contains(target);
   if (target.id === 'drawing-file') target.files[0] && takeDrawing(readDrawingFile(target.files[0]));
+  else if (target.dataset.panel) changeInPanel(target);
   else if (target.dataset.drawn) chooseDrawnMaterial(+target.dataset.drawn, target.value);
   else if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
@@ -15727,6 +16507,7 @@ document.addEventListener('keydown', event => {
   else undo();
 });
 addEventListener('hashchange', () => {
+  if (IN_PANEL) return;
   if (takeLinkedDrawing()) return;
   showPage(location.hash.slice(1));
   scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); // to the top of the page, under the tabs
@@ -15794,7 +16575,8 @@ function start(kept) {
   );
   drawSkyButton();
 }
-if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+if (IN_PANEL) startPanel();
+else if (window.claude?.hot?.ready) window.claude.hot.ready(start);
 else start(window.claude?.hot?.data);
 })();
 </script></body></html>

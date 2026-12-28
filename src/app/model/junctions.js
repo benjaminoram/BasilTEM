@@ -500,17 +500,21 @@ function junctionOptions({ value }) {
     parapetInsulation: faces === 'none' ? 0 : value('parapetInsulation') / 1000,
   };
 }
+// A wall with the place and room that a section is in, and the room with a high moisture load if there is one
+function climateInput(design) {
+  const [normal, high] = ['normal', 'high'].map(load => {
+    const copy = clone(design);
+    copy.conditions.moistureLoads = load;
+    return copy;
+  });
+  return { wall: buildUpInput(normal), highIndoor: highLoad(design) ? roomClimate(high) : null };
+}
 function junctionInput(context) {
-  const { type, wallDesign, otherDesign } = context,
-    normal = clone(wallDesign);
-  normal.conditions.moistureLoads = 'normal';
-  const high = clone(wallDesign);
-  high.conditions.moistureLoads = 'high';
+  const { type, wallDesign, otherDesign } = context;
   return {
     kind: type,
-    wall: buildUpInput(normal),
+    ...climateInput(wallDesign),
     other: otherDesign && buildUpInput(otherDesign),
-    highIndoor: highLoad(wallDesign) ? roomClimate(high) : null,
     options: junctionOptions(context),
     drawing: context.junction.drawing?.shapes ?? null,
   };

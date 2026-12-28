@@ -1,0 +1,237 @@
+// ---------- details drawn from scratch ----------
+// A section that belongs to no junction type: closed shapes of material, and the air round them. The user says which air is a
+// room. All the rest follows from the drawing: where walls and roofs are cut and go on, their plain area, and so psi.
+// input: { shapes, plan, cuts, airs, wall, highIndoor }
+//   shapes      as in drawn.js: { name, k, cat, points } in mm, x to the right and y upwards
+//   plan        seen from above, so that every surface is upright
+//   cuts        { left, right, bottom, top }: whether the elements go on beyond that side. A missing one is worked out
+//   airs        [{ at: [x, y] in mm, kind }]: what the air there is, 'room', 'outdoors' or 'gap' for still air
+//   wall        any design in the right place and room, for the climate
+
+const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
+  JOINT = 0.025, // m by which a layer may stop short of a cut
+  LEAST_CUT = 0.1, // m of one shape at a side, less is only a sill or a coping that ends there
+  WIDEST_GAP = 0.15, // m, a wider space that reaches a cut is not taken as a cavity
+  VENTILATED = { air: 0, R: 0.13 };
+const DETAIL_SIDES = { right: ['p', 0], left: ['p', 1], bottom: ['q', 0], top: ['q', 1] };
+const AIR_KINDS = ['outdoors', 'room', 'gap'];
+const isAir = part => part.air != null;
+
+// Coordinates that almost agree are one line. Returns the line of any of them
+function commonLines(values) {
+  const lines = [],
+    lineOf = new Map();
+  for (const v of [...values].sort((a, b) => a - b)) {
+    if (!lines.length || (v - lines.at(-1)) * MM > DRAWN_TOLERANCE) lines.push(v);
+    lineOf.set(v, lines.at(-1));
+  }
+  return v => lineOf.get(v);
+}
+// Whether a layer runs into this side of the box, or only lies along it
+function runsInto(shapes, [axis, end], box) {
+  const [along, across] = axis === 'p' ? [0, 1] : [1, 0],
+    edge = box[axis][end];
+  let running = 0,
+    lying = 0,
+    count = 0;
+  for (const { points, part } of shapes) {
+    const touching = points.reduce((total, a, n) => {
+        const b = points[(n + 1) % points.length];
+        return sameLine(a[along], edge) && sameLine(b[along], edge) ? total + Math.abs(b[across] - a[across]) : total;
+      }, 0),
+      values = points.map(point => point[along]),
+      reach = Math.max(...values) - Math.min(...values);
+    if (!touching) continue;
+    if (part.frame || part.cat === 'Pane') return true;
+    if (reach > touching * 1.001) {
+      running += touching;
+      count++;
+    } else lying += touching;
+  }
+  return running > lying && (count > 1 || running >= LEAST_CUT);
+}
+
+// What the drawing says before anything is calculated: its cells, its cuts and the air in it
+function readDetail({ shapes: drawn, cuts: given = {}, airs = [] }) {
+  const inMetres = drawn.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM])),
+    lineOf = [0, 1].map(axis => commonLines(inMetres.flat().map(point => point[axis]))),
+    shapes = drawn.map(({ name, k, cat }, n) => ({
+      points: inMetres[n].map(point => point.map((v, axis) => lineOf[axis](v))),
+      part: k > 0 ? solid(name, k, cat) : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
+    })),
+    corners = shapes.flatMap(s => s.points),
+    box = Object.fromEntries(['p', 'q'].map((axis, a) => [axis, [Math.min(...corners.map(c => c[a])), Math.max(...corners.map(c => c[a]))]])), // prettier-ignore
+    cuts = Object.fromEntries(Object.entries(DETAIL_SIDES).map(([side, at]) => [side, given[side] ?? runsInto(shapes, at, box)])), // prettier-ignore
+    window = { p: [...box.p], q: [...box.q] };
+  for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES))
+    if (!cuts[side]) window[axis][end] += end ? AIR_BEYOND : -AIR_BEYOND;
+  const rects = shapes.flatMap(({ points, part }) => rectsOf(points, part)),
+    [ps, qs] = ['p', 'q'].map(axis => linesWithin(window, axis, rects)),
+    [nP, nQ] = [ps.length - 1, qs.length - 1],
+    EMPTY = {},
+    { parts, content } = paintCells(ps, qs, [{ p: window.p, q: window.q, part: EMPTY }, ...rects]),
+    cells = Array.from(content, index => parts[index]),
+    sizeOf = cell => [ps[Math.floor(cell / nQ) + 1] - ps[Math.floor(cell / nQ)], qs[(cell % nQ) + 1] - qs[cell % nQ]],
+    // the cells of each side, each with those behind it
+    lanes = Object.fromEntries(
+      Object.entries(DETAIL_SIDES).map(([side, [axis, end]]) => {
+        const [along, across] = axis === 'p' ? [nP, nQ] : [nQ, nP],
+          cellAt = (a, n) => (axis === 'p' ? n * nQ + a : a * nQ + n);
+        return [side, Array.from({ length: across }, (_, a) => Array.from({ length: along }, (_, n) => cellAt(a, end ? along - 1 - n : n)))]; // prettier-ignore
+      }),
+    );
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const axis = DETAIL_SIDES[side][0] === 'p' ? 0 : 1;
+    for (const lane of lanes[side]) {
+      const first = lane.findIndex(cell => cells[cell] !== EMPTY);
+      if (first > 0 && sum(lane.slice(0, first).map(cell => sizeOf(cell)[axis])) <= JOINT)
+        lane.slice(0, first).forEach(cell => (cells[cell] = cells[lane[first]]));
+    }
+  }
+
+  const onSide = open => new Set(Object.keys(cuts).filter(side => cuts[side] !== open).flatMap(side => lanes[side].map(lane => lane[0]))), // prettier-ignore
+    [open, cut] = [onSide(true), onSide(false)],
+    regions = groupsOf(nP, nQ, cell => (cells[cell] === EMPTY ? 1 : null)).map(group => {
+      const bounds = [ps, qs].map((lines, axis) => {
+          const at = group.map(cell => (axis ? cell % nQ : Math.floor(cell / nQ)));
+          return [lines[Math.min(...at)], lines[Math.max(...at) + 1]];
+        }),
+        spans = bounds.map(([from, to]) => to - from),
+        area = sum(group.map(cell => sizeOf(cell)[0] * sizeOf(cell)[1])),
+        isRectangle = area > 0.999 * spans[0] * spans[1],
+        thickness = isRectangle ? Math.min(...spans) : area / sum(spans),
+        inside = new Set(group),
+        rectangles = group.map(cell => {
+          const [i, j] = [Math.floor(cell / nQ), cell % nQ];
+          return [-ps[i + 1], qs[j], -ps[i], qs[j + 1]].map(v => v * MM);
+        }),
+        chosen = airs.find(({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)),
+        usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
+        middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
+      return { group, inside, spans, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
+    });
+  for (const region of regions) {
+    const { kind, usual, thickness, group } = region,
+      part = { room: INDOORS, outdoors: usual === 'gap' ? VENTILATED : OUTDOORS }[kind] ?? solid('Closed gap', thickness / stillAirR(thickness), 'Air'); // prettier-ignore
+    group.forEach(cell => (cells[cell] = part));
+  }
+  const has = kind => regions.some(r => r.kind === kind),
+    problem = !regions.some(r => r.usual === 'outdoors') ? 'full' : !has('room') ? 'room' : !has('outdoors') ? 'joined' : null; // prettier-ignore
+  return { ps, qs, cells, sizeOf, lanes, cuts, window, regions, problem };
+}
+const pairsOf = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
+
+// How far the room surface of an element runs inwards from a cut. lanes: the air beside it and then the element, outwards. It
+// ends where the element ends, or has a room on its other side too. A floor that ends at a wall is passed, and counts as part
+// of the wall (BR 497). Where the wall goes on to the opposite cut, each side has the part up to the middle of the widest floor
+function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCut) {
+  const partAt = (lane, n) => cells[lane[n]],
+    hasEnded = n => isAir(partAt(element[0], n)) || element.map(lane => partAt(lane, n)).find(isAir)?.air === 1;
+  let length = 0,
+    widest = 0,
+    middle = null;
+  for (let n = 0; n < airLane.length; n++) {
+    if (hasEnded(n)) return length;
+    const size = sizeOf(airLane[n])[axis];
+    if (partAt(airLane, n).air === 1) {
+      length += size;
+      continue;
+    }
+    const next = airLane.findIndex((cell, m) => m > n && isAir(cells[cell]));
+    if (next < 0 || partAt(airLane, next).air !== 1 || airLane.some((_, m) => m > n && m <= next && hasEnded(m))) return length; // prettier-ignore
+    const across = sum(airLane.slice(n, next).map(cell => sizeOf(cell)[axis]));
+    if (across > widest) [widest, middle] = [across, length + across / 2];
+    length += across;
+    n = next - 1;
+  }
+  return reachesCut ? (middle ?? length / 2) : length;
+}
+// The plain elements that go on beyond the cuts: { list: [{ side, U, length }], loose }.
+// loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
+function flanksOf(reading, plan) {
+  const { cells, sizeOf, lanes, cuts } = reading,
+    list = [];
+  let loose = null;
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [name, end] = DETAIL_SIDES[side],
+      [axis, across] = name === 'p' ? [0, 1] : [1, 0],
+      opposite = Object.keys(DETAIL_SIDES).find(other => DETAIL_SIDES[other][0] === name && DETAIL_SIDES[other][1] !== end), // prettier-ignore
+      row = lanes[side],
+      partAt = n => cells[row[n][0]];
+    for (let from = 0; from < row.length; from++) {
+      if (isAir(partAt(from))) continue;
+      let to = from;
+      while (to + 1 < row.length && !isAir(partAt(to + 1))) to++;
+      const run = Array.from({ length: to - from + 1 }, (_, n) => from + n),
+        [before, after] = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        isLeftOut = run.some(n => !(partAt(n).k > 0));
+      if (!isLeftOut && (!before || !after)) {
+        if (before || after) loose ??= side;
+      } else if (!isLeftOut && before.air !== after.air) {
+        // rows run upwards on the left and right, so the room is below the element if it comes first
+        const roomFirst = before.air === 1,
+          Rsi = plan || across === 0 ? RSI.side : roomFirst ? RSI.up : RSI.down,
+          R = Rsi + (roomFirst ? after : before).R + sum(run.map(n => sizeOf(row[n][0])[across] / partAt(n).k)),
+          outwards = roomFirst ? row.slice(from - 1) : row.slice(0, to + 2).reverse(),
+          length = surfaceLength(outwards, reading, axis, cuts[opposite]);
+        list.push({ side, U: 1 / R, depth: sum(run.map(n => sizeOf(row[n][0])[across])), length });
+      }
+      from = to;
+    }
+  }
+  return { list, loose };
+}
+
+// What the page shows before there is a result. All in mm. problem: 'full' no air at all, 'room' none is marked as a room,
+// 'joined' the room is joined to all other air
+function detailLayout(input) {
+  const { window, cuts, regions, problem } = readDetail(input);
+  return {
+    box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
+    cuts,
+    regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
+    problem,
+  };
+}
+const DETAIL_PROBLEMS = {
+  full: 'There is no air beside these shapes.',
+  room: 'No room is marked in this drawing.',
+  joined: 'The room is joined to the outdoor air.',
+};
+// Heat flow and coldest surface of a detail, as junction() returns them. psi is null if a side has no U-value of its own
+function detail(input) {
+  const reading = readDetail(input),
+    { ps, qs, cells, cuts, window, regions, problem } = reading;
+  if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
+  const nQ = qs.length - 1,
+    { list: flanks, loose } = flanksOf(reading, input.plan),
+    range = { p: [...window.p], q: [...window.q] };
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [axis, end] = DETAIL_SIDES[side],
+      own = flanks.filter(f => f.side === side),
+      leg = Math.max(LEG, ...own.map(f => 3 * f.depth));
+    range[axis][end] += end ? leg : -leg;
+    own.forEach(f => (f.length += leg));
+  }
+  const reach = (lines, axis, n) => (n === 0 ? range[axis][0] : n === lines.length - 1 ? range[axis][1] : lines[n]),
+    rects = [];
+  for (let i = 0; i < ps.length - 1; i++)
+    for (let j = 0, start = 0; j < nQ; j++)
+      if (j === nQ - 1 || cells[i * nQ + j + 1] !== cells[i * nQ + j]) {
+        rects.push({ p: [reach(ps, 'p', i), reach(ps, 'p', i + 1)], q: [reach(qs, 'q', start), reach(qs, 'q', j + 1)], part: cells[i * nQ + j] }); // prettier-ignore
+        start = j + 1;
+      }
+  const section = { rects, range, view: window, up: input.plan ? 0 : 1, theta: 0 },
+    solved = solveUntilSettled(section, flanks);
+  return {
+    ...resultOf(section, solved, input),
+    psi: loose ? null : solved.psi,
+    flanks,
+    loose,
+    gaps: regions.filter(r => r.kind === 'gap').map(r => r.spans.map(v => Math.round(v * MM))),
+    steps: [],
+  };
+}

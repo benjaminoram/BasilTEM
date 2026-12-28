@@ -610,10 +610,25 @@ function junction(input) {
     flanks[0].external = flanks[0].length + (q - p * s) / c;
     flanks[1].external = flanks[1].length + (p - q * s) / c;
   }
+  const solved = solveUntilSettled(section, flanks),
+    { psi } = solved,
+    elements = flanks.map(f => ({ wall, other })[f.of]).filter(Boolean); // the plain areas in the section
+  return {
+    ...resultOf(section, solved, input),
+    psi,
+    psiExternal: psi - sum(flanks.map(f => f.U * (f.external - f.length))),
+    plainFactor: Math.min(...elements.map(e => 1 - 0.25 * plainU(e))),
+    flanks,
+    gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
+    steps: section.steps ?? [], // sides of the frame of a drawing where its layers differ from the build-up beyond
+  };
+}
+// Solves on finer and finer grids until the loss changes no more: { grid, warm, psi, change }
+function solveUntilSettled(section, flanks) {
   let grid,
+    warm,
     psi = NaN,
-    change = NaN,
-    warm;
+    change = NaN;
   for (const finest of FINEST) {
     grid = gridOf(section, finest);
     warm = solvePlane(grid, FILM.heat(section));
@@ -622,20 +637,17 @@ function junction(input) {
     change = Math.abs(psi - before);
     if (change < PSI_STEP / 2) break;
   }
+  return { grid, warm, psi, change };
+}
+// What every solved section has: its coldest surface, the climate and the temperatures to draw
+function resultOf(section, { grid, warm, change }, input) {
   const cold = solvePlane(grid, FILM.cold()),
-    coldest = coldestPoint(cold),
-    elements = flanks.map(f => ({ wall, other })[f.of]).filter(Boolean); // the plain areas in the section
+    coldest = coldestPoint(cold);
   return {
-    psi,
-    psiExternal: psi - sum(flanks.map(f => f.U * (f.external - f.length))),
     factor: coldest.factor,
     factorUsual: coldestPoint(warm).factor, // with the resistances of BR 497
-    plainFactor: Math.min(...elements.map(e => 1 - 0.25 * plainU(e))),
-    flanks,
     change,
     settled: change < PSI_STEP,
-    gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
-    steps: section.steps ?? [], // sides of the frame of a drawing where its layers differ from the build-up beyond
     climate: junctionClimate(input),
     map: {
       columns: grid.qs.length,

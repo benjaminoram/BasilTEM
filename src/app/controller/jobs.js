@@ -12,7 +12,9 @@ function workerMain() {
   onmessage = ({ data: { kind, inputs } }) => {
     try {
       const share = (done, i) => postMessage({ progress: (i + done) / inputs.length }),
-        run = kind.endsWith('studs') ? HX.assessStuds : kind === 'junctions' ? HX.junction : HX.assess,
+        run = kind.endsWith('studs')
+          ? HX.assessStuds
+          : ({ junctions: HX.junction, detail: HX.detail }[kind] ?? HX.assess),
         results = kind === 'benchmark' ? HX.benchmark() : inputs.map((input, i) => run(input, p => share(p, i)));
       postMessage({ results });
     } catch (error) {
@@ -27,7 +29,8 @@ function newWorker() {
   return new Worker(workerUrl);
 }
 const isStudJob = kind => kind.endsWith('studs');
-// kind: 'main' or 'studs' for the design in use, which stopMain() ends, 'benchmark', 'side', 'side studs' or 'junctions'.
+// kind: 'main' or 'studs' for the design in use, which stopMain() ends, 'benchmark', 'side', 'side studs', 'junctions'
+// or 'detail'.
 // onStart gets the function that ends the calculation
 function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
   let worker;
@@ -35,7 +38,7 @@ function runJob(kind, inputs = [], onProgress = () => {}, onStart = () => {}) {
     worker = newWorker();
   } catch {
     // no workers here, such as in some previews: calculate in the page
-    const run = isStudJob(kind) ? HX.assessStuds : kind === 'junctions' ? HX.junction : HX.assess;
+    const run = isStudJob(kind) ? HX.assessStuds : ({ junctions: HX.junction, detail: HX.detail }[kind] ?? HX.assess);
     return new Promise(resolve => setTimeout(resolve)).then(() =>
       kind === 'benchmark' ? HX.benchmark() : inputs.map(i => run(i)),
     );

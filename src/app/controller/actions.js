@@ -174,6 +174,7 @@ const ACTIONS = {
   ...PALETTE_ACTIONS,
   ...COMPARE_ACTIONS,
   ...JUNCTION_ACTIONS,
+  ...PANEL_ACTIONS,
   togglePlay,
   chooseCase(id) {
     const y = scrollY;

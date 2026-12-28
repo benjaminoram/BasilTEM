@@ -1,0 +1,104 @@
+// ---------- the live panel in basilcad ----------
+// Messages, all with the window that holds this one:
+//   here   { kind: 'basilwet-live', id, drawing, detail, selected, theme }   after each edit. Without drawing only the rest changed
+//   back   { kind: 'basilwet-panel', ready: true }          this page listens now
+//          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
+//          { kind: 'basilwet-panel', id, material }         { name, fill, note }: a type for the selected shapes
+// Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
+const IN_PANEL = location.hash === '#panel' && parent !== window;
+let holderOrigin = null,
+  stopPanelRun = () => {},
+  panelRun = 0,
+  calculatedKey = '';
+
+const tellBasilcad = message => parent.postMessage({ kind: 'basilwet-panel', id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
+
+function startPanel() {
+  state.page = 'panel';
+  state.set = newSet(newDesign(PANEL_WALL));
+  const main = document.createElement('main');
+  main.id = 'panel';
+  main.innerHTML = `<div id="panel-result"><p class="waiting">Waiting for the drawing…</p></div><div id="panel-settings"></div><p class="note">BasilWET v${$('version-number').textContent}</p>`;
+  document.body.prepend(main);
+  addEventListener('message', ({ source, origin, data }) => {
+    if (source !== parent || data?.kind !== 'basilwet-live') return;
+    holderOrigin = origin === 'null' ? '*' : origin;
+    takeLiveDrawing(data);
+  });
+  let width = 0;
+  new ResizeObserver(() => {
+    if (Math.abs(main.clientWidth - width) <= 2) return;
+    width = main.clientWidth;
+    drawPanelMap();
+  }).observe(main);
+  tellBasilcad({ ready: true });
+}
+function takeLiveDrawing({ id, drawing, detail, selected, theme }) {
+  if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
+    document.documentElement.dataset.theme = theme;
+    drawPanelMap();
+  }
+  panel.selected = Math.max(0, Math.trunc(Number(selected)) || 0);
+  if (drawing) {
+    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) openInPanel({ id, drawing, detail });
+    else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
+    panel.drawing = drawing;
+    updatePanel();
+  } else putHtml('panel-settings', panelSettings());
+}
+// Reads the drawing again and calculates it if anything that counts has changed
+async function updatePanel() {
+  readForPanel(panel.drawing);
+  const { input } = panel,
+    key = JSON.stringify([panel.id, input]);
+  if (input && key === calculatedKey && panel.result) return drawPanel();
+  const number = ++panelRun;
+  stopPanelRun();
+  calculatedKey = '';
+  if (!input) return drawPanel();
+  putHtml('panel-settings', panelSettings());
+  $('panel').classList.add('busy-now');
+  try {
+    const [result] = await runJob(panel.junction ? 'junctions' : 'detail', [input], undefined, stop => (stopPanelRun = stop)); // prettier-ignore
+    if (number !== panelRun) return;
+    calculatedKey = key;
+    panel.result = result;
+    panel.first ??= { psi: result.psi, factor: result.factor };
+  } catch (error) {
+    if (number !== panelRun) return;
+    panel.message = { title: 'This drawing cannot be calculated yet', text: error.message };
+  }
+  $('panel').classList.remove('busy-now');
+  drawPanel();
+}
+function changeDetail(change) {
+  change(panel.detail);
+  tellBasilcad({ detail: panel.detail });
+  updatePanel();
+}
+const PANEL_ACTIONS = {
+  panelView(view) {
+    panel.view = view;
+    drawPanel();
+  },
+  panelCompare() {
+    panel.first = { psi: panel.result.psi, factor: panel.result.factor };
+    drawPanel();
+  },
+  panelAir(index) {
+    const region = panel.layout.regions[index];
+    changeDetail(() => setAir(region, NEXT_AIR[region.kind]));
+  },
+  panelCut: side => changeDetail(detail => (detail.cuts[side] = !panel.layout.cuts[side])),
+  panelPlan: value => changeDetail(detail => (detail.plan = value === 'plan')),
+};
+// The lists of the panel, by data-panel
+function changeInPanel({ dataset: { panel: what, type }, value }) {
+  if (what === 'type') return value && changeDetail(({ materials }) => (materials[type] = value));
+  if (what !== 'material') return changeDetail(detail => (detail[what] = value));
+  const material = materialForShape(value);
+  if (!material) return;
+  const name = typeNameOf(material);
+  tellBasilcad({ material: { name, fill: drawingColour(material), note: { label: name, ...material } } });
+  $('panel-material').value = '';
+}

@@ -15,6 +15,8 @@ const HX = {
   junction,
   junctionShapes,
   checkJunctionDrawing,
+  detail,
+  detailLayout,
   elementOf,
   VTT,
   criticalHumidity,

@@ -15,6 +15,7 @@ model/saved.js
 model/compare.js
 model/junctions.js
 model/drawings.js
+model/panel.js
 view/html.js
 view/forms.js
 view/bridges.js
@@ -32,6 +33,7 @@ view/conditions.js
 view/sets.js
 view/compare.js
 view/junctions.js
+view/panel.js
 view/report.js
 view/picker.js
 view/setup.js
@@ -43,5 +45,6 @@ controller/palettes.js
 controller/compare.js
 controller/junctions.js
 controller/basilcad.js
+controller/panel.js
 controller/actions.js
 controller/start.js

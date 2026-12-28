@@ -2053,3 +2053,91 @@ button.entry-name[aria-current] {
     justify-content: flex-start;
   }
 }
+/* in a palette of basilcad: nothing but the panel (view/panel.js) */
+.in-panel body {
+  padding: 0;
+  background: var(--bg);
+}
+.in-panel body > :not(#panel, #tip, #busy) {
+  display: none;
+}
+#panel {
+  padding: 10px;
+  --mark: transparent;
+}
+#panel::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 2;
+}
+#panel.busy-now::before {
+  background: var(--acc);
+}
+#panel h3 {
+  margin: 14px 0 6px;
+}
+#panel .f {
+  margin-bottom: 8px;
+}
+#panel .old {
+  opacity: 0.45;
+}
+#panel .views {
+  flex-wrap: wrap;
+}
+#panel .views button {
+  min-height: 34px;
+  padding: 4px 10px;
+}
+#panel .figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+#panel .figures b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#panel .figures span {
+  color: var(--mut);
+  font-size: 12px;
+}
+#panel .st {
+  margin: 8px 0;
+}
+#panel .lnk {
+  min-height: 0;
+  padding: 0 2px;
+}
+#panel details {
+  margin-top: 8px;
+}
+#panel summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+#panel-map {
+  margin: 8px 0;
+}
+#panel-map .air {
+  position: absolute;
+  min-height: 30px;
+  padding: 2px 9px;
+  font-size: 13px;
+  border-radius: 15px;
+  white-space: nowrap;
+  border-color: var(--mut);
+}
+#panel-map .air.room {
+  background: var(--t);
+  border-color: var(--t);
+  color: #1d0d02;
+}

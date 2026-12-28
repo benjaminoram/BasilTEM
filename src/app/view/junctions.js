@@ -152,14 +152,17 @@ function junctionDrawingPart(context) {
 // The page may be drawn again while it is open, so what is in it is kept in the state
 const pasteBox = text => `<div class="form">${field('pasted-drawing', 'Paste the drawing here', `<textarea id="pasted-drawing" rows="3" autocomplete="off" spellcheck="false">${escapeHtml(text)}</textarea>`)}</div>
   <p style="margin-top:12px">${button('Use the drawing', 'usePastedDrawing', { primary: true })}</p>`; // prettier-ignore
+// Materials that a shape can be of. more: [[value, text], ...] to list first
+function drawnMaterialOptions(value, more = []) {
+  const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat); // prettier-ignore
+  return `<option value="">Choose a material</option>${optionTags(more, value)}${groups.map(([group, list]) => `<optgroup label="${escapeHtml(group)}">${optionTags(list.map(m => [m.id, m.name]), value)}</optgroup>`).join('')}`; // prettier-ignore
+}
 // Asks what the types stand for that no material goes with
 function unknownMaterials({ reading, choices }) {
-  const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat), // prettier-ignore
-    options = value => `<option value="">Choose a material</option>${groups.map(([group, list]) => `<optgroup label="${escapeHtml(group)}">${optionTags(list.map(m => [m.id, m.name]), value)}</optgroup>`).join('')}`; // prettier-ignore
   return `<h3 class="grp">Which materials are these?</h3>
   <p class="note">The drawing has shapes whose type is not a known material.</p>
   <div class="form" style="margin-top:8px">${reading.unknown
-    .map((name, n) => field(`drawn-${n}`, name ? escapeHtml(name) : 'Shapes without a type', `<select id="drawn-${n}" data-drawn="${n}">${options(choices[name])}</select>`)) // prettier-ignore
+    .map((name, n) => field(`drawn-${n}`, name ? escapeHtml(name) : 'Shapes without a type', `<select id="drawn-${n}" data-drawn="${n}">${drawnMaterialOptions(choices[name])}</select>`)) // prettier-ignore
     .join('')}</div>
   <p style="margin-top:12px">${button('Use the drawing', 'useDrawing', { primary: true, disabled: !reading.unknown.every(name => choices[name]) })}</p>`; // prettier-ignore
 }
@@ -405,12 +408,14 @@ function drawJunction() {
   const box = $('junction-map'),
     context = box && junctionContext(currentJunction()),
     result = context && junctionResult(context);
-  if (!box?.clientWidth || !result?.map) return;
-  const { map, climate } = result,
-    [left, right, bottom, top] = map.box,
+  if (box?.clientWidth && result?.map) drawSectionMap(box, result, { name: junctionName(currentJunction()), view: state.junctionView }); // prettier-ignore
+}
+// Temperatures or materials of a solved section. noAirNames: the names of the air are put there by the caller
+function drawSectionMap(box, { map, climate }, { name, view, noAirNames }) {
+  const [left, right, bottom, top] = map.box,
     scale = Math.min(Math.min(box.clientWidth, JUNCTION_MAP.width) / (right - left), JUNCTION_MAP.height / (top - bottom)), // prettier-ignore
     [W, H] = [Math.round((right - left) * scale), Math.round((top - bottom) * scale)],
-    isTemperature = state.junctionView === 'temperature',
+    isTemperature = view === 'temperature',
     colourOf = colourScale(temperatureColours()),
     dark = pageTheme() === 'dark' ? 1 : 0,
     shades = map.parts.map(p => (p.name && partShades(p)[dark].length === 7 ? rgbOf(partShades(p)[dark]) : null)),
@@ -438,10 +443,8 @@ function drawJunction() {
       levels.push((t - climate.outside) / (climate.inside - climate.outside));
   const { edges, isotherms } = junctionLines(map, toX, toY, levels),
     [coldX, coldY] = [toX(map.coldest[0]), toY(map.coldest[1])],
-    names = [
-      [1, 'Room'],
-      [0, 'Outdoors'],
-    ].map(([air, name]) => {
+    airNames = noAirNames ? [] : [[1, 'Room'], [0, 'Outdoors']], // prettier-ignore
+    names = airNames.map(([air, name]) => {
       const at = middleOfAir(cellAt, map, air, W, H);
       return at ? svgText(clamp(at[0], LABEL_ROOM, W - LABEL_ROOM), at[1] + 4, name, `font-weight="700" text-anchor="middle" ${HALO_STYLE}`) : '';
     }),
@@ -449,7 +452,7 @@ function drawJunction() {
     lines = `<path d="${isotherms}" fill="none" stroke="var(--ink)" stroke-opacity=".28"/><path d="${edges}" fill="none" stroke="var(--ink)" stroke-opacity="${isTemperature ? 0.6 : 0.8}"/>`; // prettier-ignore
   const holder = document.createElement('div');
   holder.style.cssText = `position:relative;width:${W}px;height:${H}px;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-sizing:content-box`;
-  holder.innerHTML = svg(W, H, `${junctionName(currentJunction())}: ${isTemperature ? 'temperatures' : 'materials'} in the section`, lines + names.join('') + ring, `width="${W}" style="position:absolute;inset:0;width:${W}px;pointer-events:none"`); // prettier-ignore
+  holder.innerHTML = svg(W, H, `${name}: ${isTemperature ? 'temperatures' : 'materials'} in the section`, lines + names.join('') + ring, `width="${W}" style="position:absolute;inset:0;width:${W}px;pointer-events:none"`); // prettier-ignore
   holder.prepend(canvas);
   box.replaceChildren(holder);
 

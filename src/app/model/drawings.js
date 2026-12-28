@@ -79,7 +79,18 @@ function drawingOf(context, { title, colourOf, app, address }) {
     ].map((object, n) => ({ id: n + 1, ...object })),
     currentLayer: 'Materials',
     sheets: [],
-    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address },
+    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) },
+  };
+}
+// What the live panel in basilcad needs to calculate the junction without this page: the build-ups that meet, and the
+// one in use, whose place and room the presets take
+function setForPanel({ junction, wallRef, otherRef }) {
+  const { buildUps, current } = state.set,
+    used = buildUps.filter((b, n) => n === current || [wallRef, otherRef].includes('set:' + b.design.id));
+  return {
+    current: used.indexOf(buildUps[current]),
+    buildUps: used.map(({ design }) => ({ design })),
+    junctions: [{ ...junction, name: junctionName(junction), wall: wallRef, other: otherRef, drawing: null }],
   };
 }
 const pairs = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
@@ -143,9 +154,9 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 });
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
-// Reads a file of basilcad: { junction, type, shapes: [{ typeName, material, points }], unknown: [type name], walls }.
-// Throws a message for the user
-function readDrawing(data) {
+// Everything in a file of basilcad that could be a material: { shapes: [{ typeName, material, points }], sloping: [{ typeName,
+// material }], walls }. Throws a message for the user if it is no drawing
+function readShapes(data) {
   if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
     throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
   if (!(data.version >= DRAWING_VERSION)) throw new Error('This drawing was saved by an older basilcad. Open it there and save it again.'); // prettier-ignore
@@ -160,22 +171,34 @@ function readDrawing(data) {
     if (object.wall && object.kind === 'line') walls++;
     const type = types.get(object.typeId ?? object.type) ?? [...types.values()].find(t => t.name === object.type),
       typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
-    if (object.kind === 'circle') sloping.push(typeName);
+    if (object.kind === 'circle') sloping.push({ typeName, material: materialOfType(typeName, type) });
     const corners = cornersOf(object);
     if (!corners) continue;
     const squared = squaredOf(corners);
     if (!squared) {
-      sloping.push(typeName);
+      sloping.push({ typeName, material: materialOfType(typeName, type) });
       continue;
     }
     const points = squared.flat();
     if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
     shapes.push({ typeName, material: materialOfType(typeName, type), points });
   }
-  if (sloping.length)
-    throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${sloping[0] ? ` (${[...new Set(sloping)].slice(0, 3).join(', ')})` : ''}. Only level and upright edges can be calculated for now.`); // prettier-ignore
-  if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
+  return { shapes, sloping, walls };
+}
+function refuseSloping(sloping) {
+  if (!sloping.length) return;
+  const names = [...new Set(sloping.map(s => s.typeName).filter(Boolean))].slice(0, 3).join(', ');
+  throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${names && ` (${names})`}. Only level and upright edges can be calculated for now.`); // prettier-ignore
+}
+function refuseTooMany(shapes) {
   if (shapes.length > MAX_SHAPES) throw new Error(`The drawing has ${shapes.length} shapes. At most ${MAX_SHAPES} can be calculated.`); // prettier-ignore
+}
+// Reads a drawing for a junction: { junction, type, shapes, unknown: [type name], walls }. Throws a message for the user
+function readDrawing(data) {
+  const { shapes, sloping, walls } = readShapes(data);
+  refuseSloping(sloping);
+  if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
+  refuseTooMany(shapes);
   return {
     junction: String(data[NOTES_KEY]?.junction ?? ''),
     type: String(data[NOTES_KEY]?.type ?? ''),

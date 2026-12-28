@@ -515,6 +515,11 @@ const JUNCTION_SECTIONS = {
   verge: (wall, roof, o, { other }) => (other.loft ? wallPastRoof(wall, roof, o, false) : roofEdge(wall, roof, o, 0)),
   parapet: (wall, roof, o) => wallPastRoof(wall, roof, o, true),
   abutment: lowerRoof,
+  terrace: (...args) => wallOnTerrace(...args),
+  dormer_roof: (...args) => dormerRoof(...args),
+  dormer_cheek: (...args) => dormerCheek(...args),
+  dormer_sill: (...args) => dormerSill(...args),
+  mansard: (...args) => mansardParapet(...args),
   corner_out: (wall, _, o) => wallCorner(wall, _, o, false),
   corner_in: (wall, _, o) => wallCorner(wall, _, o, true),
 };
@@ -522,7 +527,8 @@ const JUNCTION_SECTIONS = {
 // ---------- from the section to the grid ----------
 // Where a point of the section lies. The wall is upright and the roof rises from the room corner by the angle theta. Far
 // from the corner the layers are cut square, near it along the other element.
-function placement({ theta = 0, up, squeeze = (_, q) => q, range }) {
+function placement({ theta = 0, up, squeeze = (_, q) => q, range, lean }) {
+  if (lean) return leaningPlace(lean);
   const flip = up < 0 ? -1 : 1;
   if (!theta) return (p, q) => [-p, flip * squeeze(p, q)];
   const [c, s] = [Math.cos(theta), Math.sin(theta)],
@@ -561,9 +567,18 @@ function gridOf(section, finest) {
 // (ISO 13788), except on frames
 const FILM = {
   heat:
-    up =>
+    ({ up, besideSlope }) =>
     (air, _, [, ny]) =>
-      air.R ?? (!up || Math.abs(ny) < 0.1 ? RSI.side : ny > 0 ? RSI.down : RSI.up),
+      air.R ??
+      (besideSlope
+        ? Math.abs(ny) > 0.5
+          ? RSI.up
+          : RSI.side
+        : !up || Math.abs(ny) < 0.05
+          ? RSI.side
+          : ny > 0
+            ? RSI.down
+            : RSI.up),
   cold: () => (air, part) => air.R ?? (part.frame ? RSI.side : 0.25),
 };
 const roomSurfaces = solved => solved.surfaces.filter(s => s.air === INDOORS);
@@ -587,7 +602,7 @@ function sectionOf(input) {
 // Loss and coldest surface of a junction: { psi, psiExternal, factor, plainFactor, flanks, map, change, ... }
 function junction(input) {
   const { wall, other, section } = sectionOf(input),
-    { flanks, up, theta = 0, outerCorner } = section;
+    { flanks, theta = 0, outerCorner } = section;
   if (outerCorner) {
     // the outer faces meet beyond the room corner
     const [p, q] = outerCorner,
@@ -601,7 +616,7 @@ function junction(input) {
     warm;
   for (const finest of FINEST) {
     grid = gridOf(section, finest);
-    warm = solvePlane(grid, FILM.heat(up));
+    warm = solvePlane(grid, FILM.heat(section));
     const before = psi;
     psi = lossOf(warm, flanks);
     change = Math.abs(psi - before);

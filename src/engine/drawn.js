@@ -8,7 +8,7 @@
 const MM = 1000,
   DRAWN_TOLERANCE = 0.2, // mm, lines closer than this are one line
   LEAST_FAULT = 1; // mm, a smaller difference at the edge of the window is let through
-const isDrawable = section => !section.theta && !section.squeeze;
+const isDrawable = section => !section.theta && !section.squeeze && !section.lean;
 const sameLine = (a, b) => Math.abs(a - b) < 1e-7;
 const samePart = (a, b) => a === b || (a.name === b.name && a.air === b.air && Math.abs((a.k ?? 0) - (b.k ?? 0)) <= 0.01 * (b.k ?? 0) + 1e-9); // prettier-ignore
 const windowOf = ({ view, range }) =>

@@ -13,6 +13,12 @@ const JUNCTION_ICONS = {
   verge: 'w14 0h8v36h-8zM30 0h8v36h-8z i22 0h8v36h-8zM38 8h26v10H38z f38 18h26v4H38z',
   parapet: 'w14 4h8v32h-8zM30 4h8v32h-8z i22 4h8v32h-8zM38 14h26v8H38z f38 22h26v5H38zM11 0h30v4H11z',
   abutment: 'w34 0h8v36h-8zM18 0h8v36h-8z i26 0h8v36h-8zM42 16h22v7H42z f42 23h22v4H42z',
+  terrace: 'w50 0h-8v18h8zM34 0h-8v18h8z i42 0h-8v18h8zM34 18h-34v7H34z f64 18h-30v7H64zM64 25h-64v4H64z',
+  dormer_roof: 'i30 12h-30v7H30zM56 0h-9l-13 28h9z f36 19h-36v4H36zM60 0h-4l-13 28h4zM47 0h-3l-13 28h3z',
+  dormer_cheek: 'i34 0h8v24h-8zM42 20h22v8H42z f42 0h4v20h-4zM30 0h4v32h-4zM34 24h8v8h-8zM34 28h30v4H34z',
+  dormer_sill: 'i52 14h-9l-13 22h9z f56 14h-4l-13 22h4zM43 14h-4l-13 22h4zM52 0h-8v14h8zM56 14h-18v3H56z',
+  mansard:
+    'w36 20h-7v16h7zM21 6h-7v30h7z i29 6h-8v30h8zM40 20h-11v5H40zM60 0h-9l-11 20h9z f64 25h-35v6H64zM64 0h-4l-11 20h4zM51 0h-3l-11 20h3zM23 3h-11v3H23z',
   corner_out: 'w8 2h56v6H16v28H8zM22 16h42v5H28v15h-6z i16 8h48v8H22v20h-6z',
   corner_in: 'w8 22h28V0h8v30H8zM8 8h12V0h6v14H8z i8 14h18V0h10v22H8z',
 };
@@ -85,7 +91,7 @@ function junctionField(key, context) {
     control = s.choices
       ? selectBox(id, attributes, Object.entries(s.choices).map(([k, { name }]) => [k, name]), value) // prettier-ignore
       : withUnit(`<input type="number" inputmode="decimal" id="${id}" ${attributes} value="${value}" min="${s.min}" max="${s.max}" step="any">`, s.unit); // prettier-ignore
-  return field(id, s.label, control, help);
+  return field(id, settingLabel(key, context), control, help);
 }
 const SIDE_LABELS = {
   wall: 'Wall',
@@ -96,7 +102,8 @@ const SIDE_LABELS = {
   flat: 'Roof',
 };
 function sideField(role, context) {
-  const elements = elementsFor(context.type, role);
+  const elements = elementsFor(context.type, role),
+    label = JUNCTION_TYPES[context.type].labels?.[role];
   if (!elements) return '';
   const id = 'junction-' + role,
     fits = ({ element }) => elements.includes(element),
@@ -108,7 +115,7 @@ function sideField(role, context) {
       .filter(([, options]) => options.length)
       .map(([group, options]) => `<optgroup label="${escapeHtml(group)}">${optionTags(options, value)}</optgroup>`),
     help = value.startsWith('preset:') ? 'A preset from the library. Add it to the set to change its layers.' : '';
-  return field(id, SIDE_LABELS[elements[0]], `<select id="${id}" data-junction="${role}">${tags.join('')}</select>`, help); // prettier-ignore
+  return field(id, label ?? SIDE_LABELS[elements[0]], `<select id="${id}" data-junction="${role}">${tags.join('')}</select>`, help); // prettier-ignore
 }
 // Taking the detail to basilcad and back
 function junctionDrawingPart(context) {
@@ -175,8 +182,9 @@ const FLANK_NAMES = {
   frame: 'Frame',
   other: { floor: 'Floor and soil', susp: 'Floor', loft: 'Ceiling', pitch: 'Roof', flat: 'Roof' },
 };
-function flankText({ of, U, length, external }, { otherDesign }) {
-  const name = of === 'other' ? FLANK_NAMES.other[otherDesign.element] : FLANK_NAMES[of];
+function flankText({ of, U, length, external }, { type, otherDesign }) {
+  const usual = of === 'other' ? FLANK_NAMES.other[otherDesign.element] : FLANK_NAMES[of],
+    name = JUNCTION_TYPES[type].labels?.[of] ?? usual;
   return `${name}: ${formatNumber(length, 2)} m inside, ${formatNumber(external, 2)} m outside, U = ${formatNumber(U, 2)}`;
 }
 function junctionFacts(context, result) {
@@ -467,7 +475,7 @@ function junctionReport() {
       settings = (junction.drawing ? [] : shownSettings(context)).map(key => {
         const s = JUNCTION_SETTINGS[key],
           value = context.value(key);
-        return `${lowerFirst(s.label)} ${s.choices ? lowerFirst(s.choices[value].name) : `${value} ${s.unit}`}`;
+        return `${lowerFirst(settingLabel(key, context))} ${s.choices ? lowerFirst(s.choices[value].name) : `${value} ${s.unit}`}`;
       });
     return `<tr><td><b>${escapeHtml(junctionName(junction))}</b><br>${escapeHtml(`${between}. ${junction.drawing ? 'Detail drawn in basilcad' : capitalise(settings.join(', '))}`)}</td>${numberCells([formatNumber(result.psi, 3), formatNumber(result.psiExternal, 3), formatNumber(result.factor, 2), junction.length ?? '', lossText(junction, result)])}</tr>`; // prettier-ignore
   });

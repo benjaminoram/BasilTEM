@@ -73,6 +73,21 @@ async function junctions(open, device) {
   await press(page, 'addJunction', 'parapet');
   await calculated();
   assert.equal(await page.locator('[data-action=showJunction]').count(), 10);
+  // those with a slanted slope cannot be drawn in basilcad yet
+  for (const [name, canBeDrawn] of [
+    ['terrace', 1],
+    ['dormer_roof', 0],
+    ['dormer_cheek', 1],
+    ['dormer_sill', 0],
+    ['mansard', 0],
+  ]) {
+    await press(page, 'pickJunction');
+    await press(page, 'addJunction', name);
+    await calculated();
+    await page.waitForSelector('#junction-map canvas');
+    assert.equal(await page.locator('[data-action=editDrawing]').count(), canBeDrawn, name);
+    await assertFits(page, name);
+  }
 
   await press(page, 'showJunction', '0');
   await page.waitForSelector('#junction-map canvas');
@@ -133,7 +148,7 @@ async function junctions(open, device) {
 
   await page.click('#save');
   const [record] = await stored(page, 'sets');
-  assert.equal(record.junctions.length, 10);
+  assert.equal(record.junctions.length, 15);
   assert.equal(record.junctions[0].length, 10);
 
   await show(page, 'report');

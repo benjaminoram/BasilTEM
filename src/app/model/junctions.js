@@ -13,6 +13,9 @@ const MAX_JUNCTIONS = 60,
 
 // sap: reference, default and notional psi of SAP 10.2 (tables K1 and R2)
 const sapValue = (ref, usual, notional) => ({ ref, usual, notional });
+const isFramed = design => design.frameShare > 0;
+// other, wall: elements that can take part. The first side is a wall unless wall says otherwise. fits: what a build-up of
+// the set must be to be chosen at first, or else the preset in usual is
 const JUNCTION_TYPES = {
   jamb: {
     name: 'Window or door, side',
@@ -76,7 +79,7 @@ const JUNCTION_TYPES = {
       element === 'loft' ? sapValue('E12', 0.25, 0.06) : sapValue('E13', 0.25, 0.08),
   },
   parapet: {
-    name: 'Parapet',
+    name: 'Parapet to flat roof',
     group: 'Roof edges and parapets',
     hint: 'The wall rises above a flat roof.',
     other: ['flat'],
@@ -89,6 +92,57 @@ const JUNCTION_TYPES = {
     hint: 'Such as an extension. The outside wall carries on down into the heated rooms.',
     other: ['flat', 'pitch'],
     settings: ['wallBelow'],
+  },
+  terrace: {
+    name: 'Wall to roof terrace',
+    group: 'Roofs meeting walls',
+    hint: 'An upper wall stands on the flat roof of the rooms below, and the roof carries on indoors as a floor.',
+    other: ['flat'],
+    settings: ['wallBase', 'block'],
+  },
+  dormer_roof: {
+    name: 'Dormer roof to mansard',
+    group: 'Dormers and mansards',
+    hint: 'The flat roof of a dormer meets the steep slope behind it.',
+    wall: ['pitch'],
+    other: ['flat'],
+    labels: { wall: 'Mansard slope', other: 'Dormer roof' },
+    settings: ['slope', 'trimmer'],
+  },
+  dormer_cheek: {
+    name: 'Dormer cheek to mansard',
+    group: 'Dormers and mansards',
+    hint: 'The side wall of a dormer meets the slope. The section is seen along the slope.',
+    other: ['pitch'],
+    usual: { wall: 'w_tf_clad' },
+    fits: { wall: isFramed },
+    labels: { wall: 'Dormer cheek', other: 'Mansard slope' },
+    settings: ['trimmer'],
+  },
+  dormer_sill: {
+    name: 'Dormer window to the roof below',
+    group: 'Dormers and mansards',
+    hint: 'The upright window of a dormer stands on the steep slope below it.',
+    wall: ['pitch'],
+    labels: { wall: 'Mansard slope' },
+    settings: ['slope', 'setback', 'sill', 'frame', 'frameDepth', 'lining'],
+  },
+  mansard: {
+    name: 'Mansard behind a parapet',
+    group: 'Dormers and mansards',
+    hint: 'The slope rises behind the parapet of the wall below, with a gutter between them. All heat lost through the gutter is part of ψ.',
+    other: ['pitch'],
+    labels: { other: 'Mansard slope' },
+    settings: [
+      'slope',
+      'gutter',
+      'gutterInsulation',
+      'parapetHeight',
+      'parapetFaces',
+      'parapetInsulation',
+      'floorKind',
+      'floorDepth',
+    ],
   },
   corner_out: {
     name: 'Outward corner',
@@ -222,7 +276,9 @@ const JUNCTION_SETTINGS = {
     help: ({ type }) =>
       ['parapet', 'verge'].includes(type)
         ? 'One course at the level of the roof insulation.'
-        : 'One course at the level of the floor insulation.',
+        : type === 'terrace'
+          ? 'One course at the foot of the wall.'
+          : 'One course at the level of the floor insulation.',
     default: 'none',
     choices: JUNCTION_BLOCKS,
     when: ({ wall, type, otherDesign }) => wall.kind === 'mass' && (type !== 'verge' || otherDesign.element === 'loft'),
@@ -282,13 +338,60 @@ const JUNCTION_SETTINGS = {
     },
     when: ({ otherDesign }) => otherDesign.element !== 'loft',
   },
-  parapetHeight: { label: 'Height above the roof', unit: 'mm', default: 500, min: 50, max: 2000 },
+  slope: {
+    label: 'Slope of the mansard',
+    unit: '°',
+    help: '70° is usual. 90° is upright.',
+    default: 70,
+    min: 30,
+    max: 85,
+  },
+  trimmer: {
+    label: 'Width of the timber at the opening',
+    unit: 'mm',
+    help: 'Solid timber beside the opening in the slope. Two 47 mm rafters or trimmers make 94 mm.',
+    default: 94,
+    min: 20,
+    max: 300,
+  },
+  gutter: {
+    label: 'Width of the gutter',
+    unit: 'mm',
+    help: 'From the slope to the inner face of the parapet, with any insulation on it.',
+    default: 300,
+    min: 100,
+    max: 1000,
+  },
+  gutterInsulation: {
+    label: 'Insulation below the gutter',
+    unit: 'mm',
+    help: 'Rigid insulation on the floor. 0 for none.',
+    default: 100,
+    min: 0,
+    max: 300,
+  },
+  wallBase: {
+    label: 'Outside of the wall at the terrace',
+    default: ({ wall }) => (wall.kind === 'frame' && !wall.outer ? 'inner' : 'whole'),
+    choices: {
+      whole: { name: 'Stands on the structure of the roof' },
+      inner: { name: 'Stops above the terrace, roof insulation runs to the inner leaf or frame' },
+    },
+    when: ({ wall }) => wall.kind !== 'none',
+  },
+  parapetHeight: {
+    label: ({ type }) => (type === 'mansard' ? 'Height above the floor' : 'Height above the roof'),
+    unit: 'mm',
+    default: 500,
+    min: 50,
+    max: 2000,
+  },
   parapetFaces: {
     label: 'Insulation on the parapet',
     default: 'face',
     choices: {
       none: { name: 'None' },
-      face: { name: 'On the side facing the roof' },
+      face: { name: 'On the side facing the roof or gutter' },
       wrap: { name: 'On that side and over the top' },
     },
   },
@@ -320,14 +423,18 @@ const JUNCTION_SETTINGS = {
 };
 
 // ---------- the build-ups that meet ----------
-const USUAL_PRESETS = { wall: 'w_new_full', floor: 'g_slab', loft: 'l_cold_br', flat: 'f_warm' };
-const elementsFor = (type, role) => (role === 'wall' ? ['wall'] : JUNCTION_TYPES[type].other);
+const USUAL_PRESETS = { wall: 'w_new_full', floor: 'g_slab', loft: 'l_cold_br', pitch: 'r_raft_pir', flat: 'f_warm' };
+const elementsFor = (type, role) => JUNCTION_TYPES[type][role] ?? (role === 'wall' ? ['wall'] : undefined);
 const presetFor = elements => 'preset:' + USUAL_PRESETS[elements.find(e => USUAL_PRESETS[e])];
 // The build-up of the open set that fits best, or a usual construction
-function usualRef(elements, set = state.set) {
-  const now = set.buildUps[set.current].design,
-    found = elements.includes(now.element) ? now : set.buildUps.find(b => elements.includes(b.design.element))?.design;
-  return found ? 'set:' + found.id : presetFor(elements);
+function usualRef(type, role) {
+  const elements = elementsFor(type, role),
+    { usual, fits } = JUNCTION_TYPES[type],
+    { set } = state,
+    isRight = design => elements.includes(design.element) && (fits?.[role]?.(design) ?? true),
+    found = [set.buildUps[set.current], ...set.buildUps].find(b => isRight(b.design));
+  if (found) return 'set:' + found.design.id;
+  return usual?.[role] ? 'preset:' + usual[role] : presetFor(elements);
 }
 function lookUpRef(ref, elements) {
   const [kind, id] = String(ref).split(':');
@@ -347,7 +454,7 @@ function sideOf(junction, role) {
   if (!elements) return null;
   const design = lookUpRef(junction[role], elements);
   if (design) return { ref: junction[role], design };
-  const ref = usualRef(elements);
+  const ref = usualRef(junction.type, role);
   return { ref, design: lookUpRef(ref, elements) };
 }
 const buildUpInput = design => engineInput(design, state.weatherFile);
@@ -373,11 +480,15 @@ function defaultFor(key, context) {
   const value = JUNCTION_SETTINGS[key].default;
   return typeof value === 'function' ? value(context) : value;
 }
+const settingLabel = (key, context) => {
+  const { label } = JUNCTION_SETTINGS[key];
+  return typeof label === 'function' ? label(context) : label;
+};
 const shownSettings = context =>
   JUNCTION_TYPES[context.type].settings.filter(key => JUNCTION_SETTINGS[key].when?.(context) ?? true);
 
 // ---------- input for the engine ----------
-const METRES = ['setback', 'frameDepth', 'overlap', 'lining', 'below', 'strip', 'groundLevel', 'floorDepth', 'heel', 'parapetHeight', 'parapetInsulation']; // prettier-ignore
+const METRES = ['setback', 'frameDepth', 'overlap', 'lining', 'below', 'strip', 'groundLevel', 'floorDepth', 'heel', 'parapetHeight', 'parapetInsulation', 'trimmer', 'gutter', 'gutterInsulation']; // prettier-ignore
 function junctionOptions({ value }) {
   const faces = value('parapetFaces');
   return {
@@ -461,6 +572,8 @@ const JUNCTION_FIXES = [
   { title: 'Lay the full loft insulation over the wall', change: { heel: 300 }, applies: ({ value }) => value('heel') < 250 }, // prettier-ignore
   { title: 'Run the roof insulation over the wall', change: { reach: 'over' }, applies: ({ value }) => value('reach') === 'wall' }, // prettier-ignore
   { title: 'Insulate the parapet on its side and top', change: { parapetFaces: 'wrap' }, applies: ({ value }) => value('parapetFaces') !== 'wrap' }, // prettier-ignore
+  { title: 'Lay 150 mm of insulation below the gutter', change: { gutterInsulation: 150 }, applies: ({ value }) => value('gutterInsulation') < 140 }, // prettier-ignore
+  { title: 'Run the roof insulation to the inner leaf', change: { wallBase: 'inner' }, applies: ({ wall, value }) => value('wallBase') === 'whole' && !!(wall.outer || wall.kind === 'frame') }, // prettier-ignore
   { title: 'Stop the outer layers at the roof', change: { wallBelow: 'inner' }, applies: ({ value }) => value('wallBelow') === 'whole' }, // prettier-ignore
 ];
 function fixesOf(context) {
@@ -489,7 +602,7 @@ const currentJunction = () => junctionsOf(state.set)[clamp(state.junction, 0, ju
 const junctionName = ({ name, type }) => name || JUNCTION_TYPES[type].name;
 function newJunction(type) {
   const { other } = JUNCTION_TYPES[type];
-  return { id: newId(), type, name: '', wall: usualRef(['wall']), other: other ? usualRef(other) : null, length: null, options: {}, drawing: null }; // prettier-ignore
+  return { id: newId(), type, name: '', wall: usualRef(type, 'wall'), other: other ? usualRef(type, 'other') : null, length: null, options: {}, drawing: null }; // prettier-ignore
 }
 function changeJunctions(change) {
   rememberForUndo();

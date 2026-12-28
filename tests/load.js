@@ -41,7 +41,15 @@ const names = [
     'matchThickness',
   ],
   ...['withOption', 'outcomeOf', 'versionsOf', 'rankVersions', 'NO_LAYER', 'MAX_OPTIONS'],
-  ...['JUNCTION_TYPES', 'JUNCTION_SETTINGS', 'junctionContext', 'junctionInput', 'addJunctions', 'changeJunction'],
+  ...[
+    'JUNCTION_TYPES',
+    'JUNCTION_SETTINGS',
+    'newJunction',
+    'junctionContext',
+    'junctionInput',
+    'addJunctions',
+    'changeJunction',
+  ],
   ...['cleanJunctions', 'drawingOf', 'readDrawing', 'putDrawing', 'currentJunction'],
   ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],
 ];

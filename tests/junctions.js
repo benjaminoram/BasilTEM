@@ -139,11 +139,30 @@ const CHECKS = {
     }
     return found.join(', ');
   },
+  // two ways of slanting the layers: a roof slope that leans, and walls at an angle
+  'a dormer roof against a slope is an inward corner, at any slope'() {
+    const [brick] = app.junctionInput(app.junctionContext(usual('corner_in', 'w_solid9'))).wall.layers,
+      solid = design => ({ ...design, layers: [{ ...brick, d: 300, m: { ...brick.m, k: 0.001 } }] }),
+      found = [];
+    for (const slope of [30, 45, 70, 85]) {
+      const dormer = app.junctionInput(app.junctionContext(usual('dormer_roof', 'r_raft_pir', 'f_warm', { slope }))),
+        corner = app.junctionInput(app.junctionContext(usual('corner_in', 'w_solid9', null, { angle: 180 - slope }))),
+        a = HX.junction({ ...dormer, wall: solid(dormer.wall), other: solid(dormer.other) }),
+        b = HX.junction({ ...corner, wall: solid(corner.wall) });
+      near(a.psi / b.psi, 1, 0.02, `${slope}°`);
+      near(a.psiExternal / b.psiExternal, 1, 0.02, `${slope}°, outside`);
+      found.push(`${slope}° ${(a.psi / b.psi).toFixed(3)}`);
+    }
+    return `ψ of one over the other: ${found.join(', ')}`;
+  },
   'every junction of different walls gives a sound result'() {
-    let most = 0;
-    const walls = ['w_new_full', 'w_solid9', 'w_iwi_wf', 'w_ewi_eps', 'w_tf_brick', 'w_lsf', 'w_sip'];
-    for (const wall of walls)
-      for (const [type, other] of everyJunction) {
+    let most = 0,
+      count = 0;
+    const walls = ['w_new_full', 'w_solid9', 'w_iwi_wf', 'w_ewi_eps', 'w_tf_brick', 'w_lsf', 'w_sip'],
+      slopes = ['r_raft_pir', 'r_warm', 'r_metal', 'r_thatch'];
+    for (const [type, other] of everyJunction)
+      for (const wall of JUNCTION_TYPES[type].wall ? slopes : walls) {
+        count++;
         const name = [type, wall, other].join(' '),
           { psi, psiExternal, factor, factorUsual, plainFactor, change, settled, climate } = calculate(type, wall, other); // prettier-ignore
         assert.ok([psi, psiExternal, factorUsual, climate.needed].every(Number.isFinite), `${name}: not a number`);
@@ -152,7 +171,7 @@ const CHECKS = {
         assert.ok(settled, `${name}: a finer grid still changes psi by ${change}`);
         most = Math.max(most, Math.abs(change));
       }
-    return `${walls.length * everyJunction.length} junctions, a finer grid changes psi by up to ${most.toFixed(4)} W/mK`;
+    return `${count} junctions, a finer grid changes psi by up to ${most.toFixed(4)} W/mK`;
   },
   'every wall and roof of the library can form a junction'() {
     const typeOf = { wall: 'corner_out', floor: 'foot', susp: 'foot', loft: 'eaves', pitch: 'eaves', flat: 'parapet' };
@@ -171,8 +190,24 @@ const CHECKS = {
     assert.ok(psi('storey', undefined, null, { floorEdge: 'balcony', floorKind: 'slab' }) > 2 * psi('storey', undefined, null, { floorEdge: 'balcony_break', floorKind: 'slab' })); // prettier-ignore
     assert.ok(psi('foot', 'w_ewi_eps', 'g_slab', { below: 500 }) < psi('foot', 'w_ewi_eps', 'g_slab', { below: 0 }));
     assert.ok(psi('jamb', 'w_iwi_wf', null, { lining: 25 }) < psi('jamb', 'w_iwi_wf', null, { lining: 0 }));
+    assert.ok(psi('mansard', undefined, 'r_raft_pir', { gutterInsulation: 150 }) < psi('mansard', undefined, 'r_raft_pir', { gutterInsulation: 0 })); // prettier-ignore
+    assert.ok(psi('terrace', undefined, 'f_warm', { wallBase: 'inner' }) < psi('terrace', undefined, 'f_warm', { wallBase: 'whole' })); // prettier-ignore
     const [out, inward] = [calculate('corner_out'), calculate('corner_in')];
     assert.ok(out.psi > 0 && inward.psi < 0 && out.psiExternal < 0 && inward.psiExternal > 0);
+  },
+  'a new junction takes the build-ups of the set that suit it'() {
+    const { set } = state,
+      sidesOf = type => {
+        const { wall, other } = app.newJunction(type);
+        return [wall, other].map(ref => ref && app.junctionContext({ ...usual(type), wall, other })[ref === wall ? 'wallDesign' : 'otherDesign'].preset); // prettier-ignore
+      };
+    state.set = app.newSet(app.newDesign('w_solid9'), 'House');
+    assert.deepEqual(sidesOf('dormer_cheek'), ['w_tf_clad', 'r_raft_pir'], 'a solid wall is no dormer cheek');
+    assert.deepEqual(sidesOf('dormer_roof'), ['r_raft_pir', 'f_warm']);
+    assert.deepEqual(sidesOf('mansard'), ['w_solid9', 'r_raft_pir']);
+    state.set = app.newSet(app.newDesign('w_tf_pir'), 'House');
+    assert.deepEqual(sidesOf('dormer_cheek'), ['w_tf_pir', 'r_raft_pir']);
+    state.set = set;
   },
   'junctions are kept with their set, and faulty ones are repaired'() {
     app.addJunctions(['head', 'foot']);

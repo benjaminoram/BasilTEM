@@ -19,7 +19,7 @@ function startPanel() {
   state.set = newSet(newDesign(PANEL_WALL));
   const main = document.createElement('main');
   main.id = 'panel';
-  main.innerHTML = `<div id="panel-result"><p class="waiting">Waiting for the drawing…</p></div><div id="panel-settings"></div><p class="note">BasilWET v${$('version-number').textContent}</p>`;
+  main.innerHTML = `<div id="panel-result"><p class="waiting">Waiting for the drawing…</p></div><div id="panel-moisture"></div><div id="panel-settings"></div><p class="note">BasilWET v${$('version-number').textContent}</p>`;
   document.body.prepend(main);
   addEventListener('message', ({ source, origin, data }) => {
     if (source !== parent || data?.kind !== 'basilwet-live') return;
@@ -41,8 +41,10 @@ function takeLiveDrawing({ id, drawing, detail, selected, theme }) {
   }
   panel.selected = Math.max(0, Math.trunc(Number(selected)) || 0);
   if (drawing) {
-    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) openInPanel({ id, drawing, detail });
-    else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
+    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) {
+      stopMoisture();
+      openInPanel({ id, drawing, detail });
+    } else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
     panel.drawing = drawing;
     updatePanel();
   } else putHtml('panel-settings', panelSettings());
@@ -52,7 +54,10 @@ async function updatePanel() {
   readForPanel(panel.drawing);
   const { input } = panel,
     key = JSON.stringify([panel.id, input]);
-  if (input && key === calculatedKey && panel.result) return drawPanel();
+  if (input && key === calculatedKey && panel.result) {
+    panel.first ??= { psi: panel.result.psi, factor: panel.result.factor };
+    return drawPanel();
+  }
   const number = ++panelRun;
   stopPanelRun();
   calculatedKey = '';
@@ -78,7 +83,61 @@ function changeDetail(change) {
   tellBasilcad({ detail: panel.detail });
   updatePanel();
 }
+// Simulates the plain parts in all their conditions. panel.moisture is then
+//   { key, running, parts, error }     parts: for each of plainParts() its cases, worst first. key: of the designs checked
+// A check goes on while the drawing is edited. Its result is then shown as out of date
+const moistureStops = new Set();
+function stopMoisture() {
+  moistureStops.forEach(stop => stop());
+  moistureStops.clear();
+  if (panel.moisture?.running) panel.moisture = null;
+}
+async function checkMoisture() {
+  stopMoisture();
+  const parts = plainParts(),
+    before = panel.moisture,
+    run = { key: before?.key, parts: before?.parts, running: true, error: null },
+    isLatest = () => panel.moisture === run,
+    cases = parts.flatMap(({ design }, part) => casesOf(design).map(c => ({ ...c, part })));
+  panel.moisture = run;
+  drawPanel();
+  try {
+    await forEachCase(
+      cases,
+      async (c, report) => {
+        if (!isLatest()) return;
+        const input = engineInput(c.design, null),
+          [result] = await runJob('side', [input], report, stop => moistureStops.add(stop));
+        c.analysis = analysisOf(c.design, input, result);
+      },
+      share => isLatest() && $('panel-progress') && ($('panel-progress').textContent = `Simulating${ofCases(cases)}, ${percent(share)}`), // prettier-ignore
+    );
+    if (!isLatest()) return;
+    Object.assign(run, {
+      key: moistureKey(parts),
+      parts: parts.map((_, n) => byRisk(cases.filter(c => c.part === n))),
+    });
+  } catch (error) {
+    if (!isLatest()) return;
+    run.error = error.message;
+  }
+  run.running = false;
+  moistureStops.clear();
+  drawPanel();
+}
+// Something that only the moisture check uses. A check that was done is done again
+function changeMoisture(change) {
+  change(panel.detail);
+  tellBasilcad({ detail: panel.detail });
+  drawPanel();
+  if (panel.moisture && !panel.message) checkMoisture();
+}
 const PANEL_ACTIONS = {
+  panelMoisture: () => checkMoisture(),
+  panelStopMoisture() {
+    stopMoisture();
+    drawPanel();
+  },
   panelView(view) {
     panel.view = view;
     drawPanel();
@@ -101,6 +160,12 @@ function changeInPanel({ dataset: { panel: what, type }, value }) {
       if (value) materials[type] = value;
       else delete materials[type]; // what its name says
     });
+  if (what === 'membrane')
+    return changeMoisture(({ membranes }) => {
+      if (value) membranes[type] = value;
+      else delete membranes[type];
+    });
+  if (what === 'roof') return changeMoisture(detail => (detail.roof = value || null));
   if (what !== 'material') return changeDetail(detail => (detail[what] = value));
   const material = materialForShape(value);
   if (!material) return;

@@ -2,13 +2,15 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, climate, room, materials }
+//   { plan, cuts, airs, climate, room, materials, roof, membranes }
 //   plan, cuts, airs   see engine/details.js
 //   climate, room      as in the conditions of a design
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
+//   roof, membranes    for the moisture check, see panel-moisture.js
 // Nothing is stored in this browser.
 const MAX_AIRS = 60,
-  MAX_CHOSEN_TYPES = 200;
+  MAX_CHOSEN_TYPES = 200,
+  MAX_CHOSEN_MEMBRANES = 60;
 const PANEL_WALL = 'w_new_full'; // any wall, for the climate of the room
 // Shapes that hold no heat of their own
 const LEFT_OUT = {
@@ -32,12 +34,13 @@ const panel = {
   message: null, // { title, text }: why there is no result
   result: null,
   first: null, // { psi, factor } that the result is compared with
+  moisture: null, // the last moisture check, see checkMoisture() in the controller
   view: 'temperature', // or 'materials'
 };
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials } = own,
+    { cuts, airs, materials, roof, membranes } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   return {
@@ -50,6 +53,8 @@ function cleanDetail(data) {
     climate: conditionOf('climate'),
     room: conditionOf('room'),
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
+    roof: ROOF_KINDS.includes(roof) ? roof : null,
+    membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
   };
 }
 // The design that stands for the place and room of a detail
@@ -142,7 +147,7 @@ const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
 
 // Starts with another drawing
 function openInPanel({ id, drawing, detail }) {
-  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null });
+  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null, moisture: null });
   const set = drawing?.[NOTES_KEY]?.set;
   try {
     if (set) {

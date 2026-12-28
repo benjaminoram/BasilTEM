@@ -1020,6 +1020,17 @@ const CHECKS = {
     await frame.waitForFunction(was => document.querySelector('.figures b').textContent !== was, usual);
     await frame.selectOption('#panel-matched-0', '');
     await frame.waitForFunction(was => document.querySelector('.figures b').textContent === was, usual);
+    // moisture in the plain wall, which is out of date after a change
+    assert.equal(await frame.locator('#panel-moisture .part').count(), 1);
+    await frame.click('[data-action=panelMoisture]');
+    await frame.waitForSelector('#panel-moisture .part .st');
+    const checks = await frame.innerText('#panel-moisture .part');
+    assert.match(checks, /Wall[^]*No moisture problem found[^]*Shown: facing/);
+    await frame.selectOption('#panel-matched-0', 'aac460');
+    await frame.waitForSelector('text=have changed since this check');
+    await frame.selectOption('#panel-matched-0', '');
+    await frame.waitForSelector('text=have changed since this check', { state: 'detached' });
+    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
     await frame.press('body', 'Control+z');
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     await screenshot(page, 'panel');

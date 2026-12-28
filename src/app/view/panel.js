@@ -105,6 +105,7 @@ function putHtml(id, html) {
 }
 function drawPanel() {
   putHtml('panel-result', panelResult());
+  putHtml('panel-moisture', panelMoisture());
   putHtml('panel-settings', panelSettings());
   drawPanelMap();
 }

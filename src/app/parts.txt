@@ -17,6 +17,7 @@ model/junctions.js
 model/drawings.js
 model/type-names.js
 model/panel.js
+model/panel-moisture.js
 view/html.js
 view/forms.js
 view/bridges.js
@@ -35,6 +36,7 @@ view/sets.js
 view/compare.js
 view/junctions.js
 view/panel.js
+view/panel-moisture.js
 view/report.js
 view/picker.js
 view/setup.js

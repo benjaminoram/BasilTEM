@@ -465,5 +465,98 @@ const CHECKS = {
     app.readForPanel(own);
     assert.match(panel.message.text, /sloping/);
   },
+  'the moisture check reads the build-up beside a detail'() {
+    const { panel } = app,
+      // a build-up as closed shapes: walls upright with the room on the right, roofs with the room below, floors with it above
+      drawn = (id, kind) => {
+        const { layers } = app.newDesign(id),
+          objects = [];
+        let x = 0;
+        for (const { id: of, d } of layers) {
+          const { name, mem, air } = app.MATERIALS[of],
+            [from, to] = kind === 'roof' ? [-x - d, -x] : [x, x + d];
+          if (!mem && !air) objects.push({ kind: 'rect', type: name, start: kind === 'wall' ? [from, -1000] : [-1000, from], end: kind === 'wall' ? [to, 1000] : [1000, to] }); // prettier-ignore
+          x += d;
+        }
+        const types = [...new Set(objects.map(o => o.type))].map(name => ({ name }));
+        return { layers, drawing: { format: 'basil-drawing', version: 10, types, layers: [], objects } };
+      },
+      read = (id, kind, detail = {}) => {
+        const { layers, drawing } = drawn(id, kind);
+        app.openInPanel({ id, drawing, detail });
+        app.readForPanel(drawing);
+        const { regions } = panel.layout,
+          depth = ({ at: [x, y] }) => (kind === 'wall' ? x : kind === 'roof' ? -y : y),
+          inner = Math.max(...regions.map(depth)),
+          widths = layers.filter(l => l.airChanges).map(l => l.d);
+        for (const region of regions) {
+          const [a, b, c, d] = region.rectangles[0];
+          if (depth(region) === inner) app.setAir(region, 'room');
+          else if (widths.includes(Math.round(kind === 'wall' ? c - a : d - b))) app.setAir(region, 'outdoors');
+        }
+        app.readForPanel(drawing);
+        assert.equal(panel.message, null, id);
+        const parts = app.plainParts();
+        assert.equal(parts.length, 1, id);
+        assert.equal(parts[0].sides.length, 2, id);
+        return { ...parts[0], expected: layers };
+      };
+    const withoutSheets = layers => layers.filter(l => !app.MATERIALS[l.id].mem).map(({ id, d, airChanges = 0 }) => [id, d, airChanges]); // prettier-ignore
+    for (const [id, kind, element] of [
+      ['w_new_full', 'wall', 'wall'],
+      ['w_cav_block', 'wall', 'wall'],
+      ['w_tf_brick', 'wall', 'wall'],
+      ['w_rs_block', 'wall', 'wall'],
+      ['f_warm_sp', 'roof', 'flat'],
+      ['s_soffit', 'floor', 'susp'],
+    ]) {
+      const { design, expected } = read(id, kind);
+      assert.equal(design.element, element, id);
+      assert.deepEqual(withoutSheets(design.layers), withoutSheets(expected), id);
+    }
+
+    // with the same membranes and conditions the simulation gives the same
+    const name = id => app.MATERIALS[id].name,
+      membranes = {
+        [`wall|cavity|${name('osb')}`]: 'brm',
+        [`wall|${name('mw35')}|${name('gyp')}`]: 'vcl_pe',
+        [`wall|${name('osb')}|${name('gyp')}`]: 'nothing',
+      },
+      { design } = read('w_tf_brick', 'wall', { membranes, room: 'high' }),
+      same = app.newDesign('w_tf_brick');
+    assert.equal(Object.keys(panel.detail.membranes).length, 2);
+    same.layers.forEach(layer => delete layer.bridged);
+    same.frameShare = 0;
+    app.changeSetting(same, 'conditions.room', 'high');
+    assert.deepEqual(design.layers, same.layers);
+    assert.deepEqual({ ...app.engineInput(design), azimuth: 0 }, { ...app.engineInput(same), azimuth: 0 });
+    // the coldest surface of the detail is followed too
+    panel.result = { factor: 0.618 };
+    assert.equal(app.plainParts()[0].design.conditions.weakSpot, 0.61);
+
+    // only λ is known: the moisture values are those of a like material. Without a sheet a flat roof gets one
+    const box = (type, a, b, c, d) => ({ kind: 'rect', type, start: [a, b], end: [c, d] }),
+      types = ['Cork slabs, λ 0.041', 'Deck, λ 2'].map(type => ({ name: type })),
+      own = {
+        ...{ format: 'basil-drawing', version: 10, types, layers: [] },
+        objects: [box(types[0].name, -1000, 200, 1000, 300), box(types[1].name, -1000, 0, 1000, 200)],
+      },
+      roofOf = detail => {
+        app.openInPanel({ id: 'own', drawing: own, detail });
+        app.readForPanel(own);
+        app.setAir(panel.layout.regions.find(({ at }) => at[1] < 0), 'room'); // prettier-ignore
+        app.readForPanel(own);
+        return app.plainParts()[0];
+      },
+      flat = roofOf({ roof: 'flat' }),
+      loft = roofOf({ roof: 'shed' });
+    assert.deepEqual([flat.design.element, flat.design.layers[0].id, flat.needsSheet], ['flat', 'epdm', true]);
+    assert.equal(flat.layers[0].like, name('cork'));
+    const cork = flat.design.materials[flat.layers[0].id];
+    assert.deepEqual([cork.k, cork.mu], [0.041, app.MATERIALS.cork.mu]);
+    assert.deepEqual([loft.design.element, loft.design.layers[3].d], ['loft', 1000]);
+    for (const { design: each } of [flat, loft])
+      assert.ok(app.analysisOf(each, app.engineInput(each), HX.assess(app.engineInput(each))).judgement.headline);
+  },
 };
 runChecks(CHECKS, process.argv[2]);

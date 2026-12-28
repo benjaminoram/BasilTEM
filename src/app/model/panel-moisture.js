@@ -1,0 +1,98 @@
+// ---------- moisture in the plain parts beside a detail ----------
+// The moisture simulation is one-dimensional, so it cannot follow the detail itself. It can follow the plain wall, roof or
+// floor that goes on beyond the drawing, and mould on the coldest surface of the detail, whose temperature factor is known.
+//   part   { sides, kind, design, layers, name }
+//            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
+//            layers    of the drawing, outside to room: { id, name, d, like, key }. like: name of the material whose moisture
+//                      values are used, if it is another one. key: of the joint on its outer side, in detail.membranes
+// What the user adds is kept with the detail:
+//   roof        'flat' or 'loft': what lies above a ceiling. null follows the outermost layer
+//   membranes   { key of a joint: id }, because sheets are too thin to be drawn
+const ROOF_KINDS = ['flat', 'loft'];
+const ELEMENT_OF_KIND = { wall: 'wall', floor: 'susp', flat: 'flat', loft: 'loft' };
+// Layers above the ceiling of a cold loft, and the sheet on a flat roof that is drawn without one
+const LOFT_ABOVE = [
+  { id: 'tile_k', d: 15 },
+  { id: 'air', d: 25, airChanges: 50 },
+  { id: 'brm', d: 0 },
+  { id: 'air', d: 1000, airChanges: 3 },
+];
+const ROOF_SHEET = { id: 'epdm', d: 1.5 };
+const WATERPROOF = ['Roofing and cladding', 'Metal and glass'];
+// Air changes an hour behind a skin: masonry with weep holes, or open cladding
+const BEHIND_MASONRY = 10,
+  BEHIND_CLADDING = 50;
+const MASONRY = ['Masonry', 'Stone', 'Concrete'];
+
+const SAME_LAMBDA = 1.3; // ratio up to which two materials can be of one kind
+const SHAPING = ['Insulation', 'Masonry', 'Stone', 'Concrete', 'Plaster and render', 'Boards', 'Timber'];
+const BEST_CONDUCTING = 5; // W/mK, above it only metals
+// The material of the library whose moisture values fit a drawn material best. Only its λ is known if it is not in the library
+function moistureMaterial({ name, k, cat }) {
+  const all = Object.values(MATERIALS).filter(m => !m.mem && !m.air),
+    same = all.find(m => m.name === name);
+  if (same) return same;
+  const distance = m => Math.abs(Math.log(m.k / k)),
+    isClose = m => distance(m) <= Math.log(SAME_LAMBDA),
+    nearest = list => list.reduce((a, m) => (distance(m) < distance(a) ? m : a)),
+    named = MATERIALS[materialOfWords(name)];
+  if (named && isClose(named)) return named;
+  const group = all.filter(m => m.cat === cat);
+  if (group.some(isClose)) return nearest(group);
+  return nearest(all.filter(m => (k > BEST_CONDUCTING ? m.cat === 'Metal and glass' : SHAPING.includes(m.cat))));
+}
+
+// A design with the layers of an element of the drawing
+function designOfElement({ kind, layers: drawn }, detail) {
+  const design = detailDesign(detail),
+    layers = [],
+    put = [];
+  drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
+    const thickness = Math.round(d * 10) / 10,
+      outer = drawn[n - 1],
+      key = outer ? [kind, outer.name ?? 'cavity', name ?? 'cavity'].join('|') : null,
+      membrane = detail.membranes[key],
+      layer = { id: 'air', d: thickness },
+      shown = { name: ventilated ? 'Ventilated cavity' : name, d: thickness, like: null, key };
+    if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
+    else if (cat !== 'Air') {
+      const like = moistureMaterial({ name, k, cat });
+      layer.id = like.id;
+      if (like.k !== k) {
+        layer.id = 'u_' + (n + 1);
+        design.materials[layer.id] = { ...like, id: layer.id, name, k, ins: k < 0.1 ? 1 : 0 };
+      }
+      if (like.name !== name) shown.like = like.name;
+    }
+    if (membrane) put.push({ id: membrane, d: 0 });
+    put.push(layer);
+    layers.push({ ...shown, id: layer.id });
+  });
+  const outermost = material(put[0].id, design),
+    element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,
+    needsSheet = element === 'flat' && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
+  design.layers = [...(element === 'loft' ? clone(LOFT_ABOVE) : needsSheet ? [{ ...ROOF_SHEET }] : []), ...put];
+  changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
+  return { design, layers, element, needsSheet };
+}
+// The parts that can be checked. Those with the same layers count once
+function plainParts() {
+  const { junction, detail, layout, result } = panel,
+    parts = [];
+  if (junction) {
+    const { wallDesign, otherDesign } = junction;
+    for (const design of [wallDesign, otherDesign]) if (design) parts.push({ kind: 'design', sides: [], design: clone(design), layers: [], name: fullTitle(design) }); // prettier-ignore
+  } else
+    for (const { side, kind, layers } of layout?.elements ?? []) {
+      const alike = parts.find(p => p.kind === kind && JSON.stringify(p.drawn) === JSON.stringify(layers));
+      if (alike) alike.sides.push(side);
+      else parts.push({ ...designOfElement({ kind, layers }, detail), kind, sides: [side], drawn: layers });
+    }
+  for (const { design } of parts) {
+    design.id = 'panel';
+    // as “Use as weak spot” on the Junctions page does
+    if (result) design.conditions.weakSpot = clamp(Math.floor(result.factor * 100) / 100, 0.01, 1);
+  }
+  return parts;
+}
+const moistureKey = parts => JSON.stringify(parts.map(({ design }) => design));

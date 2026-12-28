@@ -147,7 +147,31 @@ function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCu
   }
   return reachesCut ? (middle ?? length / 2) : length;
 }
-// The plain elements that go on beyond the cuts: { list: [{ side, U, length }], loose }.
+// The layers of a plain element. outwards: its cells from the room surface to the edge of the drawing. count: how many of them
+// belong to the element itself. A skin in front of a ventilated cavity does not count for the heat flow, but keeps the rain off,
+// so it is told here with the cavity. Returns [{ name, k, cat, d in mm, ventilated }] from outside to the room
+function layersOf(outwards, count, cells, thicknessOf) {
+  const isSolid = cell => cells[cell].k > 0,
+    end = (from, belongs) => {
+      const next = outwards.findIndex((cell, n) => n >= from && !belongs(cell));
+      return next < 0 ? outwards.length : next;
+    },
+    behind = end(count, cell => cells[cell].air === 0),
+    front = end(behind, isSolid),
+    cavity = sum(outwards.slice(count, behind).map(thicknessOf)),
+    hasSkin = front > behind && cavity <= WIDEST_GAP && cells[outwards[front]]?.air === 0,
+    layers = [];
+  outwards.slice(0, hasSkin ? front : count).forEach((cell, n) => {
+    const { name = null, k = null, cat = null } = n >= count && n < behind ? {} : cells[cell],
+      last = layers.at(-1),
+      d = thicknessOf(cell) * MM;
+    if (last && last.name === name && last.k === k) last.d += d;
+    else layers.push({ name, k, cat, d, ventilated: name === null });
+  });
+  return layers.reverse();
+}
+// The plain elements that go on beyond the cuts: { list: [{ side, kind, U, depth, length, layers }], loose }.
+// kind: 'wall', 'roof' with the room below it, or 'floor' with the room above it.
 // loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
 function flanksOf(reading, plan) {
   const { cells, sizeOf, lanes, cuts } = reading,
@@ -175,8 +199,18 @@ function flanksOf(reading, plan) {
           Rsi = plan || across === 0 ? RSI.side : roomFirst ? RSI.up : RSI.down,
           R = Rsi + (roomFirst ? after : before).R + sum(run.map(n => sizeOf(row[n][0])[across] / partAt(n).k)),
           outwards = roomFirst ? row.slice(from - 1) : row.slice(0, to + 2).reverse(),
-          length = surfaceLength(outwards, reading, axis, cuts[opposite]);
-        list.push({ side, U: 1 / R, depth: sum(run.map(n => sizeOf(row[n][0])[across])), length });
+          length = surfaceLength(outwards, reading, axis, cuts[opposite]),
+          thicknessOf = cell => sizeOf(cell)[across],
+          surfaces = row.map(([cell]) => cell),
+          fromRoom = roomFirst ? surfaces.slice(from) : surfaces.slice(0, to + 1).reverse();
+        list.push({
+          side,
+          kind: plan || across === 0 ? 'wall' : roomFirst ? 'roof' : 'floor',
+          U: 1 / R,
+          depth: sum(run.map(n => thicknessOf(row[n][0]))),
+          length,
+          layers: layersOf(fromRoom, run.length, cells, thicknessOf),
+        });
       }
       from = to;
     }
@@ -184,15 +218,19 @@ function flanksOf(reading, plan) {
   return { list, loose };
 }
 
-// What the page shows before there is a result. All in mm. problem: 'full' no air at all, 'room' none is marked as a room,
+// What the page shows before there is a result. All in mm. elements: the plain ones, see flanksOf(). problem: 'full' no air at all, 'room' none is marked as a room,
 // 'joined' the room is joined to all other air
 function detailLayout(input) {
-  const { window, cuts, regions, problem } = readDetail(input);
+  const reading = readDetail(input),
+    { window, cuts, regions, problem } = reading;
   return {
     box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
     cuts,
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
+    elements: problem
+      ? []
+      : flanksOf(reading, input.plan).list.map(({ side, kind, layers }) => ({ side, kind, layers })),
   };
 }
 const DETAIL_PROBLEMS = {

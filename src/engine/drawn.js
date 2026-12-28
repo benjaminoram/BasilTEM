@@ -1,7 +1,6 @@
 // ---------- junctions as drawings ----------
 // A junction can leave the app as closed shapes, one for each piece of material, and come back changed. Only the part of
-// the section round the junction is drawn, its window. Beyond it the plain elements go on as they were, so the layers
-// must meet the edge of the window where they did.
+// the section round the junction is drawn, its window. Beyond it the plain elements go on as they were.
 // Shapes: { name, k, cat, points: [x0, y0, x1, y1, ...] } in mm, x to the room and y upwards. k is null for what holds no
 // material of its own: ventilated air, and a frame that is left out. Later shapes cover earlier ones. All edges are level
 // or upright.
@@ -141,6 +140,7 @@ function rectsOf(points, part) {
 // Thermal resistance of still air by its thickness in m, BS EN ISO 6946
 const stillAirR = d => (d < 0.005 ? d / 0.045 : d < 0.01 ? 0.11 + (d - 0.005) * 8 : d < 0.015 ? 0.15 + (d - 0.01) * 4 : 0.17 + Math.min(d - 0.015, 0.01)); // prettier-ignore
 
+const OPEN_GAP = 'The drawing has a gap that joins the room to the outdoor air. Close it in basilcad and import the drawing again.'; // prettier-ignore
 // The section with drawn shapes in its window. Throws a message for the user if they do not fit
 function drawnSection(section, shapes) {
   if (!isDrawable(section)) throw new Error('This junction now has sloping layers, which a drawing cannot hold yet. Remove the drawing or change the build-ups back.'); // prettier-ignore
@@ -178,6 +178,48 @@ function drawnSection(section, shapes) {
   after.forEach((part, cell) => {
     if (!(part.k > 0) && part.name && part.name === before[cell].name) after[cell] = before[cell];
   });
+  // The sides of the window: { axis, end, open, cells: [[cell, the next one inwards, ...], ...] }. open: the section ends there
+  const sides = [0, 1].flatMap(axis =>
+      [0, 1].map(end => {
+        const name = 'pq'[axis],
+          [along, across] = axis ? [nQ, nP] : [nP, nQ],
+          cellAt = (a, n) => (axis ? a * nQ + n : n * nQ + a),
+          cells = Array.from({ length: across }, (_, a) =>
+            Array.from({ length: along }, (_, n) => cellAt(a, end ? along - 1 - n : n)),
+          );
+        return { axis, end, open: sameLine(window[name][end], section.range[name][end]), cells };
+      }),
+    ),
+    edges = sides.filter(side => !side.open); // where the plain elements go on
+  // a layer that was moved or cut so that it stops short of the edge goes on to it
+  for (const { cells } of sides)
+    for (const lane of cells) {
+      const part = before[lane[0]],
+        first = lane.findIndex(cell => after[cell] !== EMPTY);
+      if (first > 0 && !isOpen(part) && samePart(after[lane[first]], part))
+        lane.slice(0, first).forEach(cell => (after[cell] = part));
+    }
+  // the glass follows a frame that was moved: it holds the air on its two sides apart and has no loss here
+  for (const { axis, cells } of sides)
+    if (axis)
+      for (const lane of cells)
+        lane.forEach((cell, n) => {
+          if (n && after[cell] === EMPTY && after[lane[n - 1]].cat === 'Pane') after[cell] = after[lane[n - 1]];
+        });
+  // Beside the glass nothing gives off heat, so that only the frame counts. That begins where the drawn frame ends
+  const isBlank = part => isOpen(part) && part.air == null,
+    blank = before.find(isBlank),
+    lastRow = parts => parts.reduce((last, part, cell) => (part.frame ? Math.max(last, cell % nQ) : last), -1),
+    [frameEnd, drawnEnd] = [before, after].map(lastRow);
+  if (blank && drawnEnd >= 0) {
+    const pane = before.flatMap((part, cell) => (part.cat === 'Pane' ? [Math.floor(cell / nQ)] : [])),
+      airOf = i => section.rects.find(r => r.part.air === (i <= Math.max(...pane) ? 1 : 0)).part;
+    before.forEach((part, cell) => {
+      const [i, j] = [Math.floor(cell / nQ), cell % nQ];
+      if (isBlank(part) && j <= drawnEnd) before[cell] = airOf(i);
+      else if (j > drawnEnd && j <= frameEnd) before[cell] = blank;
+    });
+  }
   // air where there was air, and from there into the room that the drawing makes
   const empty = after.map(part => part === EMPTY),
     queue = [];
@@ -194,8 +236,13 @@ function drawnSection(section, shapes) {
       }
   for (const cell of queue)
     for (const next of cellsBeside(cell, nP, nQ))
-      if (empty[next] && after[cell].air === 1 && after[next].air === 0 && !(isOpen(before[cell]) && isOpen(before[next])))
-        throw new Error('The drawing has a gap that joins the room to the outdoor air. Close it in basilcad and import the drawing again.'); // prettier-ignore
+      if (
+        empty[next] &&
+        after[cell].air === 1 &&
+        after[next].air === 0 &&
+        !(isOpen(before[cell]) && isOpen(before[next]))
+      )
+        throw new Error(OPEN_GAP);
   // what nothing reaches is a closed gap, with still air in it
   const gaps = groupsOf(nP, nQ, cell => (after[cell] === EMPTY ? 1 : null)).map(group => {
     const spans = [ps, qs].map((lines, axis) => {
@@ -208,27 +255,17 @@ function drawnSection(section, shapes) {
     return spans.map(v => Math.round(v * MM));
   });
 
-  // the plain elements beyond the window have to go on from the same layers
-  for (const [axis, lines] of [ps, qs].entries())
-    for (const end of [0, 1]) {
-      const name = 'pq'[axis],
-        limit = section.range[name][end];
-      if (sameLine(window[name][end], limit)) continue;
-      const at = end ? lines.length - 2 : 0,
-        faults = after.filter((part, cell) => (axis ? cell % nQ : Math.floor(cell / nQ)) === at && !samePart(part, before[cell]) && sizeOf(cell)[1 - axis] * MM > LEAST_FAULT); // prettier-ignore
-      if (!faults.length) continue;
-      const side = axis ? ((end ? flip > 0 : flip < 0) ? 'top' : 'bottom') : end ? 'left' : 'right';
-      throw new Error(`The layers at the ${side} of the frame differ from those of the build-up (${faults[0].name || 'air'} is in another place). Keep them as they were there, or change the build-up and then the drawing.`); // prettier-ignore
-    }
-  const frame = section.flanks.find(f => f.of === 'frame');
-  if (frame) {
-    const span = cells => {
-      const rows = cells.flatMap((part, cell) => (part.frame ? [cell % nQ] : []));
-      return rows.length ? qs[Math.max(...rows) + 1] - qs[Math.min(...rows)] : 0;
-    };
-    if (Math.abs(span(after) - span(before)) * MM > LEAST_FAULT)
-      throw new Error('The frame has another height in the drawing. Its loss is taken off by its U-value, so keep its height or leave the frame out.'); // prettier-ignore
-  }
+  // beyond the window the plain elements go on as they were, so a layer in another place there makes a step, which ψ includes
+  const steps = edges.flatMap(({ axis, end, cells }) => {
+    const across = cells.map(([cell]) => cell);
+    if (across.some(cell => [after, before].every(all => all[cell].air != null && isOpen(all[cell])) && after[cell].air !== before[cell].air)) throw new Error(OPEN_GAP); // prettier-ignore
+    if (!across.some(cell => !samePart(after[cell], before[cell]) && sizeOf(cell)[1 - axis] * MM > LEAST_FAULT))
+      return [];
+    return [axis ? ((end ? flip > 0 : flip < 0) ? 'top' : 'bottom') : end ? 'left' : 'right'];
+  });
+  // the loss of the frame is taken off by its U-value, over the height that shows
+  const height = sum(qs.slice(1).map((q, j) => (after.some((part, cell) => part.frame && cell % nQ === j) ? q - qs[j] : 0))), // prettier-ignore
+    flanks = section.flanks.map(f => (f.of === 'frame' ? { ...f, length: height, external: height } : f));
 
   const rects = [...section.rects];
   for (let i = 0; i < nP; i++)
@@ -237,7 +274,7 @@ function drawnSection(section, shapes) {
         rects.push({ p: [ps[i], ps[i + 1]], q: [qs[start], qs[j + 1]], part: after[i * nQ + j] });
         start = j + 1;
       }
-  return { ...section, rects, gaps };
+  return { ...section, rects, gaps, steps, flanks };
 }
 // Throws a message for the user if the drawing of a junction does not fit
 const checkJunctionDrawing = input => void sectionOf(input);

@@ -126,7 +126,7 @@ function junctionDrawingPart(context) {
   </div>
   <ol class="note" style="margin:0;padding-left:20px">
     <li>This detail opens in <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a> as a new drawing.</li>
-    <li>Change the shapes inside the red frame. The type of a shape is its material.</li>
+    <li>Move, copy or change the shapes inside the red frame. The type of a shape is its material.</li>
     <li>Choose Send to BasilWET there, and the detail changes here.</li>
   </ol>
   <h3 class="grp">With basilcad on your home screen, or with files</h3>
@@ -221,7 +221,7 @@ function junctionResultPanel() {
   if (!result) return '<p class="waiting">Calculating…</p>';
   if (result.error) return note({ warning: true, title: 'This junction could not be calculated', text: escapeHtml(result.error) }); // prettier-ignore
   const { status, title, text } = judgeJunction(result),
-    { climate, psi, factor, map } = result,
+    { climate, psi, factor, map, steps } = result,
     isTemperature = state.junctionView === 'temperature',
     view = (key, name) => button(name, 'showJunctionView', { value: key, pressed: state.junctionView === key }),
     canCheck = context.wallRef.startsWith('set:'),
@@ -240,6 +240,7 @@ function junctionResultPanel() {
       </div>
       <p class="st" style="margin-top:14px">${icon(status)}${title}</p>
       <p>${text}</p>
+      ${steps.length ? note({ title: 'The drawing differs from the build-up at its frame', text: `At the ${steps.join(' and ')} of the frame the layers are not where the build-up has them. Beyond the frame the build-up goes on as it is, so ψ includes the difference. If the whole wall, floor or roof changes, change its build-up too.` }) : ''}
       ${canCheck ? `<p style="margin-top:10px">${button('Follow mould here hour by hour', 'checkJunctionMould')}</p>` : ''}
       ${junctionFixTable(context, result)}
       <h3 class="grp">Details</h3>

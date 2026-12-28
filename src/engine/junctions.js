@@ -620,6 +620,7 @@ function junction(input) {
     change,
     settled: change < PSI_STEP,
     gaps: section.gaps ?? [], // mm, closed gaps in a drawing: [[width, height], ...]
+    steps: section.steps ?? [], // sides of the frame of a drawing where its layers differ from the build-up beyond
     climate: junctionClimate(input),
     map: {
       columns: grid.qs.length,

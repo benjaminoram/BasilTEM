@@ -39,9 +39,9 @@ function drawingOf(context, { title, colourOf, app, address }) {
     corners = [[left, bottom], [right, bottom], [right, top], [left, top]], // prettier-ignore
     advice = [
       title,
-      'Change the shapes inside the red frame. Keep the layers where they meet the frame.',
+      'Move, copy or change the shapes inside the red frame. Later shapes cover earlier ones.',
       'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
-      'Use level and upright edges only. Later shapes cover earlier ones.',
+      'Use level and upright edges only. Outside the frame the build-ups go on as they are.',
       'Then choose Send to BasilWET, or File ▸ Save and open that file on its Junctions page.',
     ];
   return {

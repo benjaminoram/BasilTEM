@@ -226,15 +226,65 @@ const CHECKS = {
     near(psi, thicker.psi, 0.001, 'psi');
     near(factor, thicker.factor, 0.002, 'factor');
   },
+  'every shape of a drawing can be moved and copied'() {
+    const refused = [];
+    let count = 0;
+    for (const wall of ['w_new_full', 'w_iwi_wf'])
+      for (const [type, other] of everyJunction) {
+        const input = app.junctionInput(app.junctionContext(usual(type, wall, other))),
+          shapes = HX.junctionShapes(input)?.shapes ?? [];
+        for (const [n, shape] of shapes.entries())
+          for (const by of [
+            [0, 20],
+            [0, -20],
+            [20, 0],
+            [-60, 40],
+          ]) {
+            // prettier-ignore
+            const moved = { ...shape, points: shape.points.map((v, i) => v + by[i % 2]) };
+            for (const drawing of [shapes.with(n, moved), [...shapes, moved]])
+              try {
+                count++;
+                HX.checkJunctionDrawing({ ...input, drawing });
+              } catch (error) {
+                refused.push([shape.cat, error.message]);
+              }
+          }
+      }
+    // only a hole through the wall is refused
+    assert.ok(
+      refused.every(([, message]) => /joins the room to the outdoor air/.test(message)),
+      String(refused),
+    );
+    assert.ok(refused.length < count / 50, `${refused.length} of ${count} are refused`);
+
+    const context = app.junctionContext(usual('head', 'w_iwi_wf')),
+      input = app.junctionInput(context),
+      after = change => HX.junction({ ...input, drawing: edited(context, change) }),
+      move = (name, [dx, dy]) => d => d.objects.filter(o => o.type?.startsWith(name)).forEach(o => (o.points = o.points.map(([x, y]) => [x + dx, y + dy]))), // prettier-ignore
+      usually = after(() => {});
+    assert.deepEqual(usually.steps, []);
+    // a layer that is moved along the wall still goes on beyond the frame
+    const down = after(move('Wood fibre', [0, -20]));
+    assert.deepEqual([down.steps, down.gaps], [[], []]);
+    // one that is moved out of its plane makes a step, which is told
+    const aside = after(move('Wood fibre', [-20, 0]));
+    assert.deepEqual(aside.steps, ['top']);
+    assert.ok(Math.abs(aside.psi - usually.psi) < 0.2);
+    // a frame of another height has another loss of its own
+    const framed = app.junctionInput(app.junctionContext(usual('head', 'w_iwi_wf', null, { frame: 'timber' }))),
+      { shapes } = HX.junctionShapes(framed),
+      shorter = shapes.map(s => (s.cat === 'Frame' ? { ...s, points: s.points.map(v => (v === -100 ? -80 : v)) } : s)),
+      { psi, flanks } = HX.junction({ ...framed, drawing: shorter });
+    near(flanks.find(f => f.of === 'frame').length, 0.08, 1e-6, 'height of the frame');
+    near(psi, HX.junction(framed).psi, 0.02, 'psi with a shorter frame');
+  },
   'drawings that cannot be calculated are refused with a reason'() {
     const context = app.junctionContext(usual('head', 'w_iwi_wf')),
       input = app.junctionInput(context),
       check = change => HX.checkJunctionDrawing({ ...input, drawing: edited(context, change) }),
-      isWood = o => o.type?.startsWith('Wood fibre'),
       isWall = o => o.kind === 'poly' && o.points.some(([, y]) => y > 400);
     check(() => {});
-    // the layers no longer meet the frame where the wall goes on
-    assert.throws(() => check(d => d.objects.filter(isWood).forEach(o => (o.points = o.points.map(([x, y]) => [x + (x < -20 ? 20 : 0), y])))), /at the top of the frame/); // prettier-ignore
     // a slot through the whole wall
     assert.throws(() => check(d => {
       for (const o of d.objects.filter(isWall)) {

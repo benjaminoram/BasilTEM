@@ -51,7 +51,7 @@ const names = [
     'changeJunction',
   ],
   ...['cleanJunctions', 'drawingOf', 'readDrawing', 'putDrawing', 'currentJunction'],
-  ...['panel', 'openInPanel', 'readForPanel', 'setAir'],
+  ...['panel', 'openInPanel', 'readForPanel', 'setAir', 'materialOfWords'],
   ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],
 ];
 module.exports = new Function(

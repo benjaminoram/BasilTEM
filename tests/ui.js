@@ -994,8 +994,8 @@ const CHECKS = {
     await page.waitForFunction(() => window.heard.some(m => m.id === 'a' && /^XPS/.test(m.material?.name)));
 
     // a drawing of its own: a solid wall, whose room has to be named
-    const wall = { kind: 'rect', type: 'Brick, λ 0.77', start: [0, -1000], end: [215, 1000] },
-      slab = { kind: 'rect', type: 'Slab, λ 2', start: [-600, -100], end: [1000, 100] },
+    const wall = { kind: 'rect', type: 'Brick wall', start: [0, -1000], end: [215, 1000] },
+      slab = { kind: 'rect', type: 'Slab', start: [-600, -100], end: [1000, 100] },
       own = {
         format: 'basil-drawing',
         version: 10,
@@ -1012,6 +1012,14 @@ const CHECKS = {
     await frame.waitForSelector('.figures');
     assert.ok(+(await figure()) > 0.1);
     assert.equal(await page.evaluate(() => window.heard.at(-1).detail.airs.length), 2);
+    // the materials come from the names, and can be changed
+    assert.match(await frame.innerText('#panel-matched-0 option:checked'), /^Facing brick, clay/);
+    const usual = await figure();
+    await frame.selectOption('#panel-matched-0', 'aac460');
+    await page.waitForFunction(() => window.heard.at(-1).detail?.materials['Brick wall'] === 'aac460');
+    await frame.waitForFunction(was => document.querySelector('.figures b').textContent !== was, usual);
+    await frame.selectOption('#panel-matched-0', '');
+    await frame.waitForFunction(was => document.querySelector('.figures b').textContent === was, usual);
     await frame.press('body', 'Control+z');
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     await screenshot(page, 'panel');

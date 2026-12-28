@@ -89,7 +89,7 @@ async function takeDrawing(data, { sent } = {}) {
     const index = junctionForDrawing(reading, { sent });
     if (sent) showPage('junctions');
     state.junction = index;
-    state.drawingImport = { junction: currentJunction().id, reading, choices: {} };
+    state.drawingImport = { junction: currentJunction().id, reading, choices: usualChoices(reading.unknown) };
     if (!reading.unknown.length) {
       useDrawing();
       const { error } = state.drawingImport ?? {};

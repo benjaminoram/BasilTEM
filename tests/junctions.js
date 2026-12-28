@@ -394,6 +394,40 @@ const CHECKS = {
         near(found.factor, expected.factor, 0.015, `${wall} ${type}, factor`);
       }
   },
+  'types named by hand get a material that can be changed'() {
+    const expected = {
+      brick_f: ['Brick', 'walls-external-brickwork'],
+      mw35: ['Insulation', 'Brick insulation', 'Glass wool', 'Wall - insulation (new)'],
+      ...{ pir_f: ['100 PIR'], sw: ['Timber frame', 'Studs'], steel: ['Metal studs', 'Steel beam'] },
+      ...{ block_dense: ['Concrete block'], conc: ['Concrete slab'], gyp: ['InsulatedPlasterboard'], osb: ['OSB3'] },
+      ...{ frame: ['Window frame', 'Doors'], glass: ['Glazing'], cavity: ['Cavity', 'Air gap'] },
+      null: ['BKEO-Wall-New', 'Window board', 'Ground floor', 'Soil', 'constructor', ''],
+    };
+    for (const [id, names] of Object.entries(expected))
+      for (const name of names) assert.equal(String(app.materialOfWords(name)), id, name);
+
+    const { panel } = app,
+      box = (type, a, b, c, d) => ({ kind: 'rect', type, start: [a, b], end: [c, d] }),
+      types = ['Brickwork', 'Cavity', 'Blocks'].map(name => ({ name })),
+      drawing = {
+        ...{ format: 'basil-drawing', version: 10, types, layers: [] },
+        objects: [
+          box('Brickwork', 0, 0, 100, 1000),
+          box('Cavity', 100, 0, 150, 1000),
+          box('Blocks', 150, 0, 250, 1000),
+          { kind: 'circle', type: 'Cavity', center: [0, 0], radius: 50 },
+        ],
+      },
+      names = () => panel.shapes.map(shape => shape.name);
+    app.openInPanel({ id: 'c', drawing, detail: { materials: { Blocks: 'aac460' } } });
+    app.readForPanel(drawing);
+    assert.deepEqual(names(), ['Facing brick, clay', 'Aircrete (AAC) 460']);
+    assert.deepEqual(panel.leftOut, []);
+    delete panel.detail.materials.Blocks;
+    panel.detail.materials.Brickwork = 'none';
+    app.readForPanel(drawing);
+    assert.deepEqual(names(), ['Medium concrete block']);
+  },
   'the panel in basilcad reads junctions and details'() {
     const { panel } = app,
       context = app.junctionContext(usual('head')),

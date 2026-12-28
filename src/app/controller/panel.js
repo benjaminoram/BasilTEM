@@ -96,7 +96,11 @@ const PANEL_ACTIONS = {
 };
 // The lists of the panel, by data-panel
 function changeInPanel({ dataset: { panel: what, type }, value }) {
-  if (what === 'type') return value && changeDetail(({ materials }) => (materials[type] = value));
+  if (what === 'type')
+    return changeDetail(({ materials }) => {
+      if (value) materials[type] = value;
+      else delete materials[type]; // what its name says
+    });
   if (what !== 'material') return changeDetail(detail => (detail[what] = value));
   const material = materialForShape(value);
   if (!material) return;

@@ -53,19 +53,35 @@ function panelFacts(result) {
 const usesOwnWeather = ({ wallDesign }) => !!wallDesign.conditions.useWeatherFile;
 
 const leftOutOptions = Object.entries(LEFT_OUT).map(([id, { name }]) => [id, name.replace(' of the calculation', '')]);
+const typeOptions = [...leftOutOptions, ...Object.entries(NO_MATERIAL)];
+const choiceName = id => NO_MATERIAL[id] ?? LEFT_OUT[id]?.name ?? MATERIALS[id].name;
+// The types whose material comes from their name. Each can be given another one
+function matchedTypes() {
+  const { matched, detail } = panel;
+  if (!matched.length) return '';
+  const row = ({ typeName, count, id, usual }, n) => {
+    const automatic = id === usual,
+      first = usual ? `${choiceName(usual)} (from the name)` : 'Leave out',
+      options = drawnMaterialOptions(automatic ? '' : id, typeOptions).replace('Choose a material', escapeHtml(first));
+    return field(`panel-matched-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-matched-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${options}</select>`); // prettier-ignore
+  };
+  if (!detail) return `<h3>Materials found by the names of your types</h3><p class="note">${matched.map(({ typeName, id }) => `${escapeHtml(typeName)}: ${escapeHtml(choiceName(id))}`).join('<br>')}</p>`; // prettier-ignore
+  return `<h3>Materials found by the names of your types</h3>${matched.map(row).join('')}`;
+}
 const shapeCount = n => (n === 1 ? '1 shape' : `${n} shapes`);
 function panelSettings() {
   const { selected, detail, leftOut } = panel,
     material = `<h3>Material of the selected shapes</h3>
     <div class="f"><select id="panel-material" data-panel="material" aria-label="Material of the selected shapes"${selected ? '' : ' disabled'}>${drawnMaterialOptions('', leftOutOptions)}</select>
     <small>${selected ? `${shapeCount(selected)} selected in the drawing.` : 'Select closed shapes in the drawing first.'} For a material of your own, name a type like “Cork board, λ 0.04”.</small></div>`; // prettier-ignore
-  if (!detail) return material;
+  if (!detail) return material + matchedTypes();
   const design = detailDesign(detail),
     { setting } = settingFields(design, 'panel-'),
     placeField = key => setting('conditions.' + key, { help: '' }).replace(`data-setting="conditions.${key}"`, `data-panel="${key}"`), // prettier-ignore
     cuts = panel.layout?.cuts ?? {};
   return `${material}
-  ${leftOut.length ? `<h3>Left out, because their type names no material</h3>${leftOut.slice(0, 12).map(({ typeName, count }, n) => (typeName ? field(`panel-type-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-type-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${drawnMaterialOptions('', leftOutOptions)}</select>`) : `<p class="note">${shapeCount(count)} without a type</p>`)).join('')}` : ''}
+  ${matchedTypes()}
+  ${leftOut.length ? `<h3>Left out, because their type names no material</h3>${leftOut.slice(0, 12).map(({ typeName, count }, n) => (typeName ? field(`panel-type-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-type-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${drawnMaterialOptions('', typeOptions)}</select>`) : `<p class="note">${shapeCount(count)} without a type</p>`)).join('')}` : ''}
   ${panel.layout ? `<h3>Sides where walls, roofs or floors go on</h3>
   <div class="views">${Object.entries(SIDE_NAMES).map(([side, name]) => button(name, 'panelCut', { value: side, pressed: !!cuts[side] })).join('')}</div>` : ''}
   <h3>The drawing is seen</h3>

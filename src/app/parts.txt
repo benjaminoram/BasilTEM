@@ -15,6 +15,7 @@ model/saved.js
 model/compare.js
 model/junctions.js
 model/drawings.js
+model/type-names.js
 model/panel.js
 view/html.js
 view/forms.js

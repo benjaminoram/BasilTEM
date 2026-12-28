@@ -5,7 +5,7 @@
 //   { plan, cuts, airs, climate, room, materials }
 //   plan, cuts, airs   see engine/details.js
 //   climate, room      as in the conditions of a design
-//   materials          material for types that name none, { type name: id }
+//   materials          material chosen for a type whose name says none for certain, { type name: id }
 // Nothing is stored in this browser.
 const MAX_AIRS = 60,
   MAX_CHOSEN_TYPES = 200;
@@ -15,6 +15,8 @@ const LEFT_OUT = {
   frame: { name: 'Window or door frame, left out of the calculation', k: null, cat: 'Frame' },
   glass: { name: 'Glass, left out of the calculation', k: null, cat: 'Pane' },
 };
+// Choices for a type that leave its shapes out, so that what is behind them counts, or the air between the others
+const NO_MATERIAL = { cavity: 'Air or cavity', none: 'Not part of the section, left out' };
 const materialForShape = id => (Object.hasOwn(LEFT_OUT, id) ? LEFT_OUT[id] : Object.hasOwn(MATERIALS, id) && MATERIALS[id].k > 0 ? cleanDrawnMaterial(MATERIALS[id]) : null); // prettier-ignore
 
 const panel = {
@@ -25,6 +27,7 @@ const panel = {
   input: null, // for the engine, or null if there is nothing to calculate
   layout: null, // of a detail, see detailLayout() in the engine
   shapes: [], // of a detail
+  matched: [], // [{ typeName, count, id, usual }], types whose material was chosen (id) or found by their name (usual)
   leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
   message: null, // { title, text }: why there is no result
   result: null,
@@ -46,7 +49,7 @@ function cleanDetail(data) {
       .map(({ at: [x, y], kind }) => ({ at: [x, y], kind })),
     climate: conditionOf('climate'),
     room: conditionOf('room'),
-    materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
+    materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
   };
 }
 // The design that stands for the place and room of a detail
@@ -63,7 +66,7 @@ function detailInput({ plan, cuts, airs, ...place }, shapes) {
 
 // Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
 function readForPanel(drawing) {
-  Object.assign(panel, { input: null, layout: null, shapes: [], leftOut: [], message: null });
+  Object.assign(panel, { input: null, layout: null, shapes: [], leftOut: [], matched: [], message: null });
   try {
     if (panel.junction) readJunctionForPanel(drawing);
     else readDetailForPanel(drawing);
@@ -71,8 +74,25 @@ function readForPanel(drawing) {
     panel.message = { title: 'This drawing cannot be calculated yet', text: error.message };
   }
 }
+// The choice for a type: { typeName, id, usual }. id is what counts, usual what its name says
+function choiceFor(typeName) {
+  const chosen = panel.detail?.materials ?? {},
+    usual = materialOfWords(typeName);
+  return { typeName, id: Object.hasOwn(chosen, typeName) ? chosen[typeName] : usual, usual };
+}
+// Sets panel.matched and panel.leftOut, and returns the function that gives the material of a shape, or null
+function matchMaterials(shapes) {
+  const types = groupBy(shapes.filter(s => !s.material), s => s.typeName).map(([typeName, list]) => ({ ...choiceFor(typeName), count: list.length })), // prettier-ignore
+    choices = new Map(types.map(type => [type.typeName, type.id]));
+  panel.matched = types.filter(({ id }) => id);
+  panel.leftOut = types.filter(({ id }) => !id).map(({ typeName, count }) => ({ typeName, count }));
+  return ({ typeName, material }) => material ?? materialForShape(choices.get(typeName));
+}
 function readJunctionForPanel(drawing) {
-  const { shapes, unknown } = readDrawing(drawing);
+  const { shapes: all } = readDrawing(drawing),
+    materialOf = matchMaterials(all),
+    unknown = panel.leftOut.map(({ typeName }) => typeName),
+    shapes = all.filter(materialOf).map(shape => ({ ...shape, material: materialOf(shape) }));
   if (unknown.length) throw new Error(`Give ${unknown.length === 1 ? 'this type a material' : 'these types materials'}: ${unknown.map(name => name || 'shapes without a type').join(', ')}. Select the shapes in the drawing, then choose the material below.`); // prettier-ignore
   const { junction } = panel.junction,
     drawn = { shapes: shapes.map(({ material, points }) => ({ ...material, points })) },
@@ -84,11 +104,10 @@ function readJunctionForPanel(drawing) {
 function readDetailForPanel(drawing) {
   const { shapes, sloping, walls } = readShapes(drawing),
     { detail } = panel,
-    materialOf = ({ typeName, material }) => material ?? materialForShape(detail.materials[typeName]),
-    known = shapes.filter(materialOf),
-    left = [...shapes, ...sloping].filter(shape => !materialOf(shape));
-  panel.leftOut = groupBy(left, s => s.typeName).map(([typeName, list]) => ({ typeName, count: list.length }));
-  refuseSloping(sloping.filter(materialOf));
+    materialOf = matchMaterials([...shapes, ...sloping]),
+    known = shapes.filter(materialOf);
+  // the swing of a door is no part of the section, but its type may name a door
+  refuseSloping(sloping.filter(shape => shape.material || materialOf(shape)?.k));
   refuseTooMany(known);
   if (!known.length) {
     panel.message = {

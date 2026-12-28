@@ -26,10 +26,7 @@ function partOutcome(cases, isOld) {
     { status, headline, detail, checks } = judgement,
     { likely } = condensationOf(worst.analysis).shown,
     passing = cases.filter(c => c.analysis.judgement.status === 'ok').length,
-    count =
-      passing === cases.length
-        ? `All ${cases.length} conditions pass`
-        : `${passing} of ${cases.length} conditions pass`;
+    count = `All checks pass in ${passing} of ${cases.length} conditions`;
   return `<div${isOld ? ' class="old"' : ''}>
     <p class="st">${icon(status)}${escapeHtml(headline)}</p>
     <p>${escapeHtml(detail)}</p>

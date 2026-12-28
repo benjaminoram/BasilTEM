@@ -530,6 +530,40 @@ const CHECKS = {
     app.changeSetting(same, 'conditions.room', 'high');
     assert.deepEqual(design.layers, same.layers);
     assert.deepEqual({ ...app.engineInput(design), azimuth: 0 }, { ...app.engineInput(same), azimuth: 0 });
+    // studs and joists: the same U-value and the same simulation as the build-up with them
+    const wool = name('mw35'),
+      studded = read('w_tf_brick', 'wall', { membranes, studs: { wall: { layer: wool }, roof: { layer: 5 } } }),
+      framed = app.newDesign('w_tf_brick');
+    assert.deepEqual(Object.keys(panel.detail.studs), ['wall']);
+    assert.deepEqual(studded.design.layers, framed.layers);
+    assert.deepEqual({ ...app.engineInput(studded.design), azimuth: 0 }, { ...app.engineInput(framed), azimuth: 0 });
+    const flanksU = () => HX.detail(panel.input).flanks.map(f => f.U),
+      { unbridgedU, plainU } = HX.steady(app.engineInput(framed));
+    for (const U of flanksU()) near(U, unbridgedU, 0.002, 'U-value with studs');
+    app.changeStuds(panel.detail, 'wall', 'material', 'steel');
+    app.readForPanel(drawn('w_tf_brick', 'wall').drawing);
+    for (const U of flanksU()) assert.ok(U > unbridgedU * 1.2, `U with steel ${U}`);
+    app.changeStuds(panel.detail, 'wall', 'width', '');
+    assert.equal(panel.detail.studs.wall.width, 50);
+    app.chooseStuds(panel.detail, 'wall', '');
+    app.readForPanel(drawn('w_tf_brick', 'wall').drawing);
+    for (const U of flanksU()) near(U, plainU, 0.002, 'U-value without studs');
+
+    // joists of a cold loft are lower than its insulation
+    read('l_cold_br', 'roof');
+    app.chooseStuds(panel.detail, 'roof', name('mw44'));
+    const joists = () =>
+      app
+        .plainParts()[0]
+        .design.layers.filter(l => l.id === 'mw44')
+        .map(l => [l.d, !!l.bridged]);
+    assert.deepEqual(joists(), [[170, false], [100, true]]); // prettier-ignore
+    app.changeStuds(panel.detail, 'roof', 'depth', '400');
+    assert.deepEqual(joists(), [[270, true]]);
+    app.changeStuds(panel.detail, 'roof', 'depth', '150');
+    app.changeStuds(panel.detail, 'roof', 'share', '8');
+    assert.deepEqual([joists()[1], app.plainParts()[0].design.frameShare], [[150, true], 0.08]);
+    read('w_tf_brick', 'wall');
     // the coldest surface of the detail is followed too
     panel.result = { factor: 0.618 };
     assert.equal(app.plainParts()[0].design.conditions.weakSpot, 0.61);

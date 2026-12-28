@@ -44,6 +44,7 @@ function panelFacts(result) {
   return [
     ...(loose ? [['ψ', `Not known: at the ${loose} an element reaches the corner of the drawing, so it has no U-value. Draw air on both of its sides, or switch that side off`]] : []), // prettier-ignore
     ['Taken off as plain area', flanks.map(f => `${SIDE_NAMES[f.side]}: ${formatNumber(f.length, 2)} m on the room side, U = ${formatNumber(f.U, 2)}`).join('<br>') || 'Nothing'], // prettier-ignore
+    ...spreadFacts(),
     ...(gaps.length ? [['Closed gaps', `${gaps.map(([w, h]) => `${w} × ${h} mm`).join(', ')}, taken as still air`]] : []), // prettier-ignore
     ['Factor needed for this climate and room', `${formatNumber(climate.needed, 2)}, or ${formatNumber(climate.neededHigh, 2)} with high moisture`], // prettier-ignore
     ['Factor as in BR 497, for comparison with 0.75', formatNumber(factorUsual, 2)],
@@ -84,6 +85,7 @@ function panelSettings() {
   ${leftOut.length ? `<h3>Left out, because their type names no material</h3>${leftOut.slice(0, 12).map(({ typeName, count }, n) => (typeName ? field(`panel-type-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-type-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${drawnMaterialOptions('', typeOptions)}</select>`) : `<p class="note">${shapeCount(count)} without a type</p>`)).join('')}` : ''}
   ${panel.layout ? `<h3>Sides where walls, roofs or floors go on</h3>
   <div class="views">${Object.entries(SIDE_NAMES).map(([side, name]) => button(name, 'panelCut', { value: side, pressed: !!cuts[side] })).join('')}</div>` : ''}
+  ${panel.layout ? panelStuds() : ''}
   <h3>The drawing is seen</h3>
   <div class="views">${button('From the side', 'panelPlan', { value: 'section', pressed: !detail.plan })}${button('From above', 'panelPlan', { value: 'plan', pressed: detail.plan })}</div>
   <h3>Place and room</h3>

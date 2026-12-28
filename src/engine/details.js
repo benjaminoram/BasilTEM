@@ -57,7 +57,7 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [] }) {
     lineOf = [0, 1].map(axis => commonLines(inMetres.flat().map(point => point[axis]))),
     shapes = drawn.map(({ name, k, cat }, n) => ({
       points: inMetres[n].map(point => point.map((v, axis) => lineOf[axis](v))),
-      part: k > 0 ? solid(name, k, cat) : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
+      part: k > 0 ? { ...solid(name, k, cat), shape: n } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
     })),
     corners = shapes.flatMap(s => s.points),
     box = Object.fromEntries(['p', 'q'].map((axis, a) => [axis, [Math.min(...corners.map(c => c[a])), Math.max(...corners.map(c => c[a]))]])), // prettier-ignore
@@ -149,7 +149,7 @@ function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCu
 }
 // The layers of a plain element. outwards: its cells from the room surface to the edge of the drawing. count: how many of them
 // belong to the element itself. A skin in front of a ventilated cavity does not count for the heat flow, but keeps the rain off,
-// so it is told here with the cavity. Returns [{ name, k, cat, d in mm, ventilated }] from outside to the room
+// so it is told here with the cavity. Returns [{ name, k, cat, d in mm, ventilated, shapes: numbers of the drawn ones }] from outside to the room
 function layersOf(outwards, count, cells, thicknessOf) {
   const isSolid = cell => cells[cell].k > 0,
     end = (from, belongs) => {
@@ -162,11 +162,12 @@ function layersOf(outwards, count, cells, thicknessOf) {
     hasSkin = front > behind && cavity <= WIDEST_GAP && cells[outwards[front]]?.air === 0,
     layers = [];
   outwards.slice(0, hasSkin ? front : count).forEach((cell, n) => {
-    const { name = null, k = null, cat = null } = n >= count && n < behind ? {} : cells[cell],
+    const { name = null, k = null, cat = null, shape = null } = n >= count && n < behind ? {} : cells[cell],
       last = layers.at(-1),
       d = thicknessOf(cell) * MM;
     if (last && last.name === name && last.k === k) last.d += d;
-    else layers.push({ name, k, cat, d, ventilated: name === null });
+    else layers.push({ name, k, cat, d, ventilated: name === null, shapes: [] });
+    if (shape !== null && !layers.at(-1).shapes.includes(shape)) layers.at(-1).shapes.push(shape);
   });
   return layers.reverse();
 }

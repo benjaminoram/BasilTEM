@@ -1031,6 +1031,15 @@ const CHECKS = {
     await frame.selectOption('#panel-matched-0', '');
     await frame.waitForSelector('text=have changed since this check', { state: 'detached' });
     assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
+    // studs need insulation, and add heat loss
+    await frame.selectOption('#panel-matched-0', 'mw35');
+    await frame.selectOption('#panel-studs-wall', { index: 1 });
+    await frame.click('details[data-kept=more] summary');
+    await frame.waitForSelector('text=Spread evenly through Mineral wool');
+    await frame.fill('#panel-stud-wall-spacing', '400');
+    await frame.press('#panel-stud-wall-spacing', 'Tab');
+    await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.spacing === 400);
+    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
     await frame.press('body', 'Control+z');
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     await screenshot(page, 'panel');

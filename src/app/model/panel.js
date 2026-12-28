@@ -2,11 +2,12 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, climate, room, materials, roof, membranes }
+//   { plan, cuts, airs, climate, room, materials, roof, membranes, studs }
 //   plan, cuts, airs   see engine/details.js
 //   climate, room      as in the conditions of a design
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
 //   roof, membranes    for the moisture check, see panel-moisture.js
+//   studs              what crosses the insulation, see panel-studs.js
 // Nothing is stored in this browser.
 const MAX_AIRS = 60,
   MAX_CHOSEN_TYPES = 200,
@@ -40,7 +41,7 @@ const panel = {
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials, roof, membranes } = own,
+    { cuts, airs, materials, roof, membranes, studs } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   return {
@@ -55,6 +56,7 @@ function cleanDetail(data) {
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
+    studs: cleanStuds(studs),
   };
 }
 // The design that stands for the place and room of a detail
@@ -126,7 +128,7 @@ function readDetailForPanel(drawing) {
   panel.layout = HX.detailLayout(input);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];
-  else panel.input = input;
+  else panel.input = { ...input, shapes: shapesWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
   full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on.' }, // prettier-ignore

@@ -2124,6 +2124,14 @@ button.entry-name[aria-current] {
   padding: 8px 0;
   font-weight: 600;
 }
+#panel .sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+#panel .sizes .f:first-child {
+  grid-column: 1 / -1;
+}
 #panel .part + .part {
   margin-top: 10px;
   padding-top: 10px;

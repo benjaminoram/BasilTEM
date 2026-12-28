@@ -90,7 +90,10 @@ const moistureStops = new Set();
 function stopMoisture() {
   moistureStops.forEach(stop => stop());
   moistureStops.clear();
-  if (panel.moisture?.running) panel.moisture = null;
+  if (!panel.moisture?.running) return;
+  const { key, parts } = panel.moisture;
+  parts?.forEach(([worst]) => worst.studs && (worst.studs = 'failed'));
+  panel.moisture = parts ? { key, parts, running: false, error: null } : null;
 }
 async function checkMoisture() {
   stopMoisture();
@@ -98,7 +101,9 @@ async function checkMoisture() {
     before = panel.moisture,
     run = { key: before?.key, parts: before?.parts, running: true, error: null },
     isLatest = () => panel.moisture === run,
-    cases = parts.flatMap(({ design }, part) => casesOf(design).map(c => ({ ...c, part })));
+    cases = parts.flatMap(({ design }, part) => casesOf(design).map(c => ({ ...c, part, of: partKey(parts[part]) }))),
+    start = (kind, input, report) => runJob(kind, [input], report, stop => moistureStops.add(stop)),
+    say = text => isLatest() && $('panel-progress') && ($('panel-progress').textContent = text);
   panel.moisture = run;
   drawPanel();
   try {
@@ -107,19 +112,38 @@ async function checkMoisture() {
       async (c, report) => {
         if (!isLatest()) return;
         const input = engineInput(c.design, null),
-          [result] = await runJob('side', [input], report, stop => moistureStops.add(stop));
+          [result] = await start('side', input, report);
         c.analysis = analysisOf(c.design, input, result);
       },
-      share => isLatest() && $('panel-progress') && ($('panel-progress').textContent = `Simulating${ofCases(cases)}, ${percent(share)}`), // prettier-ignore
+      share => say(`Simulating${ofCases(cases)}, ${percent(share)}`),
     );
     if (!isLatest()) return;
     Object.assign(run, {
       key: moistureKey(parts),
       parts: parts.map((_, n) => byRisk(cases.filter(c => c.part === n))),
     });
+    // a section across a stud takes twenty times as long, so only the worst condition of each part gets one
+    const framed = run.parts.map(([worst]) => worst).filter(c => c.analysis.input.studs);
+    framed.forEach(c => (c.studs = 'running'));
+    if (framed.length) drawPanel();
+    await forEachCase(
+      framed,
+      async (c, report) => {
+        if (!isLatest()) return;
+        const { input, result } = c.analysis,
+          [studs] = await start('side studs', { ...input, years: result.years }, report);
+        if (!isLatest()) return;
+        addStuds(c, studs);
+        c.studs = null;
+        drawPanel();
+      },
+      share => say(`Checking along the studs or joists, ${percent(share)}`),
+    );
+    if (!isLatest()) return;
   } catch (error) {
     if (!isLatest()) return;
     run.error = error.message;
+    for (const c of cases) if (c.studs === 'running') c.studs = 'failed';
   }
   run.running = false;
   moistureStops.clear();
@@ -165,6 +189,8 @@ function changeInPanel({ dataset: { panel: what, type }, value }) {
       if (value) membranes[type] = value;
       else delete membranes[type];
     });
+  if (what === 'studs') return changeDetail(detail => chooseStuds(detail, type, value));
+  if (what === 'stud') return changeDetail(detail => changeStuds(detail, ...type.split('|'), value));
   if (what === 'roof') return changeMoisture(detail => (detail.roof = value || null));
   if (what !== 'material') return changeDetail(detail => (detail[what] = value));
   const material = materialForShape(value);

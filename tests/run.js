@@ -1,6 +1,8 @@
-// Runs all tests, the quick ones side by side. Ends with an error code if any fails.
+// Runs all tests, the quick ones side by side. Ends with an error code if any fails. If all pass, deploy/pass.js remembers it
+// for these files, and deploy/publish.js asks for that.
 const { spawn } = require('child_process');
 const path = require('path');
+const { filesKey, recordPass } = require('../deploy/pass.js');
 
 const run = name =>
   new Promise(resolve => {
@@ -16,8 +18,12 @@ const run = name =>
     });
   });
 (async () => {
+  const key = filesKey();
   await Promise.all(['engine', 'model', 'studs', 'junctions'].map(run));
   await run('constructions');
   await Promise.all(['regressions', 'ui'].map(run));
-  console.log(process.exitCode ? 'Some tests FAILED' : 'All tests passed');
+  if (process.exitCode) return console.log('Some tests FAILED');
+  console.log('All tests passed');
+  if (key === filesKey()) recordPass(key);
+  else console.log('Files changed during the tests, so the pass is not recorded');
 })();

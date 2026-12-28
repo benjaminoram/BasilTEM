@@ -52,6 +52,7 @@ The app is `index.html`, which `build.sh` joins from `src/`. Edit `src/`, never 
 | `src/weather.js` | Weather background of the header and navigation. A tap on Basil pauses it |
 | `VERSION` | Release number, date and checksum of `src/`. `build.sh` writes it |
 | `icons/`, `manifest.webmanifest` | Browser tab and home screen icons |
+| `deploy/` | Publishing: `publish.js`, the check of the live site (`live.js`) and the record of the files that passed all tests (`pass.js`) |
 | `tools/` | Scripts that built the climate data. Kept for reference |
 
 `parts.txt` in `src/engine/` and `src/app/` lists the files to join, in order. Add a new file there.
@@ -61,7 +62,7 @@ To add a setting, describe it once in `settings.js`, use it in `engineInput()` i
 ```sh
 ./build.sh
 npm run lint                  # names, unused code and format. npm run format tidies the format
-npm test                      # everything below, in one to two minutes
+npm test                      # everything below, in about five minutes on four cores
 node tests/engine.js          # the engine against the standard's benchmark and published figures
 node tests/studs.js          # the section across a stud against the 1D result, a steady 2D solver and published U-values
 node tests/junctions.js       # junctions against BS EN ISO 10211 and an exact solution, and every type with many walls
@@ -71,11 +72,18 @@ node tests/regressions.js     # one browser check for each fault fixed so far
 node tests/ui.js              # every page and the main tasks in a browser
 ```
 
-Every test ends with an error code if a check fails. Most take part of a check's name to run only that one. If a change is meant to alter the results, run `node tests/constructions.js --update` and look at what changed in `tests/data/constructions.json` before you commit it.
+Every test ends with an error code if a check fails. Most take part of a check's name to run only that one. Browser checks start with one condition instead of eight, unless they ask for all. If a change is meant to alter the results, run `node tests/constructions.js --update` and look at what changed in `tests/data/constructions.json` before you commit it.
 
 ## Publishing
 
-GitHub Pages serves the `main` branch from the root folder, so each push to `main` updates the site.
+GitHub Pages serves the `main` branch from the root folder, so each push to `main` updates the site. Publish a commit with:
+
+```sh
+npm run release               # checks, tests, push to main, check of the live site
+npm run release -- --check    # the same without the push
+```
+
+It stops if anything is not committed, commits of `main` are missing, the build does not match `src/`, the version is not new, or a test fails. When `npm test` has already passed on exactly these files, it does not run again. In Claude Code, `/deploy` goes through all the steps.
 
 The version label at the top right goes up by one, with the day's date, whenever `src/` has changed since the last commit. Run `build.sh` before each commit and commit `VERSION` with it.
 

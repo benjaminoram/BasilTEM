@@ -6,7 +6,8 @@
     "build": "./build.sh",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "node tests/run.js"
+    "test": "node tests/run.js",
+    "release": "node deploy/publish.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

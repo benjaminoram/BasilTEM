@@ -60,7 +60,7 @@ module.exports = [
   configFor('src/data.js', partsOf('app'), []),
   configFor('src/weather.js', partsOf('app'), []),
   {
-    files: ['tests/*.js', 'eslint.config.js'],
+    files: ['tests/*.js', 'deploy/*.js', 'eslint.config.js'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser, SKY: 'readonly' } },
     rules: { ...js.configs.recommended.rules },
   },

@@ -11,8 +11,8 @@ const DEVICES = { desktop: DESKTOP, phone: PHONE };
 const VERSION = fs.readFileSync(path.join(__dirname, '../VERSION'), 'utf8').split(' ')[0];
 
 const isOpen = page => page.evaluate(() => !document.querySelector('#welcome').hidden);
-async function openWithoutWelcome(open, device) {
-  const page = await open(DEVICES[device]);
+async function openWithoutWelcome(open, device, options) {
+  const page = await open({ ...DEVICES[device], ...options });
   if (await isOpen(page)) await page.click('text=Look around first');
   return page;
 }
@@ -41,7 +41,6 @@ async function roundTrip(page) {
   return current(page);
 }
 
-// Checks along the studs take long, so those with many recalculations test one condition
 async function onlyOneCondition(page) {
   await show(page, 'conditions');
   await page.selectOption('#directions', 'one');
@@ -296,7 +295,6 @@ async function chimneyStack(open, device) {
 // A preset with steel studs, other studs, saving, and the guided setup
 async function studs(open, device) {
   const page = await openWithoutWelcome(open, device);
-  await onlyOneCondition(page);
   await show(page, 'library');
   await press(page, 'useConstruction', 'w_iwi_mwn');
   await page.waitForSelector('#palette-result >> text=so far', { timeout: 30000 }); // the plain area comes first
@@ -386,7 +384,7 @@ const figuresOf = (page, name) =>
     return Object.fromEntries([...row.querySelectorAll('td.n')].map(td => [td.dataset.label, td.textContent]));
   }, name);
 async function compareMaterials(open, device) {
-  const page = await openWithoutWelcome(open, device);
+  const page = await openWithoutWelcome(open, device, { allConditions: true });
   await show(page, 'build');
   await page.click('.ops [data-action=pickMaterial][data-value="3"]');
   await press(page, 'compareFrom', '3');
@@ -433,7 +431,6 @@ async function compareMaterials(open, device) {
 // The check along the studs follows the plain area
 async function compareStuds(open, device) {
   const page = await openWithoutWelcome(open, device);
-  await onlyOneCondition(page);
   await show(page, 'library');
   await press(page, 'useConstruction', 'w_iwi_mwn');
   await show(page, 'compare');
@@ -618,7 +615,7 @@ async function palettes(open, device) {
 
 // The conditions tested, and the graphs of the twelve months
 async function monthsAndCases(open, device) {
-  const page = await openWithoutWelcome(open, device),
+  const page = await openWithoutWelcome(open, device, { allConditions: true }),
     cases = page.locator('[data-action=chooseCase]'),
     rings = () => page.locator('#months .condenses').count(),
     pressed = () => page.locator('[data-action=chooseCase][aria-pressed=true]').getAttribute('data-value');
@@ -667,7 +664,7 @@ const CHECKS = {
     await monthsAndCases(open, 'phone');
   },
   async 'studs are checked in every condition'(open) {
-    const page = await openWithoutWelcome(open, 'desktop');
+    const page = await openWithoutWelcome(open, 'desktop', { allConditions: true });
     await show(page, 'library');
     await press(page, 'useConstruction', 'w_tf80');
     const waiting = () => page.locator('[data-action=chooseCase]', { hasText: '…' }).count();
@@ -680,8 +677,6 @@ const CHECKS = {
   },
   async 'the months show the line with the higher risk and say why'(open) {
     const page = await openWithoutWelcome(open, 'phone');
-    await show(page, 'conditions');
-    await page.selectOption('#directions', 'one');
     await show(page, 'library');
     await press(page, 'useConstruction', 'w_cont_mw');
     await page.waitForSelector('text=for now', { timeout: 60000 });
@@ -717,7 +712,7 @@ const CHECKS = {
     assert.ok(await page.isVisible('#palette-result'));
   },
   async 'every page on a desktop'(open) {
-    const page = await open();
+    const page = await open({ ...DESKTOP, allConditions: true });
     for (const name of PAGES) {
       await show(page, name);
       await page.waitForTimeout(150);
@@ -726,7 +721,7 @@ const CHECKS = {
     }
   },
   async 'every page on a phone'(open) {
-    const page = await open(PHONE);
+    const page = await open({ ...PHONE, allConditions: true });
     for (const name of PAGES) {
       await show(page, name);
       await page.waitForTimeout(150);
@@ -854,7 +849,7 @@ const CHECKS = {
     assert.deepEqual(await current(page), before);
   },
   async 'what version 8 stored in the browser is kept'(open) {
-    const page = await open(),
+    const page = await open({ ...DESKTOP, allConditions: true }),
       record = require('./data/version-1.json');
     await page.evaluate(saved => {
       localStorage.clear();

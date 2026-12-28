@@ -47,13 +47,14 @@ const recordOf = ({ design, result }, app) => ({
   result,
   layers: design.layers.map(layer => layerSummary(layer, design)),
 });
-const setRecordOf = ({ id, name, buildUps }, app) => ({
+const setRecordOf = ({ id, name, buildUps, junctions }, app) => ({
   schema: SET_SCHEMA,
   id,
   name,
   saved: new Date().toISOString(),
   app,
   buildUps: buildUps.map(buildUp => recordOf(buildUp, app)),
+  junctions: (junctions ?? []).map(junctionRecord),
 });
 // Puts records of sets in the saved list, in place of any with the same id. False if the browser refuses.
 function saveSets(records) {
@@ -123,6 +124,7 @@ function cleanSet(data) {
     ...(/^[\w-]{4,40}$/.test(data.id) ? { id: data.id } : {}),
     current: Math.trunc(toNumber(data.current, 0, 0, buildUps.length - 1)),
     unsaved: !!data.unsaved,
+    junctions: cleanJunctions(data.junctions),
   };
 }
 // Saves every set in the text and returns them. Analyses outside a set are put together in a new one.

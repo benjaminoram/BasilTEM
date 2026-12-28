@@ -49,6 +49,11 @@ const PICKER_LISTS = {
       return bracketEntry(query) + cardGroups(found, m => m.cat, materialCard);
     },
   },
+  junction: {
+    title: () => 'Add a junction',
+    placeholder: 'window, eaves, corner',
+    list: query => junctionCards(query),
+  },
   // several materials for the comparison, those like the current one first
   option: {
     title: () => 'Choose materials to compare',
@@ -74,7 +79,7 @@ function drawPicker() {
   const { kind, query, layer, chosen } = state.picker,
     { design } = state,
     { title, placeholder, constructions } = PICKER_LISTS[kind],
-    own = kind !== 'construction' ? button('Add your own material', 'newMaterial', { link: true }) : '',
+    own = ['material', 'option'].includes(kind) ? button('Add your own material', 'newMaterial', { link: true }) : '',
     swap = layer != null && design.layers.length > 1 ? otherLayers(design, layer) : '',
     add = chosen ? `<div class="bot">${button(chosen.length ? `Add ${chosen.length} to the comparison` : 'Tap the materials to compare', 'addPicked', { primary: true, disabled: !chosen.length })}</div>` : ''; // prettier-ignore
   $('picker').innerHTML = `${dialogTop(title(), closePickerButton())}

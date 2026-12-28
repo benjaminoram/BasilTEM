@@ -6,7 +6,7 @@ const path = require('path');
 const browser = require('./browser.js');
 const { DESKTOP, PHONE, stored, current, show, press, openPalette, showDays, type, settled, screenshot } = browser;
 
-const PAGES = ['results', 'build', 'compare', 'conditions', 'library', 'saved', 'report'];
+const PAGES = ['results', 'build', 'compare', 'junctions', 'conditions', 'library', 'saved', 'report'];
 const DEVICES = { desktop: DESKTOP, phone: PHONE };
 const VERSION = fs.readFileSync(path.join(__dirname, '../VERSION'), 'utf8').split(' ')[0];
 
@@ -46,6 +46,62 @@ async function onlyOneCondition(page) {
   await show(page, 'conditions');
   await page.selectOption('#directions', 'one');
   await page.selectOption('#moistureLoads', 'normal');
+}
+
+// The usual junctions, one more, a changed detail with undo, saving, the hourly check and the report
+async function junctions(open, device) {
+  const page = await openWithoutWelcome(open, device),
+    calculated = () =>
+      page.waitForFunction(() => {
+        const list = document.querySelector('#junction-list');
+        return list?.querySelector('.ic') && !list.querySelector('.ic.none');
+      }),
+    psi = () => page.innerText('#junction-result .kpi b >> nth=0');
+  await show(page, 'junctions');
+  await assertFits(page, 'empty junctions page');
+  await press(page, 'addUsualJunctions');
+  await calculated();
+  await page.waitForSelector('#junction-map canvas');
+  assert.equal(await page.locator('[data-action=showJunction]').count(), 9);
+  await assertFits(page, 'junctions page');
+  await screenshot(page, `junctions-${device}`);
+
+  await press(page, 'pickJunction');
+  await page.fill('#picker-search', 'parapet');
+  await screenshot(page, `junctions-picker-${device}`);
+  await press(page, 'addJunction', 'parapet');
+  await calculated();
+  assert.equal(await page.locator('[data-action=showJunction]').count(), 10);
+
+  await press(page, 'showJunction', '0');
+  await page.waitForSelector('#junction-map canvas');
+  const before = await psi();
+  await page.selectOption('#junction-lintel', 'steel');
+  await calculated();
+  assert.notEqual(await psi(), before);
+  await page.click('#undo');
+  await calculated();
+  assert.equal(await psi(), before);
+  await type(page, '#junction-length', '10');
+  await calculated();
+  assert.match(await page.innerText('#junction-list'), /W\/K/);
+  await press(page, 'showJunctionView', 'materials');
+  await page.waitForSelector('#junction-map canvas');
+  await assertFits(page, 'materials of a junction');
+
+  await page.click('#save');
+  const [record] = await stored(page, 'sets');
+  assert.equal(record.junctions.length, 10);
+  assert.equal(record.junctions[0].length, 10);
+
+  await show(page, 'report');
+  await page.waitForFunction(() => /parapet/i.test(document.querySelector('#report-junctions').innerText));
+  await assertFits(page, 'report with junctions');
+  await show(page, 'junctions');
+  await press(page, 'checkJunctionMould');
+  await settled(page);
+  const { conditions } = await current(page);
+  assert.ok(conditions.weakSpot > 0.5 && conditions.weakSpot < 1, `weak spot ${conditions.weakSpot}`);
 }
 
 // A preset with brackets, an own value, saving and the guided setup
@@ -786,6 +842,8 @@ const CHECKS = {
   'wind posts on a phone': open => windPosts(open, 'phone'),
   'a chimney stack on a desktop': open => chimneyStack(open, 'desktop'),
   'a chimney stack on a phone': open => chimneyStack(open, 'phone'),
+  'junctions on a desktop': open => junctions(open, 'desktop'),
+  'junctions on a phone': open => junctions(open, 'phone'),
   'studs on a desktop': open => studs(open, 'desktop'),
   'studs on a phone': open => studs(open, 'phone'),
   'compare materials on a desktop': open => compareMaterials(open, 'desktop'),

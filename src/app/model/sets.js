@@ -1,7 +1,8 @@
 // ---------- the open set of build-ups ----------
-// { id, name, current, unsaved, buildUps }. Such as all the walls of one building.
+// { id, name, current, unsaved, buildUps, junctions }. Such as all the walls of one building.
 //   buildUps   list of { design, result }. result: main figures of its last calculation, or null
 //   current    position of the build-up that every page shows
+//   junctions  where the build-ups meet windows and each other, see junctions.js
 //   unsaved    the set has changed since it was saved or opened
 const UNTITLED_SET = 'Untitled set',
   MAX_SET_NAME = 80,
@@ -14,6 +15,7 @@ const setOf = (buildUps, name) => ({
   current: 0,
   unsaved: false,
   buildUps,
+  junctions: [],
 });
 const newSet = (design, name) => setOf([{ design, result: null }], name);
 // True for the example that a new user sees, until something is changed or saved

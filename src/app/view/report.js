@@ -166,7 +166,8 @@ function reportBody(analysis, cases) {
     ['Position', 'Mould class', '#Highest index', '#Final year', '#Peak humidity'],
     result.positions.map(p => positionRow(p, design)),
   )}
-  <p class="note">“Information only” marks bonded mineral layers and the back of the outer skin, where mould has no air space or food and does not affect the room.</p>`;
+  <p class="note">“Information only” marks bonded mineral layers and the back of the outer skin, where mould has no air space or food and does not affect the room.</p>
+  <div id="report-junctions">${junctionReport()}</div>`;
 }
 
 // [clause, subject, how the app treats it]
@@ -243,7 +244,7 @@ function reportPage() {
     <section class="rep">${heading('How it follows BS EN 15026:2023')}<table>${clauses.join('')}</table></section>
     <section class="rep">
       ${heading('Limits of this tool')}
-      <p>It works in one dimension through the plain area of a wall, roof or floor, and in two dimensions across studs, rafters and joists. Those are taken as tightly insulated, with no gaps beside them. Joist ends, sole plates, mortar joints, corners and leaks around windows need a separate 2D or 3D study. The weak-spot check uses a temperature factor that you choose.</p>
+      <p>It works in one dimension through the plain area of a wall, roof or floor, and in two dimensions across studs, rafters and joists. Those are taken as tightly insulated, with no gaps beside them. The Junctions page adds steady heat flow through typical corners, openings, floor and roof edges. Joist ends, mortar joints, leaks around windows and corners in three dimensions need a separate study. The weak-spot check uses a temperature factor that you choose, or that of a junction.</p>
       <p style="margin-top:10px">Mould is judged with the VTT model and its four sensitivity classes (Ojanen and others, 2010), with an index of 3 as the usual limit. BS EN 15026 itself sets no pass marks. Timber is judged at 20% for solid wood and 18% for panels, and against a decay curve falling from 95% humidity at 0 °C to 86% at 30 °C.</p>
       <p style="margin-top:10px">Results depend on the material data and weather used. For warranty, building control or health decisions, have a qualified person review the inputs against the full standard.</p>
     </section>

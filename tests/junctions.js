@@ -1,0 +1,185 @@
+// Heat loss of junctions against published figures, and the junctions of a set. No page.
+// Usage: node tests/junctions.js [part of a check's name]
+const assert = require('assert');
+const { runChecks } = require('./check.js');
+const app = require('./load.js');
+const { HX, CONSTRUCTIONS, JUNCTION_TYPES, JUNCTION_SETTINGS, state } = app;
+
+state.set = app.newSet(app.newDesign('w_new_full'), 'House');
+const asDrawn = (p, q) => [p, q];
+const solve = (rectangles, ps, qs, filmOf) =>
+  HX.solvePlane({ ps, qs, place: asDrawn, ...HX.paintCells(ps, qs, rectangles) }, filmOf);
+const nearest = (lines, x) => {
+  const i = lines.findIndex(line => Math.abs(line - x) < 1e-7);
+  assert.ok(i >= 0, `no line at ${x}`);
+  return i;
+};
+const even = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+const near = (value, reference, limit, what) =>
+  assert.ok(Math.abs(value - reference) <= limit, `${what}: ${value} instead of ${reference}`);
+
+const usual = (type, wall = 'w_new_full', other = null, options = {}) => ({
+  id: 'test1',
+  type,
+  name: '',
+  wall: 'preset:' + wall,
+  other: other && 'preset:' + other,
+  length: null,
+  options,
+});
+const calculate = (...args) => HX.junction(app.junctionInput(app.junctionContext(usual(...args))));
+const OTHERS = { floor: 'g_slab', susp: 's_beam', loft: 'l_cold_br', pitch: 'r_raft_pir', flat: 'f_warm' };
+// Every type, with each kind of floor or roof that it can have
+const everyJunction = Object.entries(JUNCTION_TYPES).flatMap(([type, { other }]) =>
+  other ? other.map(element => [type, OTHERS[element]]) : [[type, null]],
+);
+
+const CHECKS = {
+  'BS EN ISO 10211 case 1, half a square column'() {
+    const reference = [
+        [9.7, 13.4, 14.7, 15.1],
+        [5.3, 8.6, 10.3, 10.8],
+        [3.2, 5.6, 7.0, 7.5],
+        [2.0, 3.6, 4.7, 5.0],
+        [1.3, 2.3, 3.0, 3.2],
+        [0.7, 1.4, 1.8, 1.9],
+        [0.3, 0.6, 0.8, 0.9],
+      ],
+      ps = [-0.1, ...even(0, 1, 40)],
+      qs = [-0.1, ...even(0, 2, 80), 2.1],
+      { T } = solve(
+        [
+          { p: [-1, 9], q: [-1, 9], part: { air: 0 } },
+          { p: [0, 1], q: [2, 9], part: { air: 1 } },
+          { p: [0, 1], q: [0, 2], part: { k: 1 } },
+        ],
+        ps,
+        qs,
+        () => 1e-7,
+      );
+    reference.forEach((row, r) =>
+      row.forEach((expected, c) => {
+        const node = nearest(ps, (c + 1) / 4) * qs.length + nearest(qs, 2 - (r + 1) / 4);
+        near(20 * T[node], expected, 0.1, `row ${r + 1}, column ${c + 1}`);
+      }),
+    );
+    return '28 of 28 temperatures within 0.1 °C';
+  },
+  'BS EN ISO 10211 case 2, a metal bridge through insulation'() {
+    const lines = anchors => HX.gradedLines(anchors, 0.002, 1.4),
+      ps = lines([0, 0.0015, 0.015, 0.5]),
+      qs = lines([-0.01, 0, 0.006, 0.011, 0.0125, 0.046, 0.0475, 0.0575]),
+      [aluminium, wood] = [{ k: 230 }, { k: 0.12 }],
+      { T, surfaces } = solve(
+        [
+          { p: [0, 1], q: [-1, 1], part: { air: 0 } },
+          { p: [0, 1], q: [0.0475, 1], part: { air: 1 } },
+          { p: [0, 1], q: [0, 0.006], part: { k: 1.15 } },
+          { p: [0, 1], q: [0.006, 0.046], part: { k: 0.029 } },
+          { p: [0, 0.015], q: [0.006, 0.011], part: wood },
+          { p: [0, 0.015], q: [0.011, 0.0125], part: aluminium },
+          { p: [0, 0.0015], q: [0.0125, 0.046], part: aluminium },
+          { p: [0, 1], q: [0.046, 0.0475], part: aluminium },
+        ],
+        ps,
+        qs,
+        ({ air }) => (air ? 0.11 : 0.06),
+      ),
+      flow = 20 * surfaces.filter(s => s.air.air).reduce((sum, s) => sum + s.flow, 0),
+      points = [
+        ['A', 0, 0, 7.1],
+        ['B', 0.5, 0, 0.8],
+        ['C', 0, 0.006, 7.9],
+        ['D', 0.015, 0.006, 6.3],
+        ['E', 0.5, 0.006, 0.8],
+        ['F', 0, 0.011, 16.4],
+        ['G', 0.015, 0.011, 16.3],
+        ['H', 0, 0.0475, 16.8],
+        ['I', 0.5, 0.0475, 18.3],
+      ];
+    near(flow, 9.5, 0.1, 'heat flow');
+    for (const [name, p, q, expected] of points)
+      near(20 * T[nearest(ps, p) * qs.length + nearest(qs, q)], expected, 0.1, name);
+    return `${flow.toFixed(2)} W/m, 9 of 9 temperatures within 0.1 °C`;
+  },
+  // psi / k = -2 J / pi, from a conformal map of a bent strip of one material without surface resistance
+  'a corner of one material at any angle, against the exact solution'() {
+    const input = app.junctionInput(app.junctionContext(usual('corner_out', 'w_solid9'))),
+      [brick] = input.wall.layers,
+      k = 0.001,
+      found = [];
+    input.wall.layers = [{ ...brick, d: 300, m: { ...brick.m, k } }];
+    for (const [angle, exact] of [
+      [60, 0.683],
+      [90, 0.559],
+      [120, 0.411],
+      [135, 0.325],
+    ]) {
+      // prettier-ignore
+      const { psi } = HX.junction({ ...input, options: { ...input.options, angle } });
+      near(psi / k, exact, 0.02, `${angle}°`);
+      found.push(`${angle}° ${(psi / k).toFixed(3)}`);
+    }
+    return found.join(', ');
+  },
+  'every junction of different walls gives a sound result'() {
+    let most = 0;
+    const walls = ['w_new_full', 'w_solid9', 'w_iwi_wf', 'w_ewi_eps', 'w_tf_brick', 'w_lsf', 'w_sip'];
+    for (const wall of walls)
+      for (const [type, other] of everyJunction) {
+        const name = [type, wall, other].join(' '),
+          { psi, psiExternal, factor, factorUsual, plainFactor, change, settled, climate } = calculate(type, wall, other); // prettier-ignore
+        assert.ok([psi, psiExternal, factorUsual, climate.needed].every(Number.isFinite), `${name}: not a number`);
+        assert.ok(psi > -1 && psi < 2, `${name}: psi ${psi}`);
+        assert.ok(factor > 0.1 && factor < 1 && factor <= plainFactor + 0.02, `${name}: factor ${factor}`);
+        assert.ok(settled, `${name}: a finer grid still changes psi by ${change}`);
+        most = Math.max(most, Math.abs(change));
+      }
+    return `${walls.length * everyJunction.length} junctions, a finer grid changes psi by up to ${most.toFixed(4)} W/mK`;
+  },
+  'every wall and roof of the library can form a junction'() {
+    const typeOf = { wall: 'corner_out', floor: 'foot', susp: 'foot', loft: 'eaves', pitch: 'eaves', flat: 'parapet' };
+    let count = 0;
+    for (const { id, element } of CONSTRUCTIONS) {
+      if (!typeOf[element]) continue;
+      const result = element === 'wall' ? calculate('corner_out', id) : calculate(typeOf[element], 'w_new_full', id);
+      assert.ok(Number.isFinite(result.psi) && result.factor > 0 && result.factor < 1, id);
+      count++;
+    }
+    return `${count} constructions`;
+  },
+  'changes to a detail have the effect they should'() {
+    const psi = (...args) => calculate(...args).psi;
+    assert.ok(psi('head', undefined, null, { lintel: 'split' }) < 0.2 * psi('head', undefined, null, { lintel: 'steel' })); // prettier-ignore
+    assert.ok(psi('storey', undefined, null, { floorEdge: 'balcony', floorKind: 'slab' }) > 2 * psi('storey', undefined, null, { floorEdge: 'balcony_break', floorKind: 'slab' })); // prettier-ignore
+    assert.ok(psi('foot', 'w_ewi_eps', 'g_slab', { below: 500 }) < psi('foot', 'w_ewi_eps', 'g_slab', { below: 0 }));
+    assert.ok(psi('jamb', 'w_iwi_wf', null, { lining: 25 }) < psi('jamb', 'w_iwi_wf', null, { lining: 0 }));
+    const [out, inward] = [calculate('corner_out'), calculate('corner_in')];
+    assert.ok(out.psi > 0 && inward.psi < 0 && out.psiExternal < 0 && inward.psiExternal > 0);
+  },
+  'junctions are kept with their set, and faulty ones are repaired'() {
+    app.addJunctions(['head', 'foot']);
+    app.changeJunction('lintel', 'steel');
+    app.changeJunction('length', '12.5');
+    const record = app.setRecordOf(state.set),
+      cleaned = app.cleanSet(JSON.parse(JSON.stringify(record)));
+    assert.deepEqual(cleaned.junctions, state.set.junctions);
+    assert.equal(cleaned.junctions[0].length, 12.5);
+    app.undo();
+    assert.equal(state.set.junctions[0].length, null);
+
+    const [only, ...more] = app.cleanJunctions([
+      null,
+      { type: 'constructor' },
+      { type: 'jamb', id: '<b>', name: ' x '.repeat(200), wall: '"><script>', length: -5, options: { setback: 1e9, frame: 'toString', angle: 'x', other: 1 } }, // prettier-ignore
+    ]);
+    assert.equal(more.length, 0);
+    assert.match(only.id, /^[\w-]+$/);
+    assert.equal(only.wall, '');
+    assert.equal(only.length, 0);
+    assert.deepEqual(only.options, { setback: JUNCTION_SETTINGS.setback.max });
+    assert.ok(app.junctionContext(only).wallDesign, 'no wall takes the place of the missing one');
+    assert.deepEqual(app.cleanJunctions('x'), []);
+  },
+};
+runChecks(CHECKS, process.argv[2]);

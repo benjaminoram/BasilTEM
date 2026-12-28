@@ -138,11 +138,12 @@ function junctionDrawingPart(context) {
     ${button('Open a file', 'chooseDrawing')}
     <input type="file" id="drawing-file" hidden aria-label="Drawing from basilcad">
   </div>
-  ${about?.pasting ? pasteBox() : ''}
+  ${about?.pasted != null ? pasteBox(about.pasted) : ''}
   ${about?.error ? note({ warning: true, title: 'The drawing was not imported', text: escapeHtml(about.error) }) : ''}
   ${about?.reading ? unknownMaterials(about) : ''}</div>`; // prettier-ignore
 }
-const pasteBox = () => `<div class="form">${field('pasted-drawing', 'Paste the drawing here', '<textarea id="pasted-drawing" rows="3" autocomplete="off" spellcheck="false"></textarea>')}</div>
+// The page may be drawn again while it is open, so what is in it is kept in the state
+const pasteBox = text => `<div class="form">${field('pasted-drawing', 'Paste the drawing here', `<textarea id="pasted-drawing" rows="3" autocomplete="off" spellcheck="false">${escapeHtml(text)}</textarea>`)}</div>
   <p style="margin-top:12px">${button('Use the drawing', 'usePastedDrawing', { primary: true })}</p>`; // prettier-ignore
 // Asks what the types stand for that no material goes with
 function unknownMaterials({ reading, choices }) {

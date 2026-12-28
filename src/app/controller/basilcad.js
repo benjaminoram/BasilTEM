@@ -47,21 +47,20 @@ function currentDrawing() {
   });
 }
 // The link is made before it is asked for, because Safari opens a tab only at the very moment of a tap
-let basilcadLink = null; // { json, url }
+let basilcadLink = null; // { json, url }, without url until it is made
 async function prepareLink() {
   if (!fitsDrawing(junctionContext(currentJunction()))) return void (basilcadLink = null);
   const drawing = currentDrawing(),
     json = JSON.stringify(drawing);
   if (basilcadLink?.json === json) return;
-  basilcadLink = null;
-  const url = `${BASILCAD}#junction=${await packForLink(drawing)}`;
-  if (currentJunction()?.id === drawing[NOTES_KEY].junction) basilcadLink = { json, url };
+  const link = (basilcadLink = { json }); // a newer one takes its place if the junction changes meanwhile
+  link.url = `${BASILCAD}#junction=${await packForLink(drawing)}`;
 }
 async function editDrawing() {
-  if (!basilcadLink) await prepareLink();
-  if (basilcadLink.url.length > LONGEST_LINK)
+  const url = basilcadLink?.url ?? `${BASILCAD}#junction=${await packForLink(currentDrawing())}`;
+  if (url.length > LONGEST_LINK)
     return notify('This drawing is too large for a link. Copy it for basilcad instead', 6000);
-  window.open(basilcadLink.url, BASILCAD_TAB);
+  window.open(url, BASILCAD_TAB);
   notify('If basilcad did not open, choose Copy for basilcad', 6000);
 }
 async function copyDrawing() {
@@ -84,7 +83,7 @@ async function pasteDrawing() {
     // no permission: the box below
   }
   if (text.trim().startsWith('{')) return takeDrawing(Promise.resolve(text).then(parseDrawing));
-  state.drawingImport = { junction: currentJunction().id, pasting: true };
+  state.drawingImport = { junction: currentJunction().id, pasted: '' };
   showDrawingPart();
   $('pasted-drawing').focus();
 }

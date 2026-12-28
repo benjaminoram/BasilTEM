@@ -125,6 +125,7 @@ async function junctions(open, device) {
   await press(page, 'pasteDrawing');
   await page.fill('#pasted-drawing', fs.readFileSync(await download.path(), 'utf8'));
   await assertFits(page, 'box to paste a drawing into');
+  await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange'))); // draws the page again
   await press(page, 'usePastedDrawing');
   await page.waitForSelector('[data-action=removeDrawing]');
   await press(page, 'removeDrawing');

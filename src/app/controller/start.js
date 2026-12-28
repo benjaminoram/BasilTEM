@@ -57,6 +57,7 @@ function search(name, query, typing) {
 }
 document.addEventListener('input', ({ target }) => {
   const { search: name, mould } = target.dataset;
+  if (target.id === 'pasted-drawing') state.drawingImport.pasted = target.value;
   if (name) search(name, target.value, target.type === 'search');
   if (mould) {
     state.mouldCalculator[mould] = +target.value;

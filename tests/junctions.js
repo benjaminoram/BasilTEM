@@ -381,5 +381,55 @@ const CHECKS = {
     assert.throws(() => app.putDrawing({ ...read, junction: 'elsewhere' }), /another kind of junction/);
     assert.equal(app.cleanJunctions([{ type: 'head', drawing: { shapes: [{ k: -1, points: [0, 0, 1, 0, 1, 1] }, { k: 1, points: ['x'] }, null] } }])[0].drawing, null); // prettier-ignore
   },
+  'a detail drawn from scratch gives what the same junction gives'() {
+    for (const wall of ['w_new_full', 'w_cav_block'])
+      for (const [type, other] of [['corner_out'], ['corner_in'], ['eaves', 'f_warm'], ['parapet', 'f_warm']]) {
+        const input = app.junctionInput(app.junctionContext(usual(type, wall, other))),
+          { shapes, air } = HX.junctionShapes(input),
+          detail = { ...input, shapes, plan: type.startsWith('corner'), airs: [] };
+        detail.airs = air.filter(a => a.air).map(({ at }) => ({ at, kind: 'room' }));
+        const found = HX.detail(detail),
+          expected = HX.junction(input);
+        near(found.psi, expected.psi, 0.005, `${wall} ${type}`);
+        near(found.factor, expected.factor, 0.015, `${wall} ${type}, factor`);
+      }
+  },
+  'the panel in basilcad reads junctions and details'() {
+    const { panel } = app,
+      context = app.junctionContext(usual('head')),
+      drawing = throughFile(app.drawingOf(context, page));
+    app.openInPanel({ id: 'a', drawing });
+    app.readForPanel(drawing);
+    assert.ok(panel.junction && !panel.message);
+    near(HX.junction(panel.input).psi, HX.junction(app.junctionInput(context)).psi, 0.0005, 'junction in the panel');
+
+    // a wall with a slab through it, one shape without a material
+    const box = (type, a, b, c, d) => ({ kind: 'rect', type, start: [a, b], end: [c, d] }),
+      types = ['Brick, λ 0.77', 'Wool, λ 0.035', 'Slab, λ 2', 'Shelf'].map(name => ({ name })),
+      own = {
+        ...{ format: 'basil-drawing', version: 10, types, layers: [] },
+        objects: [
+          box('Brick, λ 0.77', 0, -1000, 215, 1000),
+          box('Wool, λ 0.035', 215, -1000, 315, 1000),
+          box('Slab, λ 2', -800, -100, 1500, 100),
+          box('Shelf', 700, 100, 800, 200),
+        ],
+      };
+    app.openInPanel({ id: 'b', drawing: own, detail: { climate: 'nowhere', airs: 'x', cuts: { left: 'yes' } } });
+    app.readForPanel(own);
+    assert.match(panel.message.title, /room/);
+    assert.deepEqual(panel.leftOut, [{ typeName: 'Shelf', count: 1 }]);
+    for (const region of panel.layout.regions.filter(({ at }) => at[0] > 315)) app.setAir(region, 'room');
+    app.readForPanel(own);
+    assert.equal(panel.message, null);
+    const { psi, factor } = HX.detail(panel.input);
+    assert.ok(psi > 0.5 && factor < 0.75, `ψ ${psi}, factor ${factor}`);
+    panel.detail.materials.Shelf = 'sw';
+    app.readForPanel(own);
+    assert.equal(panel.shapes.length, 4);
+    own.objects.push({ kind: 'poly', closed: 1, type: 'Slab, λ 2', points: [0, 0, 100, 50, 0, 80] });
+    app.readForPanel(own);
+    assert.match(panel.message.text, /sloping/);
+  },
 };
 runChecks(CHECKS, process.argv[2]);

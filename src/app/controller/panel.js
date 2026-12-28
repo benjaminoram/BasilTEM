@@ -4,6 +4,7 @@
 //   back   { kind: 'basilwet-panel', ready: true }          this page listens now
 //          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
 //          { kind: 'basilwet-panel', id, material }         { name, fill, note }: a type for the selected shapes
+//          { kind: 'basilwet-panel', id, step }             'undo' or 'redo', from the keyboard
 // Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
 const IN_PANEL = location.hash === '#panel' && parent !== window;
 let holderOrigin = null,
@@ -73,6 +74,7 @@ async function updatePanel() {
 }
 function changeDetail(change) {
   change(panel.detail);
+  panel.first = null; // the comparison is for edits of the drawing
   tellBasilcad({ detail: panel.detail });
   updatePanel();
 }

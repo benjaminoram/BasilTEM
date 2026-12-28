@@ -82,7 +82,7 @@ function readJunctionForPanel(drawing) {
   Object.assign(panel, { junction: context, input });
 }
 function readDetailForPanel(drawing) {
-  const { shapes, sloping } = readShapes(drawing),
+  const { shapes, sloping, walls } = readShapes(drawing),
     { detail } = panel,
     materialOf = ({ typeName, material }) => material ?? materialForShape(detail.materials[typeName]),
     known = shapes.filter(materialOf),
@@ -93,7 +93,7 @@ function readDetailForPanel(drawing) {
   if (!known.length) {
     panel.message = {
       title: 'Which materials are these shapes?',
-      text: 'Draw the section with closed shapes, one for each piece of material. Select a shape and choose its material below.',
+      text: `Draw the section with closed shapes, one for each piece of material. Select a shape and choose its material below.${walls && !shapes.length ? ' Walls have to be converted to polygons first.' : ''}`,
     };
     return;
   }

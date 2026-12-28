@@ -100,7 +100,8 @@ document.addEventListener('keydown', event => {
     isTyping = /INPUT|TEXTAREA/.test(event.target.tagName);
   if (!isUndo || isTyping || state.setup) return;
   event.preventDefault();
-  if (event.shiftKey) redo();
+  if (IN_PANEL) tellBasilcad({ step: event.shiftKey ? 'redo' : 'undo' });
+  else if (event.shiftKey) redo();
   else undo();
 });
 addEventListener('hashchange', () => {

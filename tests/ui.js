@@ -961,5 +961,60 @@ const CHECKS = {
     const still = await open({ ...DESKTOP, reducedMotion: 'reduce' });
     assert.equal(await still.evaluate(() => SKY.on), false);
   },
+  async 'the panel in basilcad calculates each drawing it is sent'(open) {
+    const page = await open(DESKTOP);
+    await show(page, 'junctions');
+    await press(page, 'addUsualJunctions');
+    await settled(page);
+    const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'exportDrawing')]),
+      drawing = JSON.parse(fs.readFileSync(await download.path(), 'utf8')),
+      app = page.url().split('#')[0],
+      holder = app.replace('index.html', 'holder.html');
+    const psi = await page.innerText('#junction-result b');
+    // a page that stands for basilcad
+    await page.route(holder, route =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<body style="margin:0"><iframe src="${app}#panel" style="border:0;width:340px;height:800px"></iframe>
+          <script>window.heard = [];
+          addEventListener('message', ({ data }) => heard.push(data));
+          window.send = message => frames[0].postMessage({ kind: 'basilwet-live', ...message }, '*');</script>`,
+      }),
+    );
+    await page.goto(holder);
+    await page.waitForFunction(() => window.heard.some(m => m.ready));
+    const frame = page.frames()[1],
+      figure = () => frame.innerText('.figures b');
+    await page.evaluate(d => window.send({ id: 'a', drawing: d, selected: 1, theme: 'dark' }), drawing);
+    await frame.waitForSelector('.figures');
+    assert.equal(await figure(), psi);
+    await frame.waitForSelector('#panel-map canvas');
+    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
+    await frame.selectOption('#panel-material', 'xps');
+    await page.waitForFunction(() => window.heard.some(m => m.id === 'a' && /^XPS/.test(m.material?.name)));
+
+    // a drawing of its own: a solid wall, whose room has to be named
+    const wall = { kind: 'rect', type: 'Brick, λ 0.77', start: [0, -1000], end: [215, 1000] },
+      slab = { kind: 'rect', type: 'Slab, λ 2', start: [-600, -100], end: [1000, 100] },
+      own = {
+        format: 'basil-drawing',
+        version: 10,
+        types: [{ name: wall.type }, { name: slab.type }],
+        objects: [wall, slab],
+      };
+    await page.evaluate(d => window.send({ id: 'b', drawing: d, selected: 0, theme: 'light' }), own);
+    await frame.waitForSelector('text=Which side is the room?');
+    for (let n = 0; n < 2; n++) {
+      const right = await frame.$$eval('.air.outdoors', list => list.findIndex(b => parseFloat(b.style.left) > 130));
+      await frame.click(`.air.outdoors >> nth=${right}`);
+      await page.waitForTimeout(300);
+    }
+    await frame.waitForSelector('.figures');
+    assert.ok(+(await figure()) > 0.1);
+    assert.equal(await page.evaluate(() => window.heard.at(-1).detail.airs.length), 2);
+    await frame.press('body', 'Control+z');
+    await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
+    await screenshot(page, 'panel');
+  },
 };
 browser.runBrowserChecks(CHECKS, process.argv[2]);

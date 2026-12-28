@@ -107,6 +107,30 @@ async function junctions(open, device) {
   await page.setInputFiles('#drawing-file', { name: 'x.json', mimeType: '', buffer: Buffer.from('{}') });
   await page.waitForSelector('text=The drawing was not imported');
 
+  // straight to basilcad, and back by a link of the same kind and by pasting
+  const link = await page.evaluate(async () => {
+    const opened = new Promise(done => (window.open = url => done(url)));
+    document.querySelector('[data-action=editDrawing]').click();
+    return opened;
+  });
+  assert.match(link, /^https:\/\/basilcad\.com\/#junction=[\w-]+$/);
+  await page.evaluate(packed => (location.hash = '#drawing=' + packed), link.split('=')[1]);
+  await page.waitForSelector('[data-action=removeDrawing]');
+  await calculated();
+  assert.equal(await psi(), usual);
+  assert.match(page.url(), /#junctions$/);
+  await press(page, 'removeDrawing');
+  await calculated();
+  await page.evaluate(() => (navigator.clipboard.readText = () => Promise.reject(new Error('not allowed'))));
+  await press(page, 'pasteDrawing');
+  await page.fill('#pasted-drawing', fs.readFileSync(await download.path(), 'utf8'));
+  await assertFits(page, 'box to paste a drawing into');
+  await press(page, 'usePastedDrawing');
+  await page.waitForSelector('[data-action=removeDrawing]');
+  await press(page, 'removeDrawing');
+  await calculated();
+  assert.equal(await psi(), usual);
+
   await page.click('#save');
   const [record] = await stored(page, 'sets');
   assert.equal(record.junctions.length, 10);

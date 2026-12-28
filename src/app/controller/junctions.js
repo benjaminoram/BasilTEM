@@ -8,6 +8,7 @@ async function calculateJunctions() {
   const number = ++junctionRun;
   stopJunctionRun();
   if (!JUNCTION_PAGES.includes(state.page) || !currentJunction()) return;
+  if (state.page === 'junctions') prepareLink();
   const chosen = junctionContext(currentJunction()),
     others = junctionsOf(state.set).map(junctionContext),
     variants = state.page === 'junctions' ? fixesOf(chosen).map(fix => fix.context) : [],
@@ -62,29 +63,48 @@ async function unzip(buffer, names) {
 }
 const DRAWING_IN_ZIP = 'drawing.json',
   MOST_BYTES = 30e6;
-async function parseDrawingFile(file) {
-  if (file.size > MOST_BYTES) throw new Error('This file is too large for a junction.');
-  const buffer = await file.arrayBuffer(),
-    isZip = buffer.byteLength > 22 && new DataView(buffer).getUint32(0, true) === 0x04034b50,
-    text = isZip ? (await unzip(buffer, [DRAWING_IN_ZIP]))[DRAWING_IN_ZIP] : new TextDecoder().decode(buffer);
+function parseDrawing(text) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
+    throw new Error('This is not a drawing from basilcad. There, choose Send to BasilWET, or File ▸ Save.');
   }
 }
-async function importDrawing(file) {
-  const asked = currentJunction().id;
+async function readDrawingFile(file) {
+  if (file.size > MOST_BYTES) throw new Error('This file is too large for a junction.');
+  const buffer = await file.arrayBuffer(),
+    isZip = buffer.byteLength > 22 && new DataView(buffer).getUint32(0, true) === 0x04034b50;
+  return parseDrawing(
+    isZip ? (await unzip(buffer, [DRAWING_IN_ZIP]))[DRAWING_IN_ZIP] : new TextDecoder().decode(buffer),
+  );
+}
+// Puts a drawing (or the promise of one) into its junction, or asks for the materials it does not know.
+// sent: it came by itself, from a link or the basilcad tab, and not to the junction on the page.
+// Returns { ok, message } for whoever sent it
+async function takeDrawing(data, { sent } = {}) {
+  const asked = currentJunction()?.id;
   try {
-    const reading = readDrawing(await parseDrawingFile(file));
-    if (currentJunction()?.id !== asked) return;
-    state.junction = junctionForDrawing(reading);
+    const reading = readDrawing(await data);
+    if (!sent && currentJunction()?.id !== asked) return;
+    const index = junctionForDrawing(reading, { sent });
+    if (sent) showPage('junctions');
+    state.junction = index;
     state.drawingImport = { junction: currentJunction().id, reading, choices: {} };
-    if (!reading.unknown.length) return useDrawing();
+    if (!reading.unknown.length) {
+      useDrawing();
+      const { error } = state.drawingImport ?? {};
+      return { ok: !error, message: error ?? '' };
+    }
+    showDrawingPart();
+    return { ok: true, message: 'BasilWET asks which materials some of the shapes are.' };
   } catch (error) {
-    state.drawingImport = { junction: asked, error: error.message };
+    if (sent) notify(error.message, 8000);
+    else {
+      state.drawingImport = { junction: asked, error: error.message };
+      showDrawingPart();
+    }
+    return { ok: false, message: error.message };
   }
-  showDrawingPart();
 }
 function useDrawing() {
   const { junction, reading, choices } = state.drawingImport;
@@ -111,11 +131,12 @@ function chooseDrawnMaterial(index, id) {
 }
 
 const JUNCTION_ACTIONS = {
+  editDrawing,
+  copyDrawing,
+  pasteDrawing,
+  usePastedDrawing: () => takeDrawing(Promise.resolve($('pasted-drawing').value).then(parseDrawing)),
   exportDrawing() {
-    const junction = currentJunction(),
-      title = `${junctionName(junction)}, ${fullTitle(junctionContext(junction).wallDesign)}`,
-      drawing = drawingOf(junctionContext(junction), { title, colourOf: m => (partShades(m)[0].length === 7 ? partShades(m)[0] : '#ffffff'), app: APP_NAME }); // prettier-ignore
-    downloadJson(fileName({ name: junctionName(junction) }, '-basilcad.json'), drawing);
+    downloadJson(fileName({ name: junctionName(currentJunction()) }, '-basilcad.json'), currentDrawing());
     notify('Saved. Now open the file in basilcad', 5000);
   },
   chooseDrawing: () => $('drawing-file').click(),

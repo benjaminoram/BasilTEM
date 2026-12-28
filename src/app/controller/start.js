@@ -26,7 +26,7 @@ function changeAddedInsulation(draft, property, value) {
 document.addEventListener('change', ({ target }) => {
   const { setting, layer, added, value: index } = target.dataset,
     inDialog = state.setup && $('setup').contains(target);
-  if (target.id === 'drawing-file') target.files[0] && importDrawing(target.files[0]);
+  if (target.id === 'drawing-file') target.files[0] && takeDrawing(readDrawingFile(target.files[0]));
   else if (target.dataset.drawn) chooseDrawnMaterial(+target.dataset.drawn, target.value);
   else if (FILE_INPUTS[target.id]) readFile(target, FILE_INPUTS[target.id]);
   else if (added) inSetup(draft => changeAddedInsulation(draft, added, target.value));
@@ -102,6 +102,7 @@ document.addEventListener('keydown', event => {
   else undo();
 });
 addEventListener('hashchange', () => {
+  if (takeLinkedDrawing()) return;
   showPage(location.hash.slice(1));
   scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); // to the top of the page, under the tabs
 });
@@ -151,7 +152,7 @@ function start(kept) {
     isFirstVisit = !isUsed && !store.get('seen', 0);
   state.set = firstSet(kept);
   state.palettes.folded = store.get('folded', {});
-  showPage(location.hash.slice(1));
+  if (!takeLinkedDrawing()) showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {
     store.set('seen', 1);

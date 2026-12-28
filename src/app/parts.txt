@@ -42,5 +42,6 @@ controller/export.js
 controller/palettes.js
 controller/compare.js
 controller/junctions.js
+controller/basilcad.js
 controller/actions.js
 controller/start.js

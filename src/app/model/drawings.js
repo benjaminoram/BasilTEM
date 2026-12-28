@@ -18,8 +18,9 @@ const typeNameOf = ({ name, k }) => (k > 0 ? `${name}, λ ${threeDigits(k)}` : n
 const fitsDrawing = context => !!HX.junctionShapes(junctionInput(context));
 
 // ---------- to basilcad ----------
-// The drawing of a junction. title: its name. colourOf(shape) and app come from the page
-function drawingOf(context, { title, colourOf, app }) {
+// The drawing of a junction. title: its name. colourOf(shape) and app come from the page, and so does its address, to
+// which basilcad sends the drawing back
+function drawingOf(context, { title, colourOf, app, address }) {
   const start = HX.junctionShapes(junctionInput(context)),
     shapes = context.junction.drawing?.shapes ?? start.shapes,
     { window, air } = start,
@@ -41,7 +42,7 @@ function drawingOf(context, { title, colourOf, app }) {
       'Change the shapes inside the red frame. Keep the layers where they meet the frame.',
       'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
       'Use level and upright edges only. Later shapes cover earlier ones.',
-      'Then File ▸ Save, and import that file on the Junctions page of BasilWET.',
+      'Then choose Send to BasilWET, or File ▸ Save and open that file on its Junctions page.',
     ];
   return {
     format: DRAWING_FORMAT,
@@ -78,7 +79,7 @@ function drawingOf(context, { title, colourOf, app }) {
     ].map((object, n) => ({ id: n + 1, ...object })),
     currentLayer: 'Materials',
     sheets: [],
-    [NOTES_KEY]: { junction: context.junction.id, type: context.type },
+    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address },
   };
 }
 const pairs = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
@@ -183,11 +184,13 @@ function readDrawing(data) {
     walls,
   };
 }
-// The junction of the set that a drawing belongs to. The one on the page if the drawing says nothing else
-function junctionForDrawing({ junction: id, type }) {
+// The junction of the set that a drawing belongs to. The one on the page if the drawing says nothing else.
+// sent: the drawing came by itself, so no junction was chosen for it
+function junctionForDrawing({ junction: id, type }, { sent } = {}) {
   const list = junctionsOf(state.set),
     own = list.findIndex(j => j.id === id && j.type === type);
   if (own >= 0) return own;
+  if (sent) throw new Error('The junction of this drawing is not in the set that is open here. Open the set it came from, or copy the drawing in basilcad and paste it at a junction.'); // prettier-ignore
   const shown = list.indexOf(currentJunction());
   if (type && Object.hasOwn(JUNCTION_TYPES, type) && list[shown].type !== type)
     throw new Error(`This drawing is of another kind of junction: ${lowerFirst(JUNCTION_TYPES[type].name)}. Open that junction and import the drawing there.`); // prettier-ignore

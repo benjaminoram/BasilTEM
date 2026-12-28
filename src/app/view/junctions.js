@@ -121,20 +121,29 @@ function junctionDrawingPart(context) {
   return `<div id="junction-drawing"><h3 class="grp">Draw the detail</h3>
   ${drawing ? note({ title: 'This junction uses your drawing from basilcad', text: 'Its other settings are left out. The build-ups still apply beyond the frame of the drawing.' }) : ''}
   <div class="row" style="margin:10px 0">
-    ${button('Edit in basilcad', 'exportDrawing')}
-    ${button(drawing ? 'Import another drawing' : 'Import the drawing', 'chooseDrawing')}
+    ${button('Edit in basilcad', 'editDrawing')}
     ${drawing ? button('Remove the drawing', 'removeDrawing') : ''}
-    <input type="file" id="drawing-file" hidden aria-label="Drawing from basilcad">
   </div>
   <ol class="note" style="margin:0;padding-left:20px">
-    <li>Edit in basilcad saves this detail as a file.</li>
-    <li>In <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a>, start a new drawing, then open the file. It replaces whatever drawing is open.</li>
+    <li>This detail opens in <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a> as a new drawing.</li>
     <li>Change the shapes inside the red frame. The type of a shape is its material.</li>
-    <li>Choose File ▸ Save there, then import that file here.</li>
+    <li>Choose Send to BasilWET there, and the detail changes here.</li>
   </ol>
+  <h3 class="grp">With basilcad on your home screen, or with files</h3>
+  <p class="note">Copy the detail and choose File ▸ BasilWET ▸ Paste junction in basilcad. To come back, choose Send to BasilWET and Copy there, then paste here.</p>
+  <div class="row" style="margin:10px 0">
+    ${button('Copy for basilcad', 'copyDrawing')}
+    ${button('Paste the drawing', 'pasteDrawing')}
+    ${button('Save as a file', 'exportDrawing')}
+    ${button('Open a file', 'chooseDrawing')}
+    <input type="file" id="drawing-file" hidden aria-label="Drawing from basilcad">
+  </div>
+  ${about?.pasting ? pasteBox() : ''}
   ${about?.error ? note({ warning: true, title: 'The drawing was not imported', text: escapeHtml(about.error) }) : ''}
   ${about?.reading ? unknownMaterials(about) : ''}</div>`; // prettier-ignore
 }
+const pasteBox = () => `<div class="form">${field('pasted-drawing', 'Paste the drawing here', '<textarea id="pasted-drawing" rows="3" autocomplete="off" spellcheck="false"></textarea>')}</div>
+  <p style="margin-top:12px">${button('Use the drawing', 'usePastedDrawing', { primary: true })}</p>`; // prettier-ignore
 // Asks what the types stand for that no material goes with
 function unknownMaterials({ reading, choices }) {
   const groups = groupBy(Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0), m => m.cat), // prettier-ignore

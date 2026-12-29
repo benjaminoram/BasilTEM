@@ -115,7 +115,7 @@ function heatTables(result) {
 }
 // The tables of the moisture check. parts: as in moistureOf().checked
 function moistureTables(parts) {
-  const nameOf = part => withoutTags(partName(part) + sidesText(part.sides)),
+  const nameOf = part => withoutTags(partName(part) + sidesText(part.spots)),
     all = parts.flatMap(({ part, cases }) => cases.map(c => ({ c, name: nameOf(part) })));
   return {
     moisture: TABLE(

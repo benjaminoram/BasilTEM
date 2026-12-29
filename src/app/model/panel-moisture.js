@@ -1,7 +1,9 @@
 // ---------- moisture in the plain parts beside a detail ----------
 // The moisture simulation is one-dimensional, so it cannot follow the detail itself. It can follow the plain wall, roof or
 // floor that goes on beyond the drawing, and mould on the coldest surface of the detail, whose temperature factor is known.
-//   part   { sides, kind, design, layers, drawn, origins, name }
+//   part   { sides, kind, design, layers, drawn, origins, name, elements, spots, studs }
+//            elements  numbers of the elements of the drawing that it stands for, and spots where they are, see spotsOf()
+//            studs     of these elements, see panel-studs.js, or null
 //            sheets    membranes that are drawn as lines, see panel-lines.js
 //            origins   for each layer of the design the number of the drawn one, or null
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
@@ -53,12 +55,11 @@ function moistureMaterial({ name, k, cat }) {
 }
 
 // A design with the layers of an element of the drawing
-function designOfElement({ kind, tilt, place, layers: drawn, sheets = {} }, detail) {
+function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
     origins = [], // number of the drawn layer that each of put comes from
-    studs = detail.studs[kind],
     // the room surface has a key of its own
     keyAt = n => (n > 0 ? [kind, drawn[n - 1].name ?? 'cavity', n < drawn.length ? (drawn[n].name ?? 'cavity') : 'room'].join('|') : null), // prettier-ignore
     sheet = (id, key) => ({ id, d: 0, ...(detail.sealed.includes(key) && SEALABLE.includes(id) ? { sealed: 1 } : {}) }),
@@ -109,7 +110,25 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {} }, deta
     origins: [...above.map(() => null), ...origins],
   };
 }
-// The parts that can be checked. Those with the same layers count once
+// The numbers of the elements of the drawing, side by side, and on each side from the left or from the top
+const isBeside = side => side === 'left' || side === 'right';
+function elementsInOrder() {
+  const elements = panel.layout?.elements ?? [],
+    sides = elements.map(({ side }) => side),
+    placeOf = ({ side, place }) =>
+      (place.path?.[0][isBeside(side) ? 1 : 0] ?? place.surface) * (isBeside(side) ? -1 : 1);
+  return [...elements.keys()].sort((a, b) => sides.indexOf(sides[a]) - sides.indexOf(sides[b]) || placeOf(elements[a]) - placeOf(elements[b])); // prettier-ignore
+}
+// Where elements are: [{ side, n, of }], the number n among those of its kind on that side
+function spotsOf(numbers) {
+  const { elements } = panel.layout;
+  return numbers.map(number => {
+    const { side, kind } = elements[number],
+      same = elementsInOrder().filter(n => elements[n].side === side && elements[n].kind === kind);
+    return { side, n: same.indexOf(number) + 1, of: same.length };
+  });
+}
+// The parts that can be checked. Those with the same layers and studs count once
 function plainParts() {
   const { junction, detail, layout, result } = panel,
     parts = [];
@@ -117,28 +136,40 @@ function plainParts() {
     const { wallDesign, otherDesign } = junction;
     for (const design of [wallDesign, otherDesign]) if (design) parts.push({ kind: 'design', sides: [], design: clone(design), layers: [], name: fullTitle(design) }); // prettier-ignore
   } else
-    for (const { side, kind, tilt, layers, sheets, place } of layout?.elements ?? []) {
+    for (const n of elementsInOrder()) {
+      const element = layout.elements[n],
+        { side, kind, tilt, layers, sheets, place } = element,
+        studs = studsOf(element),
+        studsKey = own => JSON.stringify({ ...own, shapes: null });
       const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
         makeUp = (list, own) =>
           JSON.stringify([membranes(own), ...list.map(({ name, k, cat, d }) => [name, k, cat, Math.round(d * 10)])]),
         alike = parts.find(
-          p => p.kind === kind && p.tilt === tilt && makeUp(p.drawn, p.sheets) === makeUp(layers, sheets),
+          p =>
+            p.kind === kind &&
+            p.tilt === tilt &&
+            makeUp(p.drawn, p.sheets) === makeUp(layers, sheets) &&
+            studsKey(p.studs) === studsKey(studs),
         );
       if (alike) {
         alike.sides.push(side);
+        alike.elements.push(n);
         alike.sheets = Object.fromEntries(Object.entries(sheets).map(([n, { id, ids }]) => [n, { id, ids: [...new Set([...alike.sheets[n].ids, ...ids])] }])); // prettier-ignore
         alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
       } else
         parts.push({
-          ...designOfElement({ kind, tilt, layers, sheets, place }, detail),
+          ...designOfElement({ kind, tilt, layers, sheets, place, studs }, detail),
           kind,
           tilt,
           out: place.out ?? (place.across ? [0, 1] : [1, 0]),
           sides: [side],
+          elements: [n],
+          studs,
           drawn: layers,
           sheets,
         });
     }
+  for (const part of parts) part.spots = part.elements ? spotsOf(part.elements) : [];
   for (const { design } of parts) {
     design.id = 'panel';
     // as “Use as weak spot” on the Junctions page does
@@ -147,5 +178,9 @@ function plainParts() {
   return parts;
 }
 // Tells one part from the others, also after its layers have changed
-const partKey = ({ kind, sides, name }) => [kind, name, ...sides].join('|');
+const partKey = ({ kind, spots, name }) => [kind, name, ...spots.map(({ side, n }) => (isWholeSide(spots, side) ? side : side + n))].join('|'); // prettier-ignore
+const isWholeSide = (spots, side) => {
+  const own = spots.filter(spot => spot.side === side);
+  return own.length === own[0].of;
+};
 const moistureKey = parts => JSON.stringify(parts.map(({ design }) => design));

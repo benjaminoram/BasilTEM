@@ -6,7 +6,7 @@ function panelBuildUp(parts) {
   if (picking?.kind === 'material') return materialPicker();
   if (picking?.kind === 'membrane') return membranePicker();
   if (picking?.kind === 'line') return linePicker();
-  if (picking?.kind === 'studs') return backRow('Studs and joists') + panelStuds(parts);
+  if (picking?.kind === 'studs') return backRow('Studs and joists') + panelStuds(picking.elements);
   if (!pieces.length) return panel.drawing ? '' : '<p class="waiting">Waiting for the drawing…</p>';
   const elsewhere = piecesElsewhere(parts),
     needed = elsewhere.filter(({ piece }) => !materialNameOf(piece)),
@@ -61,11 +61,11 @@ function otherRow({ typeName, piece, ids }) {
   });
 }
 function partList(part, n) {
-  const { kind, sides, drawn, layers, element, needsSheet, sheets } = part,
+  const { kind, sides, spots, drawn, layers, element, needsSheet, sheets, studs } = part,
     { membranes, roof } = panel.detail,
     isAdding = panel.picking?.kind === 'joint',
-    studs = panel.detail.studs[kind],
-    U = panel.result?.flanks?.find(({ side }) => side === sides[0])?.U,
+    flank = panel.result?.flanks?.[part.elements[0]], // they come in the order of the elements
+    U = flank?.side === sides[0] && flank.kind === kind ? flank.U : null,
     isFloor = kind === 'floor', // with the room at the top
     ends = isFloor ? ['Room', 'Outside'] : ['Outside', 'Room'],
     groups = [], // { rows, crossed }: a layer, or a membrane with what belongs under it
@@ -120,15 +120,15 @@ function partList(part, n) {
   const share = (part, side) => `calc(var(--row) * ${((part?.[side] ?? 0) / (part?.d || 1)).toFixed(2)})`,
     margins = `margin:${share(crossedParts[0], above)} 0 ${share(crossedParts.at(-1), below)}`;
   const bracket = crossedRows.length
-    ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1};${margins}" data-action="panelStuds" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
+    ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1};${margins}" data-action="panelStuds" data-value="[${part.elements}]" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
     : '';
-  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(sides)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
+  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(spots)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
     ${kind === 'roof' && element !== 'pitch' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
     ${studs && !crossedRows.length ? `<p class="note">The ${STUD_NAMES[kind].toLowerCase()} do not show, because the layers they cross are not in the drawing now.</p>` : ''}
     <p class="end">${ends[0]}${element === 'loft' ? '. Concrete tiles, a breather membrane and a ventilated loft are added' : !needsSheet ? '' : element === 'pitch' ? '. Concrete tiles, a ventilated batten space and a breather membrane are added, because no waterproof layer is drawn' : '. An EPDM sheet is added, because no waterproof layer is drawn'}</p>
     <div class="layers${bracket ? ' framed' : ''}">${rows.map(({ row }, i) => row(i + 1)).join('')}${bracket}</div>
-    <div class="actions"><span class="end">${ends[1]}</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { link: true })}</div>
-    ${bracket ? `<button class="studs-at" data-action="panelStuds">${panelStudPicture(part)}</button>` : ''}
+    <div class="actions"><span class="end">${ends[1]}</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { value: `[${part.elements}]`, link: true })}</div>
+    ${bracket ? `<button class="studs-at" data-action="panelStuds" data-value="[${part.elements}]">${panelStudPicture(part)}</button>` : ''}
     <a class="open" data-part="${n}" target="basiltem" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilTEM</a>
   </div>`; // prettier-ignore
 }

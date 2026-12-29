@@ -34,6 +34,7 @@ const panel = {
   input: null, // for the engine, or null if there is nothing to calculate
   layout: null, // of a detail, see detailLayout() in the engine
   shapes: [], // of a detail
+  shapeIds: [], // of these shapes in basilcad
   pieces: [], // [{ id, typeName, material, choice, isOwn }] of the closed shapes. isOwn: the type itself says the material, else choice does
   matched: [], // [{ typeName, count, id, usual }], types whose material was chosen (id) or found by their name (usual)
   leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
@@ -47,7 +48,7 @@ const panel = {
   isNew: false, // no tab was chosen yet for this drawing
   // what is being chosen on the Build-up tab, or null:
   //   { kind: 'material', typeName, ids, all, query }   ids: the shapes it started from. all: for all shapes of the type
-  //   { kind: 'membrane', key, between }   { kind: 'line', ids }: a membrane for these lines   { kind: 'studs' }   { kind: 'joint' }: where to add a membrane
+  //   { kind: 'membrane', key, between }   { kind: 'line', ids }: a membrane for these lines   { kind: 'studs', elements }: of the part it started from   { kind: 'joint' }: where to add a membrane
   picking: null,
   part: null, // partKey() of the part on the Moisture tab, or null for the worst
   caseShown: null, // id of its condition, or null for the worst
@@ -92,6 +93,7 @@ function readForPanel(drawing) {
     input: null,
     layout: null,
     shapes: [],
+    shapeIds: [],
     pieces: [],
     lines: [],
     leftOut: [],
@@ -155,6 +157,7 @@ function readDetailForPanel(drawing) {
     return;
   }
   panel.shapes = known.map(shape => ({ ...materialOf(shape), points: shape.points }));
+  panel.shapeIds = known.map(({ id }) => id);
   const input = detailInput(detail, panel.shapes);
   panel.layout = HX.detailLayout(input);
   for (const element of panel.layout.elements) element.sheets = sheetsOfElement(element, panel.lines);

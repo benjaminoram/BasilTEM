@@ -4,7 +4,15 @@ const partName = part => (part.kind === 'design' ? escapeHtml(part.name) : PART_
 // The slope of a part, if it has one
 const tiltText = ({ kind, tilt }) =>
   kind === 'wall' ? (tilt < 90 ? `, ${90 - tilt}° off upright` : '') : tilt > 0 ? `, ${tilt}°` : '';
-const sidesText = sides => (sides.length ? ` <small>${sides.map(side => SIDE_NAMES[side].toLowerCase()).join(' and ')}</small>` : ''); // prettier-ignore
+// “left and right”, or “bottom, no. 2 from the left” if there are more of its kind on that side
+function sidesText(spots) {
+  const texts = [...new Set(spots.map(({ side }) => side))].map(side => {
+    const numbers = spots.filter(spot => spot.side === side).map(({ n }) => n),
+      from = isBeside(side) ? 'top' : 'left';
+    return SIDE_NAMES[side].toLowerCase() + (isWholeSide(spots, side) ? '' : `, no. ${numbers.join(' and ')} from the ${from}`); // prettier-ignore
+  });
+  return texts.length ? ` <small>${texts.join(' and ')}</small>` : '';
+}
 
 // What there is to show: { status of the worst part, isOld, canRun, checked: [{ part, cases }] }
 function moistureOf(parts) {
@@ -41,7 +49,7 @@ function panelMoisture(parts, moisture) {
   ${isOld ? '<p class="note">The drawing or its settings have changed since this check.</p>' : ''}
   ${start}
   ${shown ? '' : '<p class="note">This simulates the plain walls, roofs and floors beside the detail hour by hour for several years, and mould on the coldest surface.</p>'}
-  ${checked.length > 1 ? `<div class="parts">${checked.map(({ part, cases }) => button(`${icon(cases[0].analysis.judgement.status)}<span>${partName(part)}${sidesText(part.sides)}</span>`, 'panelPart', { value: partKey(part), pressed: part === shown.part })).join('')}</div>` : ''}
+  ${checked.length > 1 ? `<div class="parts">${checked.map(({ part, cases }) => button(`${icon(cases[0].analysis.judgement.status)}<span>${partName(part)}${sidesText(part.spots)}</span>`, 'panelPart', { value: partKey(part), pressed: part === shown.part })).join('')}</div>` : ''}
   ${shown ? `<div class="part${isOld ? ' old' : ''}">${partOutcome(shown)}</div>` : ''}`; // prettier-ignore
 }
 const studsText = ({ studs, analysis }) => {

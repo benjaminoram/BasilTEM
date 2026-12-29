@@ -207,7 +207,7 @@ const PANEL_ACTIONS = {
     });
     scrollPanel(scrolledTo);
   },
-  panelStuds: () => openPicking({ kind: 'studs' }),
+  panelStuds: value => openPicking({ kind: 'studs', elements: JSON.parse(value) }),
   panelMoisture: () => checkMoisture(),
   panelStopMoisture() {
     stopMoisture();
@@ -246,8 +246,11 @@ const PANEL_ACTIONS = {
 // The lists of the panel, by data-panel
 function changeInPanel({ dataset: { panel: what, type }, value, checked }) {
   if (what === 'sealed') return changeMoisture(detail => setSealed(detail, type, checked));
-  if (what === 'studs') return changeDetail(detail => chooseStuds(detail, type, value));
-  if (what === 'stud') return changeDetail(detail => changeStuds(detail, ...type.split('|'), value));
+  if (what === 'studs') return changeDetail(detail => chooseStuds(detail, +type, value));
+  if (what === 'stud') {
+    const [n, key] = type.split('|');
+    return changeDetail(detail => changeStuds(detail, +n, key, value));
+  }
   if (what === 'roof') return changeMoisture(detail => (detail.roof = value || null));
   return changeDetail(detail => (detail[what] = cleanSetting('conditions.' + what, value, detail[what])));
 }

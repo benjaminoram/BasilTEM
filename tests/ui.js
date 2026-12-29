@@ -1270,13 +1270,13 @@ const CHECKS = {
     // studs need insulation, and add heat loss
     await choose('Brick wall', 'mw35');
     await frame.click('[data-action=panelStuds]');
-    await frame.selectOption('#panel-studs-wall', { index: 1 });
-    await frame.fill('#panel-stud-wall-spacing', '400');
-    await frame.press('#panel-stud-wall-spacing', 'Tab');
-    await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.spacing === 400);
-    await frame.fill('#panel-stud-wall-cold', '20');
-    await frame.press('#panel-stud-wall-cold', 'Tab');
-    await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.cold === 20);
+    await frame.selectOption('#panel-studs-0', { index: 1 });
+    await frame.fill('#panel-stud-0-spacing', '400');
+    await frame.press('#panel-stud-0-spacing', 'Tab');
+    await page.waitForFunction(() => window.heard.at(-1).detail?.studs[0]?.spacing === 400);
+    await frame.fill('#panel-stud-0-cold', '20');
+    await frame.press('#panel-stud-0-cold', 'Tab');
+    await page.waitForFunction(() => window.heard.at(-1).detail?.studs[0]?.cold === 20);
     assert.match(await frame.getAttribute('.stud-picture', 'aria-label'), /20 mm from the cold side/);
     assert.equal(await isWide(), 340);
     await tab('heat');

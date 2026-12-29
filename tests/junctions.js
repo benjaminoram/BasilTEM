@@ -645,7 +645,7 @@ const CHECKS = {
         for (const { id: of, d } of layers) {
           const { name, mem, air } = app.MATERIALS[of],
             [from, to] = kind === 'roof' ? [-x - d, -x] : [x, x + d];
-          if (!mem && !air) objects.push({ kind: 'rect', type: name, start: kind === 'wall' ? [from, -1000] : [-1000, from], end: kind === 'wall' ? [to, 1000] : [1000, to] }); // prettier-ignore
+          if (!mem && !air) objects.push({ id: objects.length + 1, kind: 'rect', type: name, start: kind === 'wall' ? [from, -1000] : [-1000, from], end: kind === 'wall' ? [to, 1000] : [1000, to] }); // prettier-ignore
           x += d;
         }
         const types = [...new Set(objects.map(o => o.type))].map(name => ({ name }));
@@ -704,7 +704,7 @@ const CHECKS = {
     const wool = name('mw35'),
       studded = read('w_tf_brick', 'wall', { membranes, studs: { wall: { layer: wool }, roof: { layer: 5 } } }),
       framed = app.newDesign('w_tf_brick');
-    assert.deepEqual(Object.keys(panel.detail.studs), ['wall']);
+    assert.deepEqual(panel.detail.studs.map(({ kind, shapes }) => [kind, shapes]), [['wall', null]]); // prettier-ignore
     assert.deepEqual(studded.design.layers, framed.layers);
     assert.deepEqual({ ...app.engineInput(studded.design), azimuth: 0 }, { ...app.engineInput(framed), azimuth: 0 });
     // a change that would help can be made here if it is a membrane or a condition, and else only in the drawing
@@ -731,12 +731,12 @@ const CHECKS = {
     const flanksU = () => HX.detail(panel.input).flanks.map(f => f.U),
       { unbridgedU, plainU } = HX.steady(app.engineInput(framed));
     for (const U of flanksU()) near(U, unbridgedU, 0.002, 'U-value with studs');
-    app.changeStuds(panel.detail, 'wall', 'material', 'steel');
+    app.changeStuds(panel.detail, 0, 'material', 'steel');
     app.readForPanel(drawn('w_tf_brick', 'wall').drawing);
     for (const U of flanksU()) assert.ok(U > unbridgedU * 1.2, `U with steel ${U}`);
-    app.changeStuds(panel.detail, 'wall', 'width', '');
-    assert.equal(panel.detail.studs.wall.width, 50);
-    app.chooseStuds(panel.detail, 'wall', '');
+    app.changeStuds(panel.detail, 0, 'width', '');
+    assert.equal(panel.detail.studs[0].width, 50);
+    app.chooseStuds(panel.detail, 0, '');
     app.readForPanel(drawn('w_tf_brick', 'wall').drawing);
     for (const U of flanksU()) near(U, plainU, 0.002, 'U-value without studs');
 
@@ -759,7 +759,7 @@ const CHECKS = {
       }
     assert.deepEqual(HX.detail(panel.input).gaps.length, 1);
     // the depth is measured from the room, so low studs may stand in the air alone
-    app.changeStuds(panel.detail, 'wall', 'depth', '45');
+    app.changeStuds(panel.detail, 0, 'depth', '45');
     assert.deepEqual(app.plainParts()[0].design.layers.filter(l => l.d === 20 || l.d === 25 || l.d === 30).map(l => [l.id, l.d, !!l.bridged]), [['pir_f', 30, false], ['pir_f', 20, true], ['air', 25, true]]); // prettier-ignore
     // and the distance from the cold side, which leaves a rest of a layer on both sides. Split air keeps its resistance
     const pieces = () =>
@@ -767,17 +767,17 @@ const CHECKS = {
         .plainParts()[0]
         .design.layers.filter(l => ['pir_f', 'air'].includes(l.id) && !l.airChanges)
         .map(l => [l.id, l.d, !!l.bridged]);
-    app.changeStuds(panel.detail, 'wall', 'cold', '20');
+    app.changeStuds(panel.detail, 0, 'cold', '20');
     assert.deepEqual(pieces(), [['pir_f', 20, false], ['pir_f', 30, true], ['air', 15, true], ['air', 10, false]]); // prettier-ignore
     const { plainU: split } = HX.steady(app.engineInput(app.plainParts()[0].design));
-    app.changeStuds(panel.detail, 'wall', 'depth', '');
+    app.changeStuds(panel.detail, 0, 'depth', '');
     assert.deepEqual(pieces(), [['pir_f', 20, false], ['pir_f', 30, true], ['air', 25, true]]); // prettier-ignore
     near(split, HX.steady(app.engineInput(app.plainParts()[0].design)).plainU, 1e-9, 'U with split air');
     // studs that no longer fit move out, and 0 is flush with the cold side
-    app.changeStuds(panel.detail, 'wall', 'depth', '65');
-    assert.equal(panel.detail.studs.wall.cold, 10);
-    app.changeStuds(panel.detail, 'wall', 'depth', '30');
-    app.changeStuds(panel.detail, 'wall', 'cold', '0');
+    app.changeStuds(panel.detail, 0, 'depth', '65');
+    assert.equal(panel.detail.studs[0].cold, 10);
+    app.changeStuds(panel.detail, 0, 'depth', '30');
+    app.changeStuds(panel.detail, 0, 'cold', '0');
     assert.deepEqual(pieces(), [['pir_f', 30, true], ['pir_f', 20, false], ['air', 25, false]]); // prettier-ignore
     assert.deepEqual(app.cleanDetail(panel.detail).studs, panel.detail.studs);
 
@@ -798,6 +798,54 @@ const CHECKS = {
     assert.deepEqual(app.plainParts().map(p => p.sides.length), [2]); // prettier-ignore
     assert.equal(panel.input.stillAir.length, 2);
     assert.equal(panel.input.shapes.filter(shape => shape.k > 0.036 && shape.k < 0.07).length, 2);
+    // which was said for all walls. Once the studs of one piece are changed, each has its own
+    const studsNow = () => app.plainParts().map(({ sides, studs }) => [sides.join(), studs?.spacing ?? null]);
+    const again = change => {
+      change(panel.detail);
+      panel.detail = app.cleanDetail(JSON.parse(JSON.stringify(panel.detail))); // as basilcad keeps it
+      app.readForPanel(cut);
+    };
+    cut.objects.forEach((object, n) => (object.id = n + 1));
+    app.readForPanel(cut);
+    const [first, second] = panel.layout.elements.map(({ side }) => side);
+    again(detail => app.changeStuds(detail, 0, 'spacing', '400'));
+    assert.deepEqual(studsNow(), [[first, 400], [second, 600]]); // prettier-ignore
+    again(detail => app.changeStuds(detail, 0, 'share', '30'));
+    const [more, less] = HX.detail(panel.input).flanks.map(({ U }) => U);
+    assert.ok(more > less * 1.03, `U ${more} and ${less}`);
+    assert.equal(new Set(panel.input.shapes.filter(({ k }) => k > 0.036 && k < 0.1).map(({ k }) => k)).size, 2); // prettier-ignore
+    // taking them out of one leaves the other, and new ones start with the sizes of the other
+    again(detail => app.chooseStuds(detail, 0, ''));
+    assert.deepEqual(studsNow(), [[first, null], [second, 600]]); // prettier-ignore
+    assert.equal(panel.input.stillAir.length, 1);
+    assert.equal(panel.input.shapes.filter(({ k }) => k > 0.036 && k < 0.07).length, 1);
+    again(detail => app.changeStuds(detail, 1, 'spacing', '450'));
+    again(detail => app.chooseStuds(detail, 0, `${wool} + Closed gap`));
+    assert.deepEqual(studsNow(), [[`${first},${second}`, 450]]);
+    again(detail => app.changeStuds(detail, 1, 'spacing', '300'));
+    assert.deepEqual(studsNow(), [[first, 450], [second, 300]]); // prettier-ignore
+    // insulation that runs past the floor is one object
+    const whole = structuredClone(cut);
+    whole.objects = whole.objects.filter(({ id }) => id !== 4);
+    Object.assign(
+      whole.objects.find(({ id }) => id === 2),
+      { start: [215, -1000], end: [265, 1000] },
+    );
+    app.openInPanel({ id: 'whole', drawing: whole, detail: { airs } });
+    app.readForPanel(whole);
+    app.chooseStuds(panel.detail, 0, wool);
+    assert.deepEqual(studsNow().map(([sides]) => sides.split(',').length), [2]); // prettier-ignore
+    // two walls that both go on downwards can be told apart
+    const pair = structuredClone(cut);
+    pair.objects = [part('Insulation', 0, -1000, 100, 500), part('Insulation', 2000, -1000, 2100, 500), part('Slab', 0, 500, 2100, 700)].map((object, n) => ({ ...object, id: n + 1 })); // prettier-ignore
+    app.openInPanel({ id: 'pair', drawing: pair, detail: { airs: [{ at: [1000, 0], kind: 'room' }] } });
+    app.readForPanel(pair);
+    app.chooseStuds(panel.detail, 0, wool); // the right one: elements are read from there
+    app.readForPanel(pair);
+    const both = app.plainParts().filter(({ kind }) => kind === 'wall');
+    assert.equal(both.length, 2);
+    assert.deepEqual(both.map(({ studs }) => !!studs), [false, true]); // prettier-ignore
+    assert.deepEqual(both.map(({ spots }) => [spots[0].n, spots[0].of]), [[1, 2], [2, 2]]); // prettier-ignore
 
     {
       // membranes drawn as lines: a polyline round the corner of the room, by its type
@@ -867,17 +915,17 @@ const CHECKS = {
     }
     // joists of a cold loft are lower than its insulation
     read('l_cold_br', 'roof');
-    app.chooseStuds(panel.detail, 'roof', name('mw44'));
+    app.chooseStuds(panel.detail, 0, name('mw44'));
     const joists = () =>
       app
         .plainParts()[0]
         .design.layers.filter(l => l.id === 'mw44')
         .map(l => [l.d, !!l.bridged]);
     assert.deepEqual(joists(), [[170, false], [100, true]]); // prettier-ignore
-    app.changeStuds(panel.detail, 'roof', 'depth', '400');
+    app.changeStuds(panel.detail, 0, 'depth', '400');
     assert.deepEqual(joists(), [[270, true]]);
-    app.changeStuds(panel.detail, 'roof', 'depth', '150');
-    app.changeStuds(panel.detail, 'roof', 'share', '8');
+    app.changeStuds(panel.detail, 0, 'depth', '150');
+    app.changeStuds(panel.detail, 0, 'share', '8');
     assert.deepEqual([joists()[1], app.plainParts()[0].design.frameShare], [[150, true], 0.08]);
     read('w_tf_brick', 'wall');
     // the coldest surface of the detail is followed too

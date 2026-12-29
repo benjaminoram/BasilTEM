@@ -132,7 +132,7 @@ function moistureGraphs(parts) {
   const graph = (title, note, make) => {
     const groups = parts.flatMap(({ part, cases: [worst] }) => {
       const made = make(worst.analysis);
-      return made ? [{ note: '', ...made, title: withoutTags(`${partName(part)}${sidesText(part.sides)}, ${caseName(worst)}`) }] : []; // prettier-ignore
+      return made ? [{ note: '', ...made, title: withoutTags(`${partName(part)}${sidesText(part.spots)}, ${caseName(worst)}`) }] : []; // prettier-ignore
     });
     return groups.length ? { title, note, groups } : null;
   };

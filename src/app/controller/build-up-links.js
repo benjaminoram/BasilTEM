@@ -5,7 +5,7 @@ const BUILD_UP_NAMES = { wall: 'Wall', roof: 'Roof', floor: 'Floor' };
 
 // Links are made before they are tapped, because Safari opens a tab only at the very moment of a tap
 async function linkBuildUps() {
-  const parts = plainParts();
+  const parts = allParts();
   await Promise.all(
     [...document.querySelectorAll('#panel a.open')].map(async link => {
       const { design, kind } = parts[link.dataset.part],

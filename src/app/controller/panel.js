@@ -207,6 +207,16 @@ const PANEL_ACTIONS = {
     });
     scrollPanel(scrolledTo);
   },
+  panelSpace(value) {
+    const ids = JSON.parse(value);
+    if (panel.tab !== 'build') PANEL_ACTIONS.panelTab('build');
+    openPicking({ kind: 'space', ids });
+    if (!ids.every(id => panel.detail.spaces.includes(id))) changeDetail(detail => addSpaces(detail, ids));
+  },
+  panelNoSpace(value) {
+    const ids = JSON.parse(value);
+    changePicked(detail => removeSpaces(detail, ids));
+  },
   panelStuds: value => openPicking({ kind: 'studs', elements: JSON.parse(value) }),
   panelMoisture: () => checkMoisture(),
   panelStopMoisture() {

@@ -1,6 +1,11 @@
 // ---------- Moisture, in the live panel ----------
 const PART_NAMES = { wall: 'Wall', floor: 'Floor over a vented void or open air', flat: 'Flat roof', pitch: 'Pitched roof', loft: 'Ceiling below a cold loft' }; // prettier-ignore
-const partName = part => (part.kind === 'design' ? escapeHtml(part.name) : PART_NAMES[part.element] + tiltText(part));
+const partName = part =>
+  part.kind === 'design'
+    ? escapeHtml(part.name)
+    : part.between
+      ? `${capitalise(part.kind)} between ${part.between === 'room' ? 'two rooms' : 'open air'}`
+      : PART_NAMES[part.element] + tiltText(part);
 // The slope of a part, if it has one
 const tiltText = ({ kind, tilt }) =>
   kind === 'wall' ? (tilt < 90 ? `, ${90 - tilt}° off upright` : '') : tilt > 0 ? `, ${tilt}°` : '';

@@ -122,7 +122,7 @@ function setStuds(design, { material, width, spacing, thickness, share }) {
 // The parts that have studs: [{ part, layers: [{ layer of the drawing, k with the studs }] }]. All crossed layers change by the
 // same share, so that the element has the U-value with its studs. In a narrow air space timber can lower it
 const partsWithStuds = () =>
-  plainParts().flatMap(part => {
+  allParts().flatMap(part => {
     const { studs } = part,
       chosen = studs && hasStuds(part.design) && chosenLayers(part.drawn, studs);
     if (!chosen) return [];
@@ -193,7 +193,7 @@ function chooseStuds(detail, n, layer) {
   if (!chosen) return;
   const usual = usualStudsFor(kind, layer),
     like = !before && others.find(studs => studs.kind === kind && studs.layer === layer); // another object: a start, not a link
-  if (plainParts().find(part => part.elements.includes(n)).element === 'loft' && depthForStuds(element, usual) >= DEEP_INSULATION) usual.depth = LOFT_JOISTS; // prettier-ignore
+  if (allParts().find(part => part.elements.includes(n)).element === 'loft' && depthForStuds(element, usual) >= DEEP_INSULATION) usual.depth = LOFT_JOISTS; // prettier-ignore
   const { depth, cold } = like || usual;
   others.unshift({ ...usual, ...(before ?? like), kind, layer, depth, cold, shapes: holdersOf(layers, chosen).flatMap(idsOf) }); // prettier-ignore
 }

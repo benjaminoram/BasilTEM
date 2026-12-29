@@ -22,6 +22,8 @@ const HX = {
   detail,
   detailLayout,
   isInRegion,
+  isInOutline,
+  outlineOfSpace,
   elementOf,
   VTT,
   criticalHumidity,

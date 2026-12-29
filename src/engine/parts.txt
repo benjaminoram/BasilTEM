@@ -17,4 +17,5 @@ details.js
 mesh.js
 sloping.js
 openings.js
+spaces.js
 exports.js

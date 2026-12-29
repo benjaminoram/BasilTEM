@@ -2,13 +2,14 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, openings, materials, roof, membranes, studs, and the PANEL_CONDITIONS }
+//   { plan, cuts, airs, openings, materials, roof, membranes, studs, spaces, and the PANEL_CONDITIONS }
 //   plan, cuts, airs   see engine/details.js
 //   openings           false: its airs were named before openings were closed, see engine/openings.js
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
 //   sealed             keys of the joints whose membrane is airtight
 //   roof, membranes    for the moisture check, see panel-moisture.js
 //   studs              what crosses the insulation, see panel-studs.js
+//   spaces             ids of shapes that are part of a floor, roof or wall, see panel-spaces.js
 // Nothing is stored in this browser.
 const MAX_AIRS = 60,
   MAX_CHOSEN_TYPES = 200,
@@ -36,7 +37,8 @@ const panel = {
   layout: null, // of a detail, see detailLayout() in the engine
   shapes: [], // of a detail
   shapeIds: [], // of these shapes in basilcad
-  pieces: [], // [{ id, typeName, material, choice, isOwn }] of the closed shapes. isOwn: the type itself says the material, else choice does
+  spaces: [], // [{ id, elements, problem }] for detail.spaces, see layout.spaces in the engine
+  pieces: [], // [{ id, typeName, material, points, choice, isOwn }] of the closed shapes. isOwn: the type itself says the material, else choice does
   matched: [], // [{ typeName, count, id, usual }], types whose material was chosen (id) or found by their name (usual)
   leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
   message: null, // { title, text }: why there is no result
@@ -49,7 +51,7 @@ const panel = {
   isNew: false, // no tab was chosen yet for this drawing
   // what is being chosen on the Build-up tab, or null:
   //   { kind: 'material', typeName, ids, all, query }   ids: the shapes it started from. all: for all shapes of the type
-  //   { kind: 'membrane', key, between }   { kind: 'line', ids }: a membrane for these lines   { kind: 'studs', elements }: of the part it started from   { kind: 'joint' }: where to add a membrane
+  //   { kind: 'membrane', key, between }   { kind: 'line', ids }: a membrane for these lines   { kind: 'studs', elements }: of the part it started from   { kind: 'space', ids }: joists in these shapes   { kind: 'joint' }: where to add a membrane
   picking: null,
   part: null, // partKey() of the part on the Moisture tab, or null for the worst
   caseShown: null, // id of its condition, or null for the worst
@@ -59,7 +61,7 @@ const panel = {
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials, roof, membranes, sealed, studs } = own,
+    { cuts, airs, materials, roof, membranes, sealed, studs, spaces } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   const named = (Array.isArray(airs) ? airs : [])
@@ -77,6 +79,7 @@ function cleanDetail(data) {
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
     sealed: (Array.isArray(sealed) ? sealed : []).filter(key => typeof key === 'string' && key.length <= MAX_LAYER_KEYS).slice(0, MAX_CHOSEN_MEMBRANES), // prettier-ignore
     studs: cleanStuds(studs),
+    spaces: cleanSpaces(spaces),
   };
 }
 // The design that stands for the conditions of a detail
@@ -85,9 +88,9 @@ function detailDesign(detail) {
   for (const key of PANEL_CONDITIONS) if (detail[key] != null) changeSetting(design, 'conditions.' + key, detail[key]);
   return design;
 }
-function detailInput({ plan, cuts, airs, openings, ...place }, shapes) {
+function detailInput({ plan, cuts, airs, openings, ...place }, shapes, spaces = []) {
   const { wall, highIndoor } = climateInput(detailDesign(place));
-  return { shapes, plan, cuts, airs, openings, wall, highIndoor };
+  return { shapes, plan, cuts, airs, openings, spaces, wall, highIndoor };
 }
 
 // Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
@@ -98,6 +101,7 @@ function readForPanel(drawing) {
     shapes: [],
     shapeIds: [],
     pieces: [],
+    spaces: [],
     lines: [],
     leftOut: [],
     matched: [],
@@ -123,7 +127,7 @@ function matchMaterials(shapes) {
   panel.matched = types.filter(({ id }) => id);
   panel.leftOut = types.filter(({ id }) => !id).map(({ typeName, count }) => ({ typeName, count }));
   const materialOf = ({ typeName, material }) => material ?? materialForShape(choices.get(typeName));
-  panel.pieces = shapes.map(shape => ({ id: shape.id, typeName: shape.typeName, material: materialOf(shape), choice: choices.get(shape.typeName) ?? null, isOwn: !!shape.material })); // prettier-ignore
+  panel.pieces = shapes.map(shape => ({ id: shape.id, typeName: shape.typeName, material: materialOf(shape), points: shape.points, choice: choices.get(shape.typeName) ?? null, isOwn: !!shape.material })); // prettier-ignore
   return materialOf;
 }
 function readJunctionForPanel(drawing) {
@@ -161,8 +165,11 @@ function readDetailForPanel(drawing) {
   }
   panel.shapes = known.map(shape => ({ ...materialOf(shape), points: shape.points }));
   panel.shapeIds = known.map(({ id }) => id);
-  const input = detailInput(detail, panel.shapes);
+  const marked = panel.pieces.filter(piece => isSpacePiece(piece) && canBeSpace(piece)),
+    input = detailInput(detail, panel.shapes, marked.map(({ points }) => ({ points }))); // prettier-ignore
   panel.layout = HX.detailLayout(input);
+  for (const piece of marked) if (!piece.material) piece.choice ??= 'cavity';
+  panel.spaces = panel.layout.spaces.map((found, n) => ({ id: marked[n].id, ...found }));
   for (const element of panel.layout.elements) element.sheets = sheetsOfElement(element, panel.lines);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];

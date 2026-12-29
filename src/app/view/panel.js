@@ -1,5 +1,5 @@
 // ---------- the live panel in basilcad ----------
-const SIDE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
+const SIDE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom', middle: 'Middle' };
 const signed = (value, digits) => (value > 0 ? '+' : '') + formatNumber(value, digits).replace('-', '−');
 
 // ---------- head: the main figures and the tabs ----------
@@ -101,12 +101,13 @@ function putHtml(id, html) {
   return true;
 }
 function drawPanel() {
-  const parts = plainParts(),
+  const all = allParts(),
+    parts = all.filter(({ between }) => !between),
     moisture = moistureOf(parts),
     body = { build: panelBuildUp, heat: panelHeat, moisture: panelMoisture, setup: panelSetup }[panel.tab];
   putHtml('panel-head', panelHead(moisture));
   // on the Build-up tab the row for the selected lines is in the list
-  putHtml('panel-body', (panel.tab === 'build' ? '' : selectedLinesRow()) + (panel.tab === 'setup' ? '' : panelMessage()) + body(parts, moisture)); // prettier-ignore
+  putHtml('panel-body', (panel.tab === 'build' ? '' : selectedLinesRow()) + (panel.tab === 'setup' ? '' : panelMessage()) + body(panel.tab === 'build' ? all : parts, moisture)); // prettier-ignore
   $('panel').classList.toggle('picking', !!panel.picking);
   drawPanelMap();
   if (panel.tab === 'moisture') drawMonths();

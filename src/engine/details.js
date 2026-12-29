@@ -7,6 +7,7 @@
 //   cuts        { left, right, bottom, top }: whether the elements go on beyond that side. A missing one is worked out
 //   airs        [{ at: [x, y] in mm, kind }]: what the air there is, 'room', 'outdoors' or 'gap' for still air
 //   openings    false: the airs were named before openings were closed, see openings.js
+//   spaces      shapes that the user calls a floor, roof or wall, see spaces.js
 //   stillAir    [{ at, k }]: λ of a closed gap in W/mK, where studs cross it. Otherwise it follows from its thickness
 //   wall        any design in the right place and room, for the climate
 
@@ -88,7 +89,7 @@ function readSide(shapes, [axis, end], box) {
 
 // What the drawing says before anything is calculated: its cells, its cuts and the air in it
 // openings: bands across them, see openings.js
-function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }, openings = []) {
+function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [], spaces = [] }, openings = []) {
   const [inMetres, bands] = [drawn, openings].map(list => list.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM]))), // prettier-ignore
     lineOf = [0, 1].map(axis => commonLines([...inMetres, ...bands].flat().map(point => point[axis]))),
     shapes = drawn.map(({ name, k, cat }, n) => ({
@@ -159,7 +160,8 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
         isInside = ({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d),
         chosen = airs.find(isInside),
         ownK = stillAir.find(isInside)?.k,
-        usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
+        isOwnSpace = isSpaceRegion({ rectangles }, area * MM ** 2, spaces),
+        usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && !isOwnSpace && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
         middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
       return { group, inside, isOpen: group.some(cell => open.has(cell)), isWide: Math.min(...spans) > LEAST_SPACE, spans, ownK, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
     });
@@ -327,7 +329,8 @@ function detailLayout(input) {
   const openings = openingsOf(input);
   if (needsNet({ shapes: [...input.shapes, ...openings] })) return slopingLayout(input, openings);
   const reading = readDetail(input, openings),
-    { window, cuts, regions, problem } = reading;
+    { window, cuts, regions, problem } = reading,
+    { flanks, inner, spaces } = problem ? NO_ELEMENTS : withSpaces(reading, flanksOf(reading, input.plan).list, input);
   return {
     box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
     cuts,
@@ -335,11 +338,11 @@ function detailLayout(input) {
     beyond: partsAtSides(reading),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
-    elements: problem
-      ? []
-      : flanksOf(reading, input.plan).list.map(({ side, kind, layers, place }) => ({ side, kind, layers, place })),
+    elements: [...flanks, ...inner].map(({ side, kind, layers, place, between }) => ({ side, kind, layers, place, between })), // prettier-ignore
+    spaces,
   };
 }
+const NO_ELEMENTS = { flanks: [], inner: [], spaces: [] };
 const DETAIL_PROBLEMS = {
   full: 'There is no air beside these shapes.',
   room: 'No room is marked in this drawing.',
@@ -353,7 +356,8 @@ function detail(input) {
     { ps, qs, cells, cuts, window, regions, problem } = reading;
   if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
   const nQ = qs.length - 1,
-    { list: flanks, loose } = flanksOf(reading, input.plan),
+    { list, loose } = flanksOf(reading, input.plan),
+    { flanks } = withSpaces(reading, list, input),
     range = { p: [...window.p], q: [...window.q] };
   for (const side in cuts) {
     if (!cuts[side]) continue;

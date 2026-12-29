@@ -7,6 +7,7 @@ function panelBuildUp(parts) {
   if (picking?.kind === 'membrane') return membranePicker();
   if (picking?.kind === 'line') return linePicker();
   if (picking?.kind === 'studs') return backRow('Studs and joists') + panelStuds(picking.elements);
+  if (picking?.kind === 'space') return backRow(spaceTitle(picking.ids)) + panelSpace(picking.ids);
   if (!pieces.length) return panel.drawing ? '' : '<p class="waiting">Waiting for the drawing…</p>';
   const elsewhere = piecesElsewhere(parts),
     needed = elsewhere.filter(({ piece }) => !materialNameOf(piece)),
@@ -34,7 +35,7 @@ function selectionRow() {
   if (!chosen.length) return selectedLinesRow();
   const [{ typeName }] = chosen,
     isOneType = chosen.every(piece => piece.typeName === typeName);
-  return `<div class="chosen"><span><b>${shapeCount(chosen.length)} selected</b><small>${escapeHtml(isOneType ? typeText(typeName) : 'Several types')}</small></span>${button('Set material', 'panelPick', { value: pickValue(isOneType ? typeName : null, chosen.map(({ id }) => id), isOneType && chosen.length === piecesOfType(typeName).length), primary: true })}</div>${selectedLinesRow()}`; // prettier-ignore
+  return `<div class="chosen"><span><b>${shapeCount(chosen.length)} selected</b><small>${escapeHtml(isOneType ? typeText(typeName) : 'Several types')}</small></span>${button('Set material', 'panelPick', { value: pickValue(isOneType ? typeName : null, chosen.map(({ id }) => id), isOneType && chosen.length === piecesOfType(typeName).length), primary: true })}</div>${spaceRow(chosen)}${selectedLinesRow()}`; // prettier-ignore
 }
 const lineCount = count => (count === 1 ? '1 line' : `${count} lines`);
 // The lines that are selected in the drawing. A junction from BasilTEM has its membranes there
@@ -61,13 +62,15 @@ function otherRow({ typeName, piece, ids }) {
   });
 }
 function partList(part, n) {
-  const { kind, sides, spots, drawn, layers, element, needsSheet, sheets, studs } = part,
+  const { kind, sides, spots, drawn, layers, element, needsSheet, sheets, studs, between } = part,
     { membranes, roof } = panel.detail,
     isAdding = panel.picking?.kind === 'joint',
     flank = panel.result?.flanks?.[part.elements[0]], // they come in the order of the elements
     U = flank?.side === sides[0] && flank.kind === kind ? flank.U : null,
     isFloor = kind === 'floor', // with the room at the top
-    ends = isFloor ? ['Room', 'Outside'] : ['Outside', 'Room'],
+    outer = between === 'room' ? 'Room' : 'Outside',
+    inner = between === 'outdoors' ? 'Outside' : 'Room',
+    ends = isFloor ? [inner, outer] : [outer, inner],
     groups = [], // { rows, crossed }: a layer, or a membrane with what belongs under it
     sealable = sealableJoints(part),
     // under a membrane on the room side of the insulation
@@ -129,7 +132,7 @@ function partList(part, n) {
     <div class="layers${bracket ? ' framed' : ''}">${rows.map(({ row }, i) => row(i + 1)).join('')}${bracket}</div>
     <div class="actions"><span class="end">${ends[1]}</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { value: `[${part.elements}]`, link: true })}</div>
     ${bracket ? `<button class="studs-at" data-action="panelStuds" data-value="[${part.elements}]">${panelStudPicture(part)}</button>` : ''}
-    <a class="open" data-part="${n}" target="basiltem" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilTEM</a>
+    ${between ? '' : `<a class="open" data-part="${n}" target="basiltem" hidden>Open this ${kind} in BasilTEM</a>`}
   </div>`; // prettier-ignore
 }
 

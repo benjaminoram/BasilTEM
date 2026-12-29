@@ -8,6 +8,34 @@ function panelStuds(elements) {
     own = objects.filter(object => object.some(n => elements.includes(n)));
   return (own.length ? own : objects).map(studsOfObject).join('') || '<p class="note">No plain wall, roof or floor goes on beyond this drawing.</p>'; // prettier-ignore
 }
+// The joists of the shapes that were selected in the drawing, see model/panel-spaces.js
+const spaceTitle = ids => (areLevel(ids) ? 'Joisted floor or roof' : 'Stud wall');
+const SPACE_PROBLEMS = {
+  open: 'This airspace is open to the air beside it. Draw what closes it, or tap the triangle of a side where it carries on, so that it says “Continues”.', // prettier-ignore
+  air: 'No air was found on both sides of it. Draw the layers above and below it too.',
+};
+function spaceRow(chosen) {
+  if (!panel.detail || !chosen.every(canBeSpace)) return '';
+  const ids = chosen.map(({ id }) => id),
+    isSet = chosen.every(isSpacePiece),
+    { elements } = foundForSpaces(ids),
+    kinds = [...new Set(elements.map(n => panel.layout.elements[n].kind))],
+    what = isSet && kinds.length === 1 ? kinds[0] : null,
+    name = areLevel(ids) ? 'joists' : 'studs';
+  return `<div class="chosen"><span><b>${what ? `Part of a ${what}` : `Are there ${name} in it?`}</b><small>${what ? (elements.some(n => studsOf(panel.layout.elements[n])) ? `With ${name}` : `Without ${name}`) : areLevel(ids) ? 'It then counts as a floor or roof' : 'It then counts as a wall'}</small></span>${button(isSet ? `Edit ${name}` : spaceTitle(ids), 'panelSpace', { value: JSON.stringify(ids), primary: !isSet })}</div>`; // prettier-ignore
+}
+function panelSpace(ids) {
+  const { elements, problem } = foundForSpaces(ids),
+    { layout } = panel,
+    note = problem
+      ? SPACE_PROBLEMS[problem]
+      : elements.length
+        ? null
+        : 'Tap “Outdoors” on the Heat tab where a heated room is. Then choose the joists here.';
+  return `${note ? `<p class="note">${note}</p>` : ''}${elements.length ? panelStuds(elements) : ''}
+  ${elements.some(n => layout.elements[n].between === 'room') ? '<p class="note">There is a room on both sides, so it loses no heat itself. Its joists still count beside the walls.</p>' : ''}
+  <p>${button(areLevel(ids) ? 'Not a floor or roof' : 'Not a wall', 'panelNoSpace', { value: JSON.stringify(ids), link: true })}</p>`; // prettier-ignore
+}
 const AIRSPACE = 'the still airspace';
 const layerName = ({ name, cat, d }) => `${cat === 'Air' ? AIRSPACE : name}, ${formatNumber(d)} mm`;
 function studsOfObject(object) {

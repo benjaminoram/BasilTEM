@@ -178,7 +178,7 @@ function clipped(outline, { normal, at }) {
 const VOID = {}; // where nothing is drawn
 // What the drawing says before anything is calculated: a net with a part in every triangle, the cuts, and the air
 // openings: bands across them, see openings.js
-function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }, openings = []) {
+function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [], spaces = [] }, openings = []) {
   const shapes = drawn.map(({ name, k, cat, points }, n) => ({
       points: pairsOf(points).filter((p, i, all) => Math.hypot(...minus(p, all.at(i - 1))) > DRAWN_TOLERANCE),
       part: partOfShape({ name, k, cat }, n),
@@ -214,7 +214,7 @@ function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = []
     box: [x0, x1, y0, y1],
   }; // prettier-ignore
   faces.forEach(face => closeJoints(reading, face));
-  const regions = findRegions(reading, airs, stillAir),
+  const regions = findRegions(reading, airs, stillAir, spaces),
     has = kind => regions.some(r => r.kind === kind),
     problem = !regions.some(r => r.usual === 'outdoors') ? 'full' : !has('room') ? 'room' : !has('outdoors') ? 'joined' : null; // prettier-ignore
   return { ...reading, regions, problem };
@@ -250,7 +250,7 @@ function closeJoints({ net, toNet, toMm, shapes, units }, { normal, at }) {
 }
 
 // The empty spaces, and what the air in each is. Puts its part in every triangle of them
-function findRegions(reading, airs, stillAir) {
+function findRegions(reading, airs, stillAir, spaces) {
   const { net, faces, pointOf, units } = reading,
     onCut = new Set(faces.flatMap(face => edgesOnFace(reading, face).map(({ e }) => e))),
     regions = [],
@@ -285,7 +285,7 @@ function findRegions(reading, airs, stillAir) {
       region = { triangles },
       isInside = ({ at }) => isInRegion(region, at),
       chosen = airs.find(isInside),
-      usual = isOpen || (thickness > WIDEST_GAP * MM && isCut) ? 'outdoors' : 'gap',
+      usual = isOpen || (thickness > WIDEST_GAP * MM && isCut && !isSpaceRegion(region, area, spaces)) ? 'outdoors' : 'gap',
       kind = AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual,
       index = regions.length,
       closed = () => ({ ...solid('Closed gap', stillAir.find(isInside)?.k ?? thickness / MM / stillAirR(thickness / MM), 'Air'), region: index }), // prettier-ignore
@@ -523,7 +523,8 @@ function slopingFlanks(reading, plan) {
 function slopingLayout(input, openings = []) {
   const reading = readSloping(input, openings),
     { box, cuts, regions, problem } = reading,
-    { list, runs } = slopingFlanks(reading, input.plan);
+    { list, runs } = slopingFlanks(reading, input.plan),
+    { flanks, inner, spaces } = problem ? NO_ELEMENTS : withSpaces(reading, list, input);
   return {
     box,
     cuts,
@@ -531,9 +532,8 @@ function slopingLayout(input, openings = []) {
     beyond: runs.map(({ points, parts, inwards }) => ({ points, parts, out: inwards.map(v => -v) })), // see partsAtSides()
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
-    elements: problem
-      ? []
-      : list.map(({ side, kind, tilt, layers, place }) => ({ side, kind, tilt, layers, place })), // prettier-ignore
+    elements: [...flanks, ...inner].map(({ side, kind, tilt, layers, place, between }) => ({ side, kind, tilt, layers, place, between })), // prettier-ignore
+    spaces,
   };
 }
 
@@ -601,7 +601,8 @@ function slopingDetail(input, openings = []) {
   const reading = readSloping(input, openings),
     { net, box, units, pointOf, regions, problem } = reading;
   if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
-  const { list: flanks, loose, runs } = slopingFlanks(reading, input.plan),
+  const { list, loose, runs } = slopingFlanks(reading, input.plan),
+    { flanks } = withSpaces(reading, list, input),
     lines = borders(reading).flatMap(({ points, left, right }) => (left && right && nameOfPart(left) !== nameOfPart(right) ? points.flat() : [])); // prettier-ignore
   goOn(reading, runs);
   const sharp = sharpPoints(reading),

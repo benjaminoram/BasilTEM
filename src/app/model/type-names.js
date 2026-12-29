@@ -104,7 +104,7 @@ const WORDS = [
   [/^vinyl$/, 'fl_vinyl'],
   [/^laminate$/, 'fl_lam'],
   [/^(glass|glazing|pane|panes|dgu|igu)$/, 'glass'],
-  [/^(cavity|void|air|airgap|gap)$/, 'cavity'],
+  [/^(cavity|void|air|airspaces?|airgap|gap)$/, 'cavity'],
 ];
 // For the types of a drawing for a junction: { type name: id }, without those that stand for no material
 const usualChoices = names => Object.fromEntries(names.map(name => [name, materialOfWords(name)]).filter(([, id]) => id && Object.hasOwn(MATERIALS, id) && !Object.hasOwn(LEFT_OUT, id))); // prettier-ignore

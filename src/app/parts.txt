@@ -19,6 +19,7 @@ model/type-names.js
 model/panel.js
 model/panel-moisture.js
 model/panel-studs.js
+model/panel-spaces.js
 model/panel-lines.js
 model/panel-choices.js
 model/panel-fixes.js

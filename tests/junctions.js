@@ -582,6 +582,60 @@ const CHECKS = {
     assert.deepEqual(parapet.cuts, { right: true, left: false, bottom: true, top: false });
     assert.deepEqual(parapet.elements.map(e => [e.kind, e.layers.map(l => l.name)]), [['roof', ['Felt', 'Insulation', 'Deck']], ['wall', ['Wall']]]); // prettier-ignore
   },
+  'an airspace that is called a floor counts as one, with its joists'() {
+    const { panel } = app,
+      rect = (id, type, a, b, c, d) => ({ id, kind: 'rect', type, start: [a, b], end: [c, d] }),
+      types = ['Brick', 'Chipboard', 'Plasterboard', 'Airspace'].map(type => ({ name: type })),
+      file = { format: 'basil-drawing', version: 10, layers: [], types },
+      room = (x, y) => ({ at: [x, y], kind: 'room' }),
+      open = (objects, airs, cuts) => {
+        panel.drawing = { ...file, objects };
+        app.openInPanel({ id: 'floor', drawing: panel.drawing, detail: { airs, cuts } });
+        app.readForPanel(panel.drawing);
+      },
+      change = run => {
+        run(panel.detail);
+        panel.detail = app.cleanDetail(JSON.parse(JSON.stringify(panel.detail)));
+        app.readForPanel(panel.drawing);
+        return HX.detail(panel.input);
+      };
+    // a floor that goes on between rooms, over a passage between two walls. A deep airspace is no outdoor air then
+    const layers = [rect(3, 'Plasterboard', -500, 2000, 2200, 2013), rect(4, 'Airspace', -500, 2013, 2200, 2213), rect(5, 'Chipboard', -500, 2213, 2200, 2235)], // prettier-ignore
+      passage = [rect(1, 'Brick', 0, 0, 225, 2000), rect(2, 'Brick', 1475, 0, 1700, 2000), ...layers],
+      cuts = { left: true, right: true, bottom: true, top: false },
+      sloped = { id: 6, kind: 'poly', type: 'Brick', closed: true, points: [[225, 1000], [300, 1100], [225, 1200]] }; // prettier-ignore
+    for (const objects of [passage, [...passage, sloped]]) {
+      open(objects, [room(-250, 1000), room(1950, 1000), room(800, 2285)], cuts);
+      const { flanks } = change(detail => app.addSpaces(detail, [4])),
+        floor = flanks.at(-1);
+      assert.deepEqual([floor.side, floor.kind, floor.layers.length], ['middle', 'floor', 3]);
+      near(floor.length, 1.25, 1e-4, 'length of the floor over the passage');
+      const part = app.plainParts().find(({ kind }) => kind === 'floor');
+      assert.deepEqual(part.design.layers.map(({ id, bridged }) => [id, !!bridged]), [['gyp', false], ['air', true], ['chip', false]]); // prettier-ignore
+      assert.equal(panel.input.stillAir.length, 1);
+      const without = change(detail => app.chooseStuds(detail, flanks.length - 1, '')).flanks.at(-1);
+      near(without.U, 1 / (0.17 + 0.04 + 0.013 / 0.21 + 0.18 + 0.022 / 0.13), 0.05, 'U of the floor without joists');
+      assert.ok(Math.abs(without.U - floor.U) > 0.05);
+      assert.ok(!change(detail => app.removeSpaces(detail, [4])).flanks.some(({ side }) => side === 'middle'));
+    }
+    // between two rooms it loses no heat and is not checked for moisture, but its joists count
+    open([rect(1, 'Brick', 0, 0, 225, 4000), ...layers.map(o => ({ ...o, start: [225, o.start[1]] }))], [room(1200, 1000), room(1200, 3000)]); // prettier-ignore
+    assert.deepEqual(change(detail => app.addSpaces(detail, [4])).flanks.map(({ kind }) => kind), ['wall', 'wall']); // prettier-ignore
+    assert.deepEqual(app.allParts().map(({ kind, between }) => [kind, between ?? null]), [['wall', null], ['floor', 'room']]); // prettier-ignore
+    assert.deepEqual([app.plainParts().length, panel.input.stillAir.length], [1, 1]);
+    // where the airspace is open at its end, that is said
+    change(detail => (detail.cuts.right = false));
+    assert.equal(panel.spaces[0].problem, 'open');
+    // a floor that goes on beyond a side is there already, and gets the joists
+    open([rect(1, 'Brick', 0, -1500, 225, 2000), ...layers.map(o => ({ ...o, start: [-1500, o.start[1]] }))], [room(1200, 1000), room(1200, 2300)], cuts); // prettier-ignore
+    assert.deepEqual(
+      change(detail => app.addSpaces(detail, [4])).flanks.map(({ side }) => side),
+      ['left', 'bottom'],
+    );
+    assert.equal(panel.detail.studs[0].kind, 'floor');
+    change(detail => app.removeSpaces(detail, [4]));
+    assert.deepEqual([panel.detail.studs, panel.detail.spaces], [[], []]);
+  },
   'a joist right at the edge of a drawing does not end the roof'() {
     const rect = (name, k, x1, y1, x2, y2) => ({ name, k, cat: 'Boards', points: [x1, y1, x2, y1, x2, y2, x1, y2] }),
       { wall, highIndoor } = app.junctionInput(app.junctionContext(usual('parapet', 'w_new_full', 'f_warm'))),

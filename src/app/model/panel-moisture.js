@@ -128,8 +128,10 @@ function spotsOf(numbers) {
     return { side, n: same.indexOf(number) + 1, of: same.length };
   });
 }
-// The parts that can be checked. Those with the same layers and studs count once
-function plainParts() {
+// The parts that can be checked: those between a room and the outdoor air
+const plainParts = () => allParts().filter(({ between }) => !between);
+// These and the floors and walls between two rooms, which matter only for their joists. Those with the same layers and studs count once
+function allParts() {
   const { junction, detail, layout, result } = panel,
     parts = [];
   if (junction) {
@@ -138,7 +140,7 @@ function plainParts() {
   } else
     for (const n of elementsInOrder()) {
       const element = layout.elements[n],
-        { side, kind, tilt, layers, sheets, place } = element,
+        { side, kind, tilt, layers, sheets, place, between } = element,
         studs = studsOf(element),
         studsKey = own => JSON.stringify({ ...own, shapes: null });
       const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
@@ -148,6 +150,7 @@ function plainParts() {
           p =>
             p.kind === kind &&
             p.tilt === tilt &&
+            p.between === between &&
             makeUp(p.drawn, p.sheets) === makeUp(layers, sheets) &&
             studsKey(p.studs) === studsKey(studs),
         );
@@ -161,6 +164,7 @@ function plainParts() {
           ...designOfElement({ kind, tilt, layers, sheets, place, studs }, detail),
           kind,
           tilt,
+          between, // 'room' or 'outdoors' on both sides
           out: place.out ?? (place.across ? [0, 1] : [1, 0]),
           sides: [side],
           elements: [n],

@@ -2544,6 +2544,9 @@ figure.studs-at {
 #panel-map .side {
   position: absolute;
 }
+#panel-map .rooms {
+  mask-composite: intersect;
+}
 #panel-map .rooms path {
   fill: var(--t);
   fill-opacity: 0.13;

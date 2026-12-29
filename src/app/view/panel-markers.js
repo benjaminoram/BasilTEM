@@ -51,7 +51,7 @@ function drawWithMarkers(box, { edges, regions, cuts, beyond = [], height, drawM
   stage.prepend(holder);
   drawMap(holder, map.h);
   const toStage = ([x, y]) => [map.x + ((x - edges[0]) * map.w) / (edges[1] - edges[0]), map.y + ((edges[3] - y) * map.h) / (edges[3] - edges[2])]; // prettier-ignore
-  holder.insertAdjacentHTML('beforebegin', svg(W, H, 'Heated rooms', roomsIn(regions, toStage), `class="rooms" width="${W}"`)); // prettier-ignore
+  holder.insertAdjacentHTML('beforebegin', svg(W, H, 'Heated rooms', roomsIn(regions, toStage, map, cuts, beyond), `class="rooms" width="${W}" style="mask-image:${fadesPast(map, cuts)}"`)); // prettier-ignore
   if (beyond.length) drawBeyond(stage, holder, beyond, toStage, map, [W, H]);
   names.forEach((name, n) => {
     if (!places[n]) return name.remove();
@@ -61,13 +61,52 @@ function drawWithMarkers(box, { edges, regions, cuts, beyond = [], height, drawM
   holder.insertAdjacentHTML('afterend', svg(W, H, 'Which air each name stands for', places.map(place => (place ? arrowTo(place) : '')).join(''), `class="arrows" width="${W}"`)); // prettier-ignore
   if (cuts) nameSides(stage, cuts, map);
 }
-// The air of all rooms, as one shape
-const roomsIn = (regions, toStage) => {
-  const outlines = regions
-    .filter(({ kind }) => kind === 'room')
-    .flatMap(({ rectangles, triangles }) => triangles ?? rectangles.map(([a, b, c, d]) => [a, b, c, b, c, d, a, d]))
-    .map(corners => `M${pairs(corners).map(p => toStage(p).map(v => v.toFixed(2)).join(' ')).join('L')}Z`); // prettier-ignore
+// The air of all rooms, as one shape. It goes on past the sides where the building does, beside the elements there
+const roomsIn = (regions, toStage, map, cuts, beyond) => {
+  const pieces = regions
+      .filter(({ kind }) => kind === 'room')
+      .flatMap(({ rectangles, triangles }) => triangles ?? rectangles.map(([a, b, c, d]) => [a, b, c, b, c, d, a, d]))
+      .map(corners => pairs(corners).map(toStage)),
+    outlines = [...pieces, ...roomsBeyond(pieces, toStage, map, cuts, beyond)].map(points => `M${points.map(p => p.map(v => v.toFixed(2)).join(' ')).join('L')}Z`); // prettier-ignore
   return `<path d="${outlines.join('')}"/>`;
+};
+function roomsBeyond(pieces, toStage, map, cuts, beyond) {
+  const past = roomBeyond(cuts),
+    isAt = (a, b) => Math.abs(a - b) < 0.5, // px
+    sides = [
+      { axis: 0, at: map.x, by: -past.left },
+      { axis: 0, at: map.x + map.w, by: past.right },
+      { axis: 1, at: map.y, by: -past.top },
+      { axis: 1, at: map.y + map.h, by: past.bottom },
+    ].filter(({ by }) => by),
+    // an element that leans takes the air beside it along
+    ends = beyond.flatMap(({ points, out }) => [points[0], points.at(-1)].map(point => ({ point: toStage(point), way: [out[0], -out[1]] }))), // prettier-ignore
+    moved = (point, { axis, by }) => {
+      const way = ends.find(end => end.point.every((v, i) => isAt(v, point[i])))?.way,
+        lean = way && way[axis] * by > 0 ? way[1 - axis] / Math.abs(way[axis]) : 0,
+        to = [...point];
+      to[axis] += by;
+      to[1 - axis] += lean * Math.abs(by);
+      return to;
+    },
+    list = [];
+  for (const side of sides)
+    for (const piece of pieces)
+      piece.forEach((a, n) => {
+        const b = piece[(n + 1) % piece.length];
+        if ([a, b].every(point => isAt(point[side.axis], side.at))) list.push([a, b, moved(b, side), moved(a, side)]);
+      });
+  // the corner between two such sides
+  for (const { at: x, by: dx } of sides.filter(({ axis }) => axis === 0))
+    for (const { at: y, by: dy } of sides.filter(({ axis }) => axis === 1))
+      if (pieces.some(piece => piece.some(point => isAt(point[0], x) && isAt(point[1], y)))) list.push([[x, y], [x + dx, y], [x + dx, y + dy], [x, y + dy]]); // prettier-ignore
+  return list;
+}
+// The masks that fade a drawing out past those sides, one for each direction
+const fadesPast = ({ x, y, w, h }, cuts) => {
+  const { left, right, top, bottom } = roomBeyond(cuts),
+    fade = (way, from, before, size, after) => `linear-gradient(${way}, #0000 ${from - before}px, #000 ${from}px, #000 ${from + size}px, #0000 ${from + size + after}px)`; // prettier-ignore
+  return `${fade('to right', x, left, w, right)}, ${fade('to bottom', y, top, h, bottom)}`;
 };
 // A short piece of everything that goes on past a side, in the colours that it has there and along its own direction
 function drawBeyond(stage, holder, beyond, toStage, map, [W, H]) {

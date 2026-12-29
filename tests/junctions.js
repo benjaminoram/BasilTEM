@@ -629,6 +629,60 @@ const CHECKS = {
     assert.equal(panel.input.stillAir.length, 2);
     assert.equal(panel.input.shapes.filter(shape => shape.k > 0.036 && shape.k < 0.07).length, 2);
 
+    {
+      // membranes drawn as lines: a polyline round the corner of the room, by its type
+      const line = (id, type, ...points) => ({ id, kind: 'poly', type, points }),
+        withLines = (...lines) => {
+          const { drawing } = drawn('w_tf_brick', 'wall');
+          read('w_tf_brick', 'wall');
+          app.readForPanel({ ...drawing, objects: [...drawing.objects, ...lines] });
+          return app.plainParts();
+        },
+        { drawing: frame } = drawn('w_tf_brick', 'wall'),
+        wool35 = frame.objects.find(o => o.type === name('mw35')),
+        inner = wool35.end[0],
+        [plain] = withLines(),
+        sheets = part => part.design.layers.filter(l => app.MATERIALS[l.id].mem).map(l => l.id);
+      assert.deepEqual(sheets(plain), []);
+      const [lined] = withLines(line(90, name('vcl_foil'), [inner + 4, -1000], [inner + 4, 1000], [-300, 1000]));
+      assert.deepEqual(lined.sheets, { [lined.drawn.length - 1]: { id: 'vcl_foil', ids: [90] } });
+      assert.deepEqual(sheets(lined), ['vcl_foil']);
+      assert.equal(lined.design.layers.findIndex(l => l.id === 'vcl_foil'), lined.design.layers.findIndex(l => l.id === 'gyp') - 1); // prettier-ignore
+      assert.equal(lined.origins.length, lined.design.layers.length);
+      // on both outer faces, and from plain words
+      const [faced] = withLines(line(91, 'VCL', [inner + 13, -900], [inner + 13, 900]), line(92, 'Breather membrane', [0, -1000], [0, 1000])); // prettier-ignore
+      assert.deepEqual([sheets(faced), faced.design.layers[0].id, faced.design.layers.at(-1).id], [['brm', 'vcl_pe'], 'brm', 'vcl_pe']); // prettier-ignore
+      // on one half only, so the two sides are not alike
+      const halves = withLines(line(93, 'VCL', [inner, 0], [inner, 1000]));
+      assert.deepEqual(Object.fromEntries(halves.map(p => [p.sides.join(), sheets(p)])), {
+        bottom: [],
+        top: ['vcl_pe'],
+      });
+      // in the middle of a layer, too short, or no membrane
+      const [none] = withLines(line(94, 'VCL', [inner - 50, -1000], [inner - 50, 1000]), line(95, 'VCL', [inner, 0], [inner, 200]), line(96, 'Hidden edge', [inner, -1000], [inner, 1000])); // prettier-ignore
+      assert.deepEqual([sheets(none), app.linesElsewhere([none])], [[], [{ typeName: 'VCL', membrane: 'vcl_pe', ids: [94, 95] }]]); // prettier-ignore
+      // a drawn one is changed in the drawing, others here
+      const change = (part, edit) => {
+        const next = app.clone(part.design);
+        edit(next.layers);
+        return app.fixForDetail(next, part.design, part);
+      };
+      assert.equal(
+        change(lined, layers => (layers.find(l => l.id === 'vcl_foil').id = 'vcl_smart')),
+        null,
+      );
+      assert.deepEqual(Object.values(change(lined, layers => layers.splice(layers.findIndex(l => l.id === 'osb'), 0, { id: 'brm', d: 0 })).membranes), ['brm']); // prettier-ignore
+      // in a ceiling too, and in the room on the other side
+      const ceiling = drawn('l_cold_br', 'roof').drawing,
+        board = ceiling.objects.at(-1);
+      read('l_cold_br', 'roof');
+      app.readForPanel({ ...ceiling, objects: [...ceiling.objects, line(97, 'VCL', [-1000, board.end[1]], [1000, board.end[1]])] }); // prettier-ignore
+      assert.deepEqual(
+        Object.values(app.plainParts()[0].sheets).map(s => s.id),
+        ['vcl_pe'],
+      );
+      assert.equal(app.plainParts()[0].design.layers.at(-2).id, 'vcl_pe');
+    }
     // joists of a cold loft are lower than its insulation
     read('l_cold_br', 'roof');
     app.chooseStuds(panel.detail, 'roof', name('mw44'));

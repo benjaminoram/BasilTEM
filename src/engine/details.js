@@ -181,11 +181,14 @@ function layersOf(outwards, count, cells, thicknessOf) {
   });
   return layers.reverse();
 }
-// The plain elements that go on beyond the cuts: { list: [{ side, kind, U, depth, length, layers }], loose }.
+// The plain elements that go on beyond the cuts: { list: [{ side, kind, U, depth, length, layers, place }], loose }.
 // kind: 'wall', 'roof' with the room below it, or 'floor' with the room above it.
+// place: where it is in the drawing, in mm: { across: 0 if its depth runs along x, else 1, surface: of the room, outwards: 1 or -1
+// for the direction of its outer side, along: [from, to] of its length }
 // loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
 function flanksOf(reading, plan) {
-  const { cells, sizeOf, lanes, cuts } = reading,
+  const { cells, sizeOf, lanes, cuts, ps, qs, window } = reading,
+    nQ = qs.length - 1,
     list = [];
   let loose = null;
   for (const side in cuts) {
@@ -195,6 +198,20 @@ function flanksOf(reading, plan) {
       opposite = Object.keys(DETAIL_SIDES).find(other => DETAIL_SIDES[other][0] === name && DETAIL_SIDES[other][1] !== end), // prettier-ignore
       row = lanes[side],
       partAt = n => cells[row[n][0]];
+    // p runs against x, and q runs with y
+    const placeOf = (cell, length, roomFirst) => {
+      const lines = across ? qs : ps,
+        n = across ? cell % nQ : Math.floor(cell / nQ),
+        flipped = across ? 1 : -1,
+        edge = window[name][end],
+        reach = [edge, edge + (end ? -length : length)].map(v => v * MM * (axis ? 1 : -1));
+      return {
+        across,
+        surface: lines[roomFirst ? n : n + 1] * MM * flipped,
+        outwards: roomFirst ? flipped : -flipped,
+        along: reach.sort((a, b) => a - b),
+      };
+    };
     for (let from = 0; from < row.length; from++) {
       if (isAir(partAt(from))) continue;
       let to = from;
@@ -221,6 +238,7 @@ function flanksOf(reading, plan) {
           depth: sum(run.map(n => thicknessOf(row[n][0]))),
           length,
           layers: layersOf(fromRoom, run.length, cells, thicknessOf),
+          place: placeOf(fromRoom[0], length, roomFirst),
         });
       }
       from = to;
@@ -241,7 +259,7 @@ function detailLayout(input) {
     problem,
     elements: problem
       ? []
-      : flanksOf(reading, input.plan).list.map(({ side, kind, layers }) => ({ side, kind, layers })),
+      : flanksOf(reading, input.plan).list.map(({ side, kind, layers, place }) => ({ side, kind, layers, place })),
   };
 }
 const DETAIL_PROBLEMS = {

@@ -111,6 +111,13 @@ function cornersOf({ kind, start, end, points, closed }) {
   const meets = Math.abs(first[0] - last[0]) < LEVEL && Math.abs(first[1] - last[1]) < LEVEL;
   return closed || meets ? list.map(([x, y]) => [x, y]) : null;
 }
+// Points of a line or an open polyline, or null
+function openLineOf({ kind, start, end, points }) {
+  if (kind === 'line') return isPair(start) && isPair(end) ? [start, end] : null;
+  if (kind !== 'poly' || !Array.isArray(points)) return null;
+  const list = typeof points[0] === 'number' ? pairs(points.slice(0, points.length - (points.length % 2))) : points;
+  return list.length > 1 && list.length <= MAX_SHAPE_NUMBERS && list.every(isPair) ? list : null;
+}
 // The outline with exact right angles, or null if it has a sloping or curved edge. A hole can be joined to the outside by
 // a line that runs there and back, which may slope
 function squaredOf(corners) {
@@ -155,7 +162,7 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
 // Everything in a file of basilcad that could be a material: { shapes: [{ id, typeName, material, points }], sloping: [{ typeName,
-// material }], walls }. Throws a message for the user if it is no drawing
+// material }], lines: [{ id, typeName, points: [[x, y]] }] open ones with a type, walls }. Throws a message for the user if it is no drawing
 function readShapes(data) {
   if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
     throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
@@ -164,6 +171,7 @@ function readShapes(data) {
     types = new Map(listOf('types').map(t => [t.id ?? t.name, t])),
     hidden = new Set(listOf('layers').filter(l => !l.visible).map(l => l.id ?? l.name)), // prettier-ignore
     shapes = [],
+    lines = [],
     sloping = [];
   let walls = 0;
   for (const object of listOf('objects')) {
@@ -173,7 +181,11 @@ function readShapes(data) {
       typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
     if (object.kind === 'circle') sloping.push({ typeName, material: materialOfType(typeName, type) });
     const corners = cornersOf(object);
-    if (!corners) continue;
+    if (!corners) {
+      const points = object.wall ? null : openLineOf(object);
+      if (points && typeName) lines.push({ id: object.id, typeName, points });
+      continue;
+    }
     const squared = squaredOf(corners);
     if (!squared) {
       sloping.push({ typeName, material: materialOfType(typeName, type) });
@@ -183,7 +195,7 @@ function readShapes(data) {
     if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
     shapes.push({ id: object.id, typeName, material: materialOfType(typeName, type), points });
   }
-  return { shapes, sloping, walls };
+  return { shapes, sloping, lines, walls };
 }
 function refuseSloping(sloping) {
   if (!sloping.length) return;

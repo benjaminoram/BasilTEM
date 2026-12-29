@@ -28,6 +28,7 @@ const names = [
   ...['newDesign', 'cleanDesign', 'changeSetting', 'changeLayer', 'putConstruction', 'setLayerMaterial', 'clone'],
   ...[
     'studPlace',
+    'linesElsewhere',
     'placeStuds',
     'cleanDetail',
     'engineInput',

@@ -104,12 +104,14 @@ const WORDS = [
 ];
 // For the types of a drawing for a junction: { type name: id }, without those that stand for no material
 const usualChoices = names => Object.fromEntries(names.map(name => [name, materialOfWords(name)]).filter(([, id]) => id && Object.hasOwn(MATERIALS, id) && !Object.hasOwn(LEFT_OUT, id))); // prettier-ignore
-function materialOfWords(name) {
-  const plain = name
+const plainWords = name =>
+  name
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+function materialOfWords(name) {
+  const plain = plainWords(name);
   const phrase = PHRASES.find(([pattern]) => pattern.test(plain));
   if (phrase) return phrase[1];
   for (const word of plain.split(' ').reverse()) {

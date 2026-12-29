@@ -9,10 +9,11 @@ function hoursByMonth({ wet }, startMonth) {
 }
 // Places that are for information only in the mould check do not count, except the back of an outer skin such as sheet steel:
 // nothing there feeds mould, but water runs off it. Masonry skins stay out because rain wets them anyway, and so does foam
-// bonded to metal, which leaves no space for water.
+// bonded to metal, which leaves no space for water. But where the insulation does collect water, its faces count too: the
+// verdict names that water, and this has to agree with it.
 const isBondedFoam = (a, b) => a.tight && b.ins && b.mu >= 30;
-function countsForCondensation({ info, left, right }, design) {
-  if (!info) return true;
+function countsForCondensation({ info, left, right }, design, isWet) {
+  if (!info || isWet(left) || isWet(right)) return true;
   if (left !== 0 || right == null) return false;
   const [skin, behind] = [left, right].map(i => material(design.layers[i].id, design));
   return !skin.min && !isBondedFoam(skin, behind) && !isBondedFoam(behind, skin);
@@ -42,10 +43,13 @@ const knownRisks = new WeakMap(); // by result, which a stud check replaces
 function condensationOf({ design, result }) {
   if (knownRisks.has(result)) return knownRisks.get(result);
   const { positions, startMonth, studs } = result,
-    counted = positions.filter(p => countsForCondensation(p, design)),
+    isWet = i => i != null && waterHeld(result, design, i) > DRIPS,
+    counted = positions.filter(p => countsForCondensation(p, design, isWet)),
     cold = counted.filter(isAtBoth),
     plain = counted.filter(p => !isAtBoth(p) && !isStudPlace(p)),
-    along = studs ? [studs.wettest, ...studs.places.slice(1).filter(p => countsForCondensation(p, design))] : null,
+    along = studs
+      ? [studs.wettest, ...studs.places.slice(1).filter(p => countsForCondensation(p, design, isWet))]
+      : null,
     between = riskOf(plain, startMonth),
     beside = along && riskOf(along, startMonth),
     line = beside && compareRisk(beside, between) >= 0 ? 'beside' : 'between',

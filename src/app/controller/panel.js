@@ -1,10 +1,11 @@
 // ---------- the live panel in basilcad ----------
 // Messages, all with the window that holds this one:
-//   here   { kind: 'basilwet-live', id, drawing, detail, selected, theme }   after each edit. Without drawing only the rest
-//          changed. selected: ids of the closed shapes that are selected
+//   here   { kind: 'basilwet-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
+//          rest changed. selected: ids of the closed shapes that are selected, lines: of the open lines
 //   back   { kind: 'basilwet-panel', ready: true }          this page listens now
 //          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
 //          { kind: 'basilwet-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
+//          { kind: 'basilwet-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
 //          { kind: 'basilwet-panel', id, select }           ids of the shapes to select
 //          { kind: 'basilwet-panel', id, step }             'undo' or 'redo', from the keyboard
 // Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
@@ -14,7 +15,8 @@ let holderOrigin = null,
   panelRun = 0,
   calculatedKey = '';
 
-const MOST_SELECTED = 2000;
+const MOST_SELECTED = 2000,
+  MEMBRANE_COLOUR = '#2563c9'; // of the lines
 const tellBasilcad = message => parent.postMessage({ kind: 'basilwet-panel', id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
 
 function startPanel() {
@@ -38,7 +40,7 @@ function startPanel() {
   }).observe(main);
   tellBasilcad({ ready: true });
 }
-function takeLiveDrawing({ id, drawing, detail, selected, theme }) {
+function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
   if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
     document.documentElement.dataset.theme = theme;
     drawPanelMap();
@@ -52,6 +54,7 @@ function takeLiveDrawing({ id, drawing, detail, selected, theme }) {
     panel.drawing = drawing;
   }
   panel.selected = Array.isArray(selected) ? selected.slice(0, MOST_SELECTED) : [];
+  panel.selectedLines = Array.isArray(lines) ? lines.slice(0, MOST_SELECTED) : [];
   if (drawing) updatePanel();
   else {
     followSelection();
@@ -168,6 +171,17 @@ const PANEL_ACTIONS = {
   panelJoint(value) {
     const [key, ...between] = JSON.parse(value);
     openPicking({ kind: 'membrane', key, between });
+  },
+  panelLines(value) {
+    const { ids, isDrawn } = JSON.parse(value);
+    openPicking({ kind: 'line', ids });
+    if (isDrawn) tellBasilcad({ select: ids });
+  },
+  panelLineMembrane(id) {
+    const { ids } = panel.picking,
+      { name } = id ? MATERIALS[id] : { name: NO_MATERIAL.none };
+    tellBasilcad({ lines: ids, membrane: id ? { name, colour: MEMBRANE_COLOUR } : { name } });
+    closePicking();
   },
   panelMembrane(id) {
     const { key } = panel.picking;

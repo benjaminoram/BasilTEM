@@ -64,16 +64,21 @@ function timberCheck(timber, design) {
     text: `Highest daily value in the wettest 10 mm, final year. Limit ${limit}% by mass for ${solid ? 'solid timber' : 'wood-based panels'}.${decay}`,
   };
 }
-// Insulation that cannot absorb water: its peak water content, if there is enough to mention
+// Highest water content of the final year in insulation that cannot absorb it, g/m2. 0 for other layers
+const DRIPS = 200; // g/m2 from which water can run off
+function waterHeld(result, design, i) {
+  const { id, d } = design.layers[i],
+    m = material(id, design);
+  if (!m.ins || m.h || m.min || i <= result.vented) return 0;
+  return Math.max(...finalYear(result.layerWater[i])) * d;
+}
 function wetInsulationChecks(result, design) {
-  return design.layers.flatMap(({ id, d }, i) => {
-    const m = material(id, design);
-    if (!m.ins || m.h || m.min || i <= result.vented) return [];
-    const grams = Math.max(...finalYear(result.layerWater[i])) * d;
+  return design.layers.flatMap(({ id }, i) => {
+    const grams = waterHeld(result, design, i);
     if (grams <= 100) return [];
     return {
       kind: 'wetInsulation',
-      status: grams > 500 ? 'fail' : grams > 200 ? 'warn' : 'ok',
+      status: grams > 500 ? 'fail' : grams > DRIPS ? 'warn' : 'ok',
       title: `Water in the ${shortName(id, design).toLowerCase()}`,
       value: formatNumber(grams) + ' g/m²',
       text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
@@ -93,7 +98,7 @@ function studCondensationCheck({ studs }, design) {
     held = grams > 100 ? ` The insulation beside them holds up to ${formatNumber(grams)} g/m². Above about 200 g/m² water can run off or drip.` : ''; // prettier-ignore
   return {
     kind: 'studCondensation',
-    status: grams > 500 ? 'fail' : grams > 200 ? 'warn' : hours ? 'info' : 'ok',
+    status: grams > 500 ? 'fail' : grams > DRIPS ? 'warn' : hours ? 'info' : 'ok',
     title: `Condensation along the ${studName(design)}s`,
     value: hours ? `${formatNumber(hours)} hours a year` : 'None',
     text: hours

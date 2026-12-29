@@ -16,20 +16,28 @@ function fixForDetail(design, before, part) {
     membranes: { ...Object.fromEntries(Object.keys(were).map(key => [key, null])), ...sheets },
   };
 }
-// The membranes of a design by the joints of the drawing: { key: id }. null if one is at no joint between two drawn layers
-function sheetsOf({ layers }, { layers: drawn, origins, design }) {
+// The membranes of a design by the joints of the drawing: { key: id }. null if one is at no joint between two
+// drawn layers, or if one that is drawn as a line would change
+function sheetsOf({ layers }, { layers: drawn, origins, design, sheets: lines = {} }) {
   const solid = origins.filter((_, n) => !MATERIALS[design.layers[n].id]?.mem),
     sheets = {};
-  let count = 0;
+  let count = 0,
+    unchanged = 0;
   for (const { id } of layers) {
     if (!MATERIALS[id]?.mem) {
       count++;
       continue;
     }
-    const [outer, inner] = [solid[count - 1], solid[count]];
+    const [outer, inner] = [solid[count - 1], solid[count]],
+      line = lines[inner ?? drawn.length];
+    if (line) {
+      if (line.id !== id) return null;
+      unchanged++;
+      continue;
+    }
     if (outer == null) continue; // above the drawn layers, such as the underlay over a loft
     if (inner == null || inner === outer || sheets[drawn[inner].key]) return null;
     sheets[drawn[inner].key] = id;
   }
-  return sheets;
+  return unchanged === Object.keys(lines).length ? sheets : null;
 }

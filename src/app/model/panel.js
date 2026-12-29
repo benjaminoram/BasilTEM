@@ -28,6 +28,8 @@ const panel = {
   detail: null, // what the user said about it, or null for a junction
   junction: null, // context of the junction, or null for a detail
   selected: [], // ids of the closed shapes that are selected in basilcad
+  selectedLines: [], // and of the open lines
+  lines: [], // [{ id, typeName, membrane, points }] of the lines that stand for a membrane, see panel-lines.js
   input: null, // for the engine, or null if there is nothing to calculate
   layout: null, // of a detail, see detailLayout() in the engine
   shapes: [], // of a detail
@@ -43,7 +45,7 @@ const panel = {
   isNew: false, // no tab was chosen yet for this drawing
   // what is being chosen on the Build-up tab, or null:
   //   { kind: 'material', typeName, ids, all, query }   ids: the shapes it started from. all: for all shapes of the type
-  //   { kind: 'membrane', key, between }   { kind: 'studs' }   { kind: 'joint' }: where to add a membrane
+  //   { kind: 'membrane', key, between }   { kind: 'line', ids }: a membrane for these lines   { kind: 'studs' }   { kind: 'joint' }: where to add a membrane
   picking: null,
   part: null, // partKey() of the part on the Moisture tab, or null for the worst
   caseShown: null, // id of its condition, or null for the worst
@@ -83,7 +85,16 @@ function detailInput({ plan, cuts, airs, ...place }, shapes) {
 
 // Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
 function readForPanel(drawing) {
-  Object.assign(panel, { input: null, layout: null, shapes: [], pieces: [], leftOut: [], matched: [], message: null });
+  Object.assign(panel, {
+    input: null,
+    layout: null,
+    shapes: [],
+    pieces: [],
+    lines: [],
+    leftOut: [],
+    matched: [],
+    message: null,
+  });
   try {
     if (panel.junction) readJunctionForPanel(drawing);
     else readDetailForPanel(drawing);
@@ -123,13 +134,16 @@ function readJunctionForPanel(drawing) {
   Object.assign(panel, { junction: context, input });
 }
 function readDetailForPanel(drawing) {
-  const { shapes, sloping, walls } = readShapes(drawing),
+  const { shapes, sloping, lines, walls } = readShapes(drawing),
     { detail } = panel,
     materialOf = matchMaterials([...shapes, ...sloping]),
     known = shapes.filter(materialOf);
   // the swing of a door is no part of the section, but its type may name a door
   refuseSloping(sloping.filter(shape => shape.material || materialOf(shape)?.k));
   refuseTooMany(known);
+  panel.lines = lines
+    .map(line => ({ ...line, membrane: membraneOfWords(line.typeName) }))
+    .filter(line => line.membrane);
   if (!known.length) {
     panel.message = {
       title: 'Which materials are these shapes?',
@@ -140,6 +154,7 @@ function readDetailForPanel(drawing) {
   panel.shapes = known.map(shape => ({ ...materialOf(shape), points: shape.points }));
   const input = detailInput(detail, panel.shapes);
   panel.layout = HX.detailLayout(input);
+  for (const element of panel.layout.elements) element.sheets = sheetsOfElement(element, panel.lines);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];
   else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
@@ -163,7 +178,16 @@ const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
 
 // Starts with another drawing
 function openInPanel({ id, drawing, detail }) {
-  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null, moisture: null, selected: [] });
+  Object.assign(panel, {
+    id,
+    junction: null,
+    detail: null,
+    result: null,
+    first: null,
+    moisture: null,
+    selected: [],
+    selectedLines: [],
+  });
   Object.assign(panel, {
     tab: 'build',
     isNew: true,

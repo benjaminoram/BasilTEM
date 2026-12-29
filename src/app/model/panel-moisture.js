@@ -2,6 +2,7 @@
 // The moisture simulation is one-dimensional, so it cannot follow the detail itself. It can follow the plain wall, roof or
 // floor that goes on beyond the drawing, and mould on the coldest surface of the detail, whose temperature factor is known.
 //   part   { sides, kind, design, layers, drawn, origins, name }
+//            sheets    membranes that are drawn as lines, see panel-lines.js
 //            origins   for each layer of the design the number of the drawn one, or null
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
 //            layers    of the drawing, outside to room: { id, name, d, like, key, crossed }. crossed: by studs. like: name of the material whose moisture
@@ -44,7 +45,7 @@ function moistureMaterial({ name, k, cat }) {
 }
 
 // A design with the layers of an element of the drawing
-function designOfElement({ kind, layers: drawn }, detail) {
+function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
@@ -55,7 +56,7 @@ function designOfElement({ kind, layers: drawn }, detail) {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
       key = outer ? [kind, outer.name ?? 'cavity', name ?? 'cavity'].join('|') : null,
-      membrane = detail.membranes[key],
+      membrane = sheets[n]?.id ?? detail.membranes[key],
       layer = { id: 'air', d: thickness },
       shown = { name: ventilated ? 'Ventilated cavity' : name, d: thickness, like: null, key };
     if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
@@ -73,7 +74,11 @@ function designOfElement({ kind, layers: drawn }, detail) {
     while (origins.length < put.length) origins.push(n);
     layers.push({ ...shown, id: layer.id, crossed: crossed[n]?.crossed >= LEAST_REST ? crossed[n] : null });
   });
-  const outermost = material(put[0].id, design),
+  if (sheets[drawn.length]) {
+    put.push({ id: sheets[drawn.length].id, d: 0 });
+    origins.push(drawn.length);
+  }
+  const outermost = material(put.find(l => l.d > 0).id, design),
     element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,
     needsSheet = element === 'flat' && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
   const above = element === 'loft' ? clone(LOFT_ABOVE) : needsSheet ? [{ ...ROOF_SHEET }] : [];
@@ -90,13 +95,23 @@ function plainParts() {
     const { wallDesign, otherDesign } = junction;
     for (const design of [wallDesign, otherDesign]) if (design) parts.push({ kind: 'design', sides: [], design: clone(design), layers: [], name: fullTitle(design) }); // prettier-ignore
   } else
-    for (const { side, kind, layers } of layout?.elements ?? []) {
-      const makeUp = list => JSON.stringify(list.map(({ name, k, cat, d }) => [name, k, cat, Math.round(d * 10)])),
-        alike = parts.find(p => p.kind === kind && makeUp(p.drawn) === makeUp(layers));
+    for (const { side, kind, layers, sheets } of layout?.elements ?? []) {
+      const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
+        makeUp = (list, own) =>
+          JSON.stringify([membranes(own), ...list.map(({ name, k, cat, d }) => [name, k, cat, Math.round(d * 10)])]),
+        alike = parts.find(p => p.kind === kind && makeUp(p.drawn, p.sheets) === makeUp(layers, sheets));
       if (alike) {
         alike.sides.push(side);
+        alike.sheets = Object.fromEntries(Object.entries(sheets).map(([n, { id, ids }]) => [n, { id, ids: [...new Set([...alike.sheets[n].ids, ...ids])] }])); // prettier-ignore
         alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
-      } else parts.push({ ...designOfElement({ kind, layers }, detail), kind, sides: [side], drawn: layers });
+      } else
+        parts.push({
+          ...designOfElement({ kind, layers, sheets }, detail),
+          kind,
+          sides: [side],
+          drawn: layers,
+          sheets,
+        });
     }
   for (const { design } of parts) {
     design.id = 'panel';

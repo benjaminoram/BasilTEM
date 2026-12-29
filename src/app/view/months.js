@@ -33,13 +33,16 @@ function casesTable() {
 
 const hoursText = hours => `${formatNumber(hours)} hour${hours === 1 ? '' : 's'}`;
 // Says in which months and where condensation is likely
-function condensationSummary({ design }, { shown: { likely, likelyMonths, worst } }) {
+function condensationSummary({ design, result }, { shown: { likely, likelyMonths, worst } }) {
   const place = placeName(worst.position, design);
   if (likelyMonths)
     return `<b>Condensation is likely in ${likelyMonths === 12 ? 'every month' : `${likelyMonths} month${likelyMonths > 1 ? 's' : ''}: ${monthRanges(likely)}`}.</b> It lasts longest ${escapeHtml(place)}, ${hoursText(worst.total)} in the year.${isDrainedFace(worst.position, design) ? ' The masonry outside this cavity gets wet from rain, so some water here is normal if the cavity can drain.' : ''}`;
+  // damp air alone can put water into a thick layer
+  const wet = design.layers.findIndex((_, i) => waterHeld(result, design, i) > DRIPS),
+    held = wet < 0 ? '' : ` But the ${escapeHtml(shortName(design.layers[wet].id, design).toLowerCase())} takes up to ${formatNumber(waterHeld(result, design, wet))} g/m² of water from humid air.`; // prettier-ignore
   if (worst.total)
-    return `<b>Condensation is not likely in any month.</b> It forms for only ${hoursText(worst.total)} in the year, ${escapeHtml(place)}.`;
-  return `<b>Condensation is not likely in any month.</b> Humidity comes closest ${escapeHtml(place)}, with a highest daily value of ${formatNumber(worst.peakRH)}%.`;
+    return `<b>Condensation is not likely in any month.</b> It forms for only ${hoursText(worst.total)} in the year, ${escapeHtml(place)}.${held}`;
+  return `<b>Condensation is not likely in any month.</b> Humidity comes closest ${escapeHtml(place)}, with a highest daily value of ${formatNumber(worst.peakRH)}%.${held}`;
 }
 // The outer face of what stands behind a cavity in a masonry wall
 const isDrainedFace = ({ kind, left }, design) =>

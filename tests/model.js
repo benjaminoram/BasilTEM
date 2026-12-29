@@ -273,6 +273,18 @@ const CHECKS = {
     assert.equal(app.condensationOf(result([plain, surface], drier)).line, 'between');
     assert.equal(app.monthRanges([...'100001100000'].map(Number)), 'January, and June to July');
   },
+  'the months of condensation agree with a verdict of water in the insulation'() {
+    // PIR between felt and polythene under a concrete deck, which room air leaks into: only the felt is wet
+    const roof = newDesign('f_warm_sp');
+    roof.layers = [['bit', 8], ['pir_g', 150], ['vcl_pe25', 0], ['conc_r', 193], ['air', 45], ['vcl_hv', 0], ['gyp', 15]].map(([id, d]) => ({ id, d })); // prettier-ignore
+    roof.conditions.airtightness = 10;
+    const input = app.engineInput(roof, null, { years: 2 }),
+      analysis = app.analysisOf(roof, input, app.HX.assess(input)),
+      { between } = app.condensationOf(analysis);
+    assert.equal(analysis.judgement.headline, 'Water collects in the insulation');
+    assert.ok(between.likelyMonths > 5, `${between.likelyMonths} months`);
+    assert.deepEqual([between.worst.position.left, between.worst.position.right], [0, 1]);
+  },
   'months of the simulation add up to its days'() {
     const design = newDesign('w_new_part'),
       result = app.HX.assess(app.engineInput(design, null, { years: 1 })),

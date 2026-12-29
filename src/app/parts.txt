@@ -45,6 +45,7 @@ view/panel-studs.js
 view/panel-build.js
 view/panel-setup.js
 view/report.js
+view/panel-report.js
 view/picker.js
 view/setup.js
 view/caution.js
@@ -57,6 +58,7 @@ controller/junctions.js
 controller/basilcad.js
 controller/panel.js
 controller/panel-moisture.js
+controller/panel-report.js
 controller/build-up-links.js
 controller/actions.js
 controller/start.js

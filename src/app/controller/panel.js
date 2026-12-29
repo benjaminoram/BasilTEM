@@ -1,12 +1,13 @@
 // ---------- the live panel in basilcad ----------
 // Messages, all with the window that holds this one:
-//   here   { kind: 'basiltem-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
+//   here   { kind: 'basiltem-live', id, drawing, detail, selected, lines, theme, wants }   after each edit. Without drawing only the
 //          rest changed. selected: ids of the closed shapes that are selected, lines: of the open lines
 //   back   { kind: 'basiltem-panel', ready: true }          this page listens now
 //          { kind: 'basiltem-panel', id, detail }           to keep in the drawing
 //          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
 //          { kind: 'basiltem-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
 //          { kind: 'basiltem-panel', id, select }           ids of the shapes to select
+//          { kind: 'basiltem-panel', id, report }           the picture and the tables, if wants came with the drawing: panel-report.js
 //          { kind: 'basiltem-panel', id, step }             'undo' or 'redo', from the keyboard
 // basilcad before its build 579 says basilwet-live and basilwet-panel. It is answered in its own words, and until the first
 // message tells which one it is, this page says that it is ready in both.
@@ -45,7 +46,8 @@ function startPanel() {
   }).observe(main);
   for (const kind of Object.values(PANEL_KINDS)) tellBasilcad({ kind, ready: true });
 }
-function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
+function takeLiveDrawing({ id, drawing, detail, selected, lines, theme, wants }) {
+  const asked = drawing ? wantReport(wants) : null;
   if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
     document.documentElement.dataset.theme = theme;
     drawPanelMap();
@@ -60,7 +62,7 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
   }
   panel.selected = Array.isArray(selected) ? selected.slice(0, MOST_SELECTED) : [];
   panel.selectedLines = Array.isArray(lines) ? lines.slice(0, MOST_SELECTED) : [];
-  if (drawing) updatePanel();
+  if (drawing) updatePanel().then(() => tellReport(asked));
   else {
     followSelection();
     showPanel();

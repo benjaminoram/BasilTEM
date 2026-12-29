@@ -383,6 +383,13 @@ function junctionLines({ xy, T, columns, content, parts }, toX, toY, levels) {
     }
   return { edges: edges.join(''), isotherms: isotherms.join('') };
 }
+// The temperatures of the lines, as factors
+function isothermLevels({ outside, inside }) {
+  const levels = [];
+  for (let t = Math.ceil(outside / ISOTHERM_STEP) * ISOTHERM_STEP; t < inside; t += ISOTHERM_STEP)
+    levels.push((t - outside) / (inside - outside));
+  return levels;
+}
 // The pixel of an air space that lies farthest from anything else, for its name
 function middleOfAir(cellAt, { content, parts }, air, W, H) {
   const step = 6,
@@ -437,11 +444,7 @@ function drawSectionMap(box, { map, climate }, { name, view, noAirNames, height 
   });
   drawing.putImageData(image, 0, 0);
 
-  const levels = [];
-  if (isTemperature)
-    for (let t = Math.ceil(climate.outside / ISOTHERM_STEP) * ISOTHERM_STEP; t < climate.inside; t += ISOTHERM_STEP)
-      levels.push((t - climate.outside) / (climate.inside - climate.outside));
-  const { edges, isotherms } = junctionLines(map, toX, toY, levels),
+  const { edges, isotherms } = junctionLines(map, toX, toY, isTemperature ? isothermLevels(climate) : []),
     [coldX, coldY] = [toX(map.coldest[0]), toY(map.coldest[1])],
     airNames = noAirNames ? [] : [[1, 'Room'], [0, 'Outdoors']], // prettier-ignore
     names = airNames.map(([air, name]) => {

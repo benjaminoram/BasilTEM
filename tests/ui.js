@@ -1232,6 +1232,32 @@ const CHECKS = {
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     assert.equal(await page.evaluate(() => window.heard.at(-1).kind), 'basiltem-panel');
     await screenshot(page, 'panel');
+    // the picture and the tables for a sheet, once without and once with the moisture check
+    const { detail } = await page.evaluate(() => window.heard.filter(m => m.detail).at(-1)),
+      reports = await page.evaluate(
+        async message => {
+          const before = window.heard.length,
+            list = () => window.heard.slice(before).filter(m => m.report);
+          window.send(message);
+          while (!list().length || list().at(-1).report.busy) await new Promise(resolve => setTimeout(resolve, 50));
+          return list();
+        },
+        { id: 'c', drawing: own, detail, selected: [], theme: 'light', wants: { key: 'sheet', moisture: true } },
+      ),
+      [first, last] = reports.map(m => m.report);
+    assert.deepEqual(
+      [reports.length, reports[0].id, first.key, first.problem, first.busy],
+      [2, 'c', 'sheet', null, true],
+    );
+    assert.deepEqual(first.picture.box.map(Math.round), [-600, -1000, 1000, 1000]);
+    assert.match(first.picture.image, /^data:image\/png;base64,/);
+    assert.match(first.picture.edges + first.picture.isotherms, /^(M-?[\d.]+ -?[\d.]+L-?[\d.]+ -?[\d.]+)+$/);
+    assert.deepEqual(Object.keys(first.tables), ['heat', 'materials', 'elements', 'conditions']);
+    assert.deepEqual(Object.keys(last.tables), [...Object.keys(first.tables), 'moisture', 'checks', 'layers']);
+    for (const { columns, rows } of Object.values(last.tables))
+      assert.ok(
+        rows.length && rows.every(cells => cells.length === columns.length && !/<|undefined|NaN/.test(cells.join())),
+      );
     await page.goto('about:blank');
     await page.goto(link);
     await page.waitForFunction(() => document.getElementById('current-name')?.textContent === 'Wall from basilcad');

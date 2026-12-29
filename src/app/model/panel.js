@@ -199,7 +199,7 @@ function openInPanel({ id, drawing, detail }) {
     month: null,
     fixes: null,
   });
-  const set = drawing?.[NOTES_KEY]?.set;
+  const set = notesOf(drawing)?.set;
   try {
     if (set) {
       state.set = cleanSet(set);

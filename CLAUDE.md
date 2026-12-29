@@ -1,4 +1,4 @@
-# BasilWET: notes for Claude Code
+# BasilTEM: notes for Claude Code
 
 `README.md` describes the app, the folders, the tests and the build. Read its Development section first.
 

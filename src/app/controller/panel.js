@@ -1,33 +1,38 @@
 // ---------- the live panel in basilcad ----------
 // Messages, all with the window that holds this one:
-//   here   { kind: 'basilwet-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
+//   here   { kind: 'basiltem-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
 //          rest changed. selected: ids of the closed shapes that are selected, lines: of the open lines
-//   back   { kind: 'basilwet-panel', ready: true }          this page listens now
-//          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
-//          { kind: 'basilwet-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
-//          { kind: 'basilwet-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
-//          { kind: 'basilwet-panel', id, select }           ids of the shapes to select
-//          { kind: 'basilwet-panel', id, step }             'undo' or 'redo', from the keyboard
+//   back   { kind: 'basiltem-panel', ready: true }          this page listens now
+//          { kind: 'basiltem-panel', id, detail }           to keep in the drawing
+//          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
+//          { kind: 'basiltem-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
+//          { kind: 'basiltem-panel', id, select }           ids of the shapes to select
+//          { kind: 'basiltem-panel', id, step }             'undo' or 'redo', from the keyboard
+// basilcad before its build 578 says basilwet-live and basilwet-panel. It is answered in its own words, and until the first
+// message tells which one it is, this page says that it is ready in both.
 // Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
 const IN_PANEL = location.hash === '#panel' && parent !== window;
+const PANEL_KINDS = { 'basiltem-live': 'basiltem-panel', 'basilwet-live': 'basilwet-panel' }; // what is heard: how it is answered
 let holderOrigin = null,
+  answerKind = 'basiltem-panel',
   stopPanelRun = () => {},
   panelRun = 0,
   calculatedKey = '';
 
 const MOST_SELECTED = 2000,
   MEMBRANE_COLOUR = '#2563c9'; // of the lines
-const tellBasilcad = message => parent.postMessage({ kind: 'basilwet-panel', id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
+const tellBasilcad = message => parent.postMessage({ kind: answerKind, id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
 
 function startPanel() {
   state.page = 'panel';
   state.set = newSet(newDesign(PANEL_WALL));
   const main = document.createElement('main');
   main.id = 'panel';
-  main.innerHTML = `<div id="panel-head"></div><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilWET v${$('version-number').textContent}</p>`;
+  main.innerHTML = `<div id="panel-head"></div><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilTEM v${$('version-number').textContent}</p>`;
   document.body.prepend(main);
   addEventListener('message', ({ source, origin, data }) => {
-    if (source !== parent || data?.kind !== 'basilwet-live') return;
+    if (source !== parent || !Object.hasOwn(PANEL_KINDS, String(data?.kind))) return;
+    answerKind = PANEL_KINDS[data.kind];
     holderOrigin = origin === 'null' ? '*' : origin;
     takeLiveDrawing(data);
   });
@@ -38,7 +43,7 @@ function startPanel() {
     drawPanelMap();
     if (panel.tab === 'moisture') drawMonths();
   }).observe(main);
-  tellBasilcad({ ready: true });
+  for (const kind of Object.values(PANEL_KINDS)) tellBasilcad({ kind, ready: true });
 }
 function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
   if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
@@ -47,7 +52,7 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
     if (panel.tab === 'moisture') drawMonths();
   }
   if (drawing) {
-    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) {
+    if (id !== panel.id || !!panel.junction !== !!notesOf(drawing)?.set) {
       stopMoisture();
       openInPanel({ id, drawing, detail });
     } else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back

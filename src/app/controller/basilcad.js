@@ -31,7 +31,7 @@ async function unpackFromLink(text) {
     }
     return JSON.parse(await new Blob(parts).text());
   } catch {
-    throw new Error('The drawing in this link is damaged. In basilcad, choose Send to BasilWET again.');
+    throw new Error('The drawing in this link is damaged. In basilcad, choose Send to BasilTEM again.');
   }
 }
 
@@ -70,7 +70,7 @@ async function copyDrawing() {
   const text = JSON.stringify(currentDrawing());
   try {
     await navigator.clipboard.writeText(text);
-    notify('Copied. In basilcad choose File ▸ BasilWET ▸ Paste junction', 7000);
+    notify('Copied. In basilcad choose File ▸ BasilTEM ▸ Paste junction', 7000);
   } catch {
     notify('Copying is not allowed here. Save it as a file instead', 5000);
   }
@@ -99,7 +99,8 @@ function takeLinkedDrawing() {
   return true;
 }
 addEventListener('message', async ({ origin, source, data }) => {
-  if (origin !== new URL(BASILCAD).origin || data?.kind !== 'basilwet-drawing') return;
+  const former = data?.kind === 'basilwet-drawing'; // from basilcad before its build 578
+  if (origin !== new URL(BASILCAD).origin || !(former || data?.kind === 'basiltem-drawing')) return;
   const answer = await takeDrawing(data.drawing, { sent: true });
-  source.postMessage({ kind: 'basilwet-answer', id: data.id, ...answer }, origin);
+  source.postMessage({ kind: former ? 'basilwet-answer' : 'basiltem-answer', id: data.id, ...answer }, origin);
 });

@@ -1,9 +1,9 @@
 ---
 name: deploy
-description: Test and publish a new version of BasilWET to https://benjaminoram.github.io/BasilWet/. Use when the user types /deploy, or asks to deploy, publish, release or ship BasilWET.
+description: Test and publish a new version of BasilTEM to https://benjaminoram.github.io/BasilTEM/. Use when the user types /deploy, or asks to deploy, publish, release or ship BasilTEM.
 ---
 
-# Publish BasilWET
+# Publish BasilTEM
 
 A push to `main` changes the live app within a minute or so. Use `deploy/publish.js` for it, never a plain `git push`.
 

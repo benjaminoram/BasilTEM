@@ -6,7 +6,7 @@ const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const { ROOT } = require('./pass.js');
 
-const SITE = 'https://benjaminoram.github.io/BasilWet/';
+const SITE = 'https://benjaminoram.github.io/BasilTEM/';
 const MOST_MINUTES = 5; // GitHub Pages usually needs less than one
 const ASSETS = ['manifest.webmanifest', ...fs.readdirSync(path.join(ROOT, 'icons')).map(name => 'icons/' + name)];
 

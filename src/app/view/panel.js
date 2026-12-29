@@ -64,7 +64,7 @@ function panelHeat() {
 function panelFacts(result) {
   if (panel.junction) return [
     ...(result.steps.length ? [['Differs from the build-up', `At the ${result.steps.join(' and ')} of the red frame. ψ includes the difference`]] : []), // prettier-ignore
-    ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilWET']] : []), // prettier-ignore
+    ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilTEM']] : []), // prettier-ignore
     ...junctionFacts(panel.junction, result),
   ]; // prettier-ignore
   const { flanks, loose, climate, gaps, change, settled, factorUsual } = result;

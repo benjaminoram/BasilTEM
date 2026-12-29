@@ -116,6 +116,6 @@ async function usePanelFix(index) {
     }
     for (const [key, isSealed] of Object.entries(sealed)) setSealed(detail, key, isSealed);
   });
-  scrollTo(0, 0);
+  scrollPanel(0);
   if (!panel.message) checkMoisture();
 }

@@ -397,7 +397,7 @@ const SETTINGS = {
     max: 20,
     integer: true,
     options: [
-      ['auto', 'Until the yearly cycle repeats (3 to 10 years)'],
+      ['auto', 'Until the water settles (3 to 10 years)'],
       [1, '1 year'],
       ...[3, 5, 10, 20].map(n => [n, `${n} years`]),
     ],

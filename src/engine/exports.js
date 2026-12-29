@@ -10,6 +10,8 @@ const HX = {
   bridgeZone,
   leakageCoefficient,
   airtightnessOf,
+  waterHeld,
+  STILL_RISING,
   SEALED_Q50,
   psat,
   psatWater,

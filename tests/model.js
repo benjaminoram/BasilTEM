@@ -306,6 +306,20 @@ const CHECKS = {
     const fix = app.possibleFixes(analysis).find(f => f.title === 'Seal the membrane airtight');
     assert.deepEqual(fix.design.layers.map(l => l.sealed).filter(Boolean), [1]); // prettier-ignore
   },
+  'a simulation goes on while insulation gains water, and says so if it still does at the end'() {
+    // the water of the whole cold store wall settles after 3 years, but its insulation gains about 11 g/m2 every year
+    const wall = newDesign('c_cold'),
+      input = app.engineInput(wall),
+      result = app.HX.assess(input),
+      { judgement } = app.analysisOf(wall, input, result),
+      check = kind => judgement.checks.find(c => c.kind === kind);
+    assert.equal(result.years, 10);
+    assert.equal(judgement.headline, 'The insulation is still getting wetter');
+    assert.equal(check('wetInsulation').status, 'warn');
+    assert.match(check('wetInsulation').value, /^1\d\d g\/m², rising by 1\d g/);
+    assert.equal(check('balance').status, 'ok');
+    assert.match(check('balance').value, /^Still rising slowly, by \d/);
+  },
   'months of the simulation add up to its days'() {
     const design = newDesign('w_new_part'),
       result = app.HX.assess(app.engineInput(design, null, { years: 1 })),

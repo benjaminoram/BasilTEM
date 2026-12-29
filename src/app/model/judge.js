@@ -64,15 +64,9 @@ function timberCheck(timber, design) {
     text: `Highest daily value in the wettest 10 mm, final year. Limit ${limit}% by mass for ${solid ? 'solid timber' : 'wood-based panels'}.${decay}`,
   };
 }
-// Highest water content of the final year in insulation that cannot absorb it, g/m2. 0 for other layers
-const DRIPS = 200; // g/m2 from which water can run off
-function waterHeld(result, design, i, days = finalYear) {
-  const { id, d } = design.layers[i],
-    m = material(id, design);
-  if (!m.ins || m.h || m.min || i <= result.vented) return 0;
-  return Math.max(...days(result.layerWater[i])) * d;
-}
-const yearBeforeLast = daily => daily.slice(-2 * DAYS, -DAYS);
+const DRIPS = 200; // g/m2 in insulation that cannot absorb it, from which water can run off
+const waterHeld = (result, design, i, yearsBack) =>
+  HX.waterHeld({ layers: design.layers.map(({ id, d }) => ({ d, m: material(id, design) })) }, result, i, yearsBack);
 // "rising by 12 g/m² a year". gain: g/m2 in a year
 function trendText(gain) {
   if (Math.abs(gain) < 0.5) return 'steady';
@@ -84,13 +78,18 @@ function wetInsulationChecks(result, design) {
   return design.layers.flatMap(({ id }, i) => {
     const grams = waterHeld(result, design, i);
     if (grams <= 100) return [];
-    const trend = result.years > 1 ? `, ${trendText(grams - waterHeld(result, design, i, yearBeforeLast))}` : '';
+    const { years } = result,
+      gain = years > 1 ? grams - waterHeld(result, design, i, 1) : 0,
+      rising = gain >= HX.STILL_RISING,
+      trend = years > 1 ? `, ${trendText(gain)}` : '',
+      outlook = !rising ? '' : ` It is still rising after ${years} years${grams > DRIPS ? '' : ', so it could get there later'}.`; // prettier-ignore
     return {
       kind: 'wetInsulation',
-      status: grams > 500 ? 'fail' : grams > DRIPS ? 'warn' : 'ok',
+      status: grams > 500 ? 'fail' : grams > DRIPS || rising ? 'warn' : 'ok',
+      onlyRising: grams <= DRIPS,
       title: `Water in the ${lowerFirst(shortName(id, design))}`,
       value: `${formatNumber(grams)} g/m²${trend}`,
-      text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
+      text: `Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.${outlook}`,
     };
   });
 }
@@ -118,17 +117,23 @@ function studCondensationCheck({ studs }, design) {
 function balanceCheck({ drift, totalWater, years }, design) {
   const gain = drift * 1000, // g/m2 in the last year
     total = mean(finalYear(totalWater)) * 1000,
-    rising = years > 1 && gain > 50 && gain / total > 0.01;
+    rising = years > 1 && gain > 50 && gain / total > 0.01,
+    slowly = !rising && gain >= 0.5;
   let text = `The yearly cycle repeats after ${years} years, so the total is not building up. One layer can still get wetter while another dries.`;
   if (rising)
     text = `Water content is still rising after ${years} years. Thick walls can take decades to settle. If the curve is not flattening, the build-up cannot dry fast enough.`;
+  else if (slowly)
+    text = `The total is still rising slowly after ${years} years, but by too little for a warning. One layer can still get wetter faster than the whole.`;
   else if (gain < -50)
     text = `The ${wholeElement(design)} is still drying out, year by year. One layer can still get wetter while another dries.`;
   return {
     kind: 'balance',
     status: rising ? 'warn' : 'ok',
     title: `Change in total water, ${wholeElement(design)}`,
-    value: years > 1 ? capitalise(trendText(gain)) : 'Not known after one year',
+    value:
+      years > 1
+        ? capitalise(slowly ? `still rising slowly, by ${formatNumber(gain)} g/m² a year` : trendText(gain))
+        : 'Not known after one year',
     text,
   };
 }
@@ -234,7 +239,7 @@ const HEADLINES = {
   studCondensation: c => ({ headline: `${c.title} wets the insulation`, detail: c.text }),
   timber: c => ({ headline: 'Timber gets too wet', detail: `${c.title} reaches ${c.value}. ${c.text}` }),
   wetInsulation: c => ({
-    headline: 'Water collects in the insulation',
+    headline: c.onlyRising ? 'The insulation is still getting wetter' : 'Water collects in the insulation',
     detail: `${c.title} peaks at ${c.value}. ${c.text}`,
   }),
   balance: c => ({ headline: 'Not settled yet: moisture is still rising', detail: c.text }),

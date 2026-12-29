@@ -6,7 +6,7 @@
 //   indoor       room climate. loft: true if the ventilated layer is a loft
 //   bridges      brackets, wind posts and chimney stacks, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
 //                null. frameShare: timber share of those layers
-//   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
+//   years        number, or 'auto' to stop when the yearly cycle repeats and no insulation is still gaining water, after 3 to 10 years. start: first month. startHumidity 0 to 1
 //   airtightness q50 (a membrane layer with sealed: 1 on the room side of the main insulation lowers it, see airtightnessOf()), stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
 //   weakSpotFactor temperature factor of the coldest junction. chimneyFactor: of the surface beside a chimney stack, 0 if
@@ -306,6 +306,15 @@ function frostCounter(design, layers, sim) {
     },
   };
 }
+// Highest water content of a year in insulation that cannot absorb it, g/m2, 0 for other layers. yearsBack: 0 for the final year
+function waterHeld({ layers }, { layerWater, vented }, i, yearsBack = 0) {
+  const { m, d } = layers[i];
+  if (!m.ins || m.h || m.min || i <= vented) return 0;
+  const end = layerWater[i].length - 365 * yearsBack;
+  return Math.max(...layerWater[i].slice(end - 365, end)) * d;
+}
+const STILL_RISING = 10; // g/m2 in a year, from which such insulation counts as still gaining water
+
 const ROOFING = 'Roofing and cladding'; // material group that is not checked for frost
 
 const weatherOf = design =>
@@ -424,6 +433,9 @@ function assess(design, onProgress) {
   };
   const cycleRepeats = () => Math.abs(yearMean(0) - yearMean(1)) < Math.max(0.02, 0.005 * yearMean(1));
 
+  const insulationGains = () =>
+    layers.some((_, i) => waterHeld({ layers }, { layerWater, vented }, i) - waterHeld({ layers }, { layerWater, vented }, i, 1) >= STILL_RISING); // prettier-ignore
+
   const waterAtStart = sim.totalWater(),
     substeps = design.substeps || 1;
   let years = 0;
@@ -440,7 +452,7 @@ function assess(design, onProgress) {
       if (onProgress && day % 60 === 0) onProgress(day / (maxYears * 365));
     }
     years++;
-    if (design.years === 'auto' && years >= 3 && cycleRepeats()) break;
+    if (design.years === 'auto' && years >= 3 && cycleRepeats() && !insulationGains()) break;
   }
 
   const wall = steady(design),

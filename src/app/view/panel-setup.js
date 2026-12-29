@@ -5,7 +5,7 @@ function panelSetup(parts) {
   const design = detailDesign(detail),
     { setting } = settingFields(design, 'panel-'),
     fieldFor = (key, options) => setting('conditions.' + key, options).replace(`data-setting="conditions.${key}"`, `data-panel="${key}"`); // prettier-ignore
-  return `<div class="switch">${button('Seen from the side', 'panelPlan', { value: 'section', pressed: !detail.plan })}${button('From above', 'panelPlan', { value: 'plan', pressed: detail.plan })}</div>
+  return `<h3 id="panel-assessed">Drawing is assessed as…</h3><div class="switch" role="group" aria-labelledby="panel-assessed">${button('Section', 'panelPlan', { value: 'section', pressed: !detail.plan })}${button('Plan', 'panelPlan', { value: 'plan', pressed: detail.plan })}</div>
   ${fieldFor('climate', { help: '' })}${fieldFor('room', { help: '' })}
   <h3>For the moisture check</h3>
   ${fieldFor('directions', { help: '' })}${detail.directions === 'one' ? fieldFor('orientation') : ''}

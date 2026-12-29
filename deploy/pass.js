@@ -1,5 +1,4 @@
-// Remembers which files passed all tests, so that publish.js can refuse files that did not, and need not test the same
-// files twice. Every file of the repository counts, except the texts (.md).
+// Remembers which files passed all tests, so that publish.js can say so. Every file of the repository counts, except the texts (.md).
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');

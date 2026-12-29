@@ -1,5 +1,5 @@
 // Runs all tests, the quick ones side by side. Ends with an error code if any fails. If all pass, deploy/pass.js remembers it
-// for these files, and deploy/publish.js asks for that.
+// for these files, and deploy/publish.js says so.
 const { spawn } = require('child_process');
 const path = require('path');
 const { filesKey, recordPass } = require('../deploy/pass.js');

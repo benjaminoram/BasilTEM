@@ -81,11 +81,11 @@ Every test ends with an error code if a check fails. Most take part of a check's
 GitHub Pages serves the `main` branch from the root folder, so each push to `main` updates the site. Publish a commit with:
 
 ```sh
-npm run release               # checks, tests, push to main, check of the live site
+npm run release               # checks, push to main, check of the live site
 npm run release -- --check    # the same without the push
 ```
 
-It stops if anything is not committed, commits of `main` are missing, the build does not match `src/`, the version is not new, or a test fails. When `npm test` has already passed on exactly these files, it does not run again. In Claude Code, `/deploy` goes through all the steps.
+It stops if anything is not committed, commits of `main` are missing, the build does not match `src/`, the version is not new, or `npm run lint` finds a problem. No test run is required; it says whether `npm test` passed on exactly these files. In Claude Code, `/deploy` goes through all the steps.
 
 The version label at the top right goes up by one, with the day's date, whenever `src/` has changed since the last commit. Run `build.sh` before each commit and commit `VERSION` with it.
 

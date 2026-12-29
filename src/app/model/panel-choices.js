@@ -26,10 +26,14 @@ function pickedIds() {
   const { typeName, ids, all } = panel.picking;
   return all ? piecesOfType(typeName).map(({ id }) => id) : ids;
 }
-// The selection in basilcad changed. An open list of materials goes with it
+// The selection in basilcad changed. An open list of materials or membranes goes with it
 function followSelection() {
-  const { picking, selected } = panel,
+  const { picking, selected, selectedLines } = panel,
     pieces = panel.pieces.filter(({ id }) => selected.includes(id));
+  if (selectedLines.length && !pieces.length) {
+    if (picking?.kind === 'material') panel.picking = null; // else it would hide that they can be a membrane
+    if (picking?.kind === 'line') picking.ids = selectedLines;
+  }
   if (picking?.kind !== 'material' || !pieces.length) return;
   const now = pickedIds();
   if (now.length === selected.length && now.every(id => selected.includes(id))) return;

@@ -100,7 +100,8 @@ function drawPanel() {
     moisture = moistureOf(parts),
     body = { build: panelBuildUp, heat: panelHeat, moisture: panelMoisture, setup: panelSetup }[panel.tab];
   putHtml('panel-head', panelHead(moisture));
-  putHtml('panel-body', (panel.tab === 'setup' ? '' : panelMessage()) + body(parts, moisture));
+  // on the Build-up tab the row for the selected lines is in the list
+  putHtml('panel-body', (panel.tab === 'build' ? '' : selectedLinesRow()) + (panel.tab === 'setup' ? '' : panelMessage()) + body(parts, moisture)); // prettier-ignore
   $('panel').classList.toggle('picking', !!panel.picking);
   drawPanelMap();
   if (panel.tab === 'moisture') drawMonths();

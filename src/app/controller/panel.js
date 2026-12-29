@@ -182,6 +182,7 @@ const PANEL_ACTIONS = {
   },
   panelLines(value) {
     const { ids, isDrawn } = JSON.parse(value);
+    if (panel.tab !== 'build') PANEL_ACTIONS.panelTab('build');
     openPicking({ kind: 'line', ids });
     if (isDrawn) tellBasilcad({ select: ids });
   },

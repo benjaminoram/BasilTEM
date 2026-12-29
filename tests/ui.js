@@ -1198,7 +1198,16 @@ const CHECKS = {
     await frame.fill('#panel-search', '0.035');
     await frame.waitForSelector('text=With a λ close to this');
     assert.equal(await frame.locator('.option:has-text("Facing brick")').count(), 0);
-    await frame.click('[data-action=panelBack]');
+    // selected lines can become a membrane: they close that list, and are offered on every tab
+    await page.evaluate(() => window.send({ id: 'b', selected: [], lines: [9] }));
+    await frame.waitForSelector('.chosen:has-text("1 line selected")');
+    await tab('heat');
+    await frame.click('.chosen [data-action=panelLines]');
+    await page.evaluate(() => window.send({ id: 'b', selected: [], lines: [8] })); // the open list is for the lines selected now
+    await frame.click('.option[data-value=vcl_pe]');
+    await page.waitForFunction(() => window.heard.at(-1).membrane && window.heard.at(-1).lines[0] === 8);
+    await page.evaluate(() => window.send({ id: 'b', selected: [], lines: [] }));
+    await frame.waitForSelector('.chosen', { state: 'detached' });
     // moisture in the plain wall, which is out of date after a change: the mark on the tab checks it again
     await tab('setup');
     await frame.selectOption('#panel-directions', 'four');

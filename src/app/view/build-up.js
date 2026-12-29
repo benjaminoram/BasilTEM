@@ -45,13 +45,17 @@ function layerRow(design, index, resistance) {
   else if (canBeSealed(design, index))
     extra = `<label class="row" style="gap:6px;font-size:14px;flex-wrap:nowrap" title="${SEALED_HELP}"><input type="checkbox" id="layer-${index}-sealed" ${layerField('sealed')}${layer.sealed ? ' checked' : ''}>Sealed airtight</label>`;
 
+  // the arrows follow the list, which has the room at the top in a floor, and + adds the layer below
+  const up = hasRoomOnTop(design),
+    out = ['moveLayerOut', `Move ${m.name} outwards`, index === 0],
+    inwards = ['moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1];
   const operation = (sign, action, label, disabled) => button(sign, action, { value: index, label, disabled });
   return `<div class="L">
     <b>${index + 1}</b><span class="sw" style="background:${materialColour(m)}"></span>
     <button class="nm" data-action="pickMaterial" data-value="${index}">${name}<small>${facts}</small></button>
     <div class="thk">${thickness}</div>
     <div class="vt">${extra}</div>
-    <div class="ops">${operation('↑', 'moveLayerOut', `Move ${m.name} outwards`, index === 0)}${operation('↓', 'moveLayerIn', `Move ${m.name} towards the room`, index === design.layers.length - 1)}${operation('Swap', 'pickMaterial', `Swap ${m.name}`)}${operation('+', 'addLayer', `Add a layer after ${m.name}`)}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
+    <div class="ops">${operation('↑', ...(up ? inwards : out))}${operation('↓', ...(up ? out : inwards))}${operation('Swap', 'pickMaterial', `Swap ${m.name}`)}${button('+', 'addLayer', { value: up ? index - 1 : index, label: `Add a layer after ${m.name}` })}${operation('✕', 'removeLayer', `Remove ${m.name}`)}</div>
   </div>`;
 }
 
@@ -98,10 +102,10 @@ function buildUpPage() {
     bridges = BRIDGES.filter(bridge => isBridgeOffered(bridge, design)).map(bridge => bridgeFields(bridge, fields));
   return `<div class="wrap build">
     <section>
-      ${heading('Layers', 'List the layers from outside to room. Everything recalculates as you type.')}
+      ${heading('Layers', `List the layers from ${endNames(design).join(' to ').toLowerCase()}. Everything recalculates as you type.`)}
       <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
       <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
-      <div class="side">Outside</div>${layers.join('')}<div class="side">Room</div>
+      <div class="side">${endNames(design)[0]}</div>${fromTop(design, layers).join('')}<div class="side">${endNames(design)[1]}</div>
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
     </section>
     ${sectionOfDesign()}

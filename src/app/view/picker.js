@@ -27,7 +27,7 @@ function otherLayers(design, index) {
       ? ''
       : `<button data-action="swapLayers" data-value="${i}"><span class="sw" style="background:${materialColour(m)}"></span>${i + 1}. ${escapeHtml(shortName(id, design))}</button>`;
   });
-  return `<p>${button('Compare several materials for this layer', 'compareFrom', { value: index })}</p><h3 class="grp">Swap places with</h3><div class="row swap">${others.join('')}</div><h3 class="grp">Or use another material here</h3>`;
+  return `<p>${button('Compare several materials for this layer', 'compareFrom', { value: index })}</p><h3 class="grp">Swap places with</h3><div class="row swap">${fromTop(design, others).join('')}</div><h3 class="grp">Or use another material here</h3>`;
 }
 function materialPickerTitle() {
   const { layer } = state.picker;

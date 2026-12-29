@@ -140,10 +140,10 @@ function reportBody(analysis, cases) {
   <h3>Result${cases.length > 1 ? `, ${escapeHtml(caseName(shownCase()))}` : ''}</h3>
   <p><b>${escapeHtml(judgement.headline)}.</b> ${escapeHtml(judgement.detail)}</p>
   ${factTable(judgement.checks.map(c => [`${REPORT_STATUS[c.status]}: ${c.title}`, `${c.value}. ${c.text}`]))}
-  <h3>Construction and material data, outside to room</h3>
+  <h3>Construction and material data, ${endNames(design).join(' to ').toLowerCase()}</h3>
   ${scrollTable(
     LAYER_COLUMNS,
-    design.layers.map(l => reportLayer(l, design)),
+    fromTop(design, design.layers).map(l => reportLayer(l, design)),
   )}
   <p class="note">Units: ρ kg/m³, λ W/mK, c J/kgK, w kg/m³, A kg/m²√s. U-value ${formatNumber(result.U, 3)} W/m²K.</p>
   <h3>Boundary and initial conditions</h3>

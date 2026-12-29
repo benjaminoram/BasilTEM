@@ -41,6 +41,9 @@ function besideStud({ design, result: { studs } }) {
 // ---------- roofs, ceilings and floors ----------
 const isStacked = design => ELEMENT(design).flow !== 'side';
 const hasRoomOnTop = design => ELEMENT(design).flow === 'down';
+// A list with an entry for each layer, from outside, in the order in which the layers are drawn from top to bottom
+const fromTop = (design, list) => (hasRoomOnTop(design) ? [...list].reverse() : list);
+const endNames = design => fromTop(design, ['Outside', 'Room']);
 const topAndBottom = design =>
   hasRoomOnTop(design)
     ? 'The room is at the top, outside at the bottom.'

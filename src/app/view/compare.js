@@ -13,7 +13,7 @@ function layerChoice(design, chosen) {
       size = m.mem ? '' : ` <small>${formatNumber(d, d % 1 ? 1 : 0)} mm</small>`;
     return `<button data-action="compareLayer" data-value="${i}" aria-pressed="${i === chosen}"><span class="sw" style="background:${materialColour(m)}"></span><span>${i + 1}. ${escapeHtml(shortName(id, design))}${size}</span></button>`;
   });
-  return `<div class="side">Outside</div><div class="row swap">${layers.join('')}</div><div class="side">Room</div>`;
+  return `<div class="side">${endNames(design)[0]}</div><div class="row swap">${fromTop(design, layers).join('')}</div><div class="side">${endNames(design)[1]}</div>`;
 }
 function optionRow(option, index, design, isFull) {
   const m = option.id === NO_LAYER ? null : material(option.id, design),

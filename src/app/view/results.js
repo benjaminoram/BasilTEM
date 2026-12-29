@@ -48,7 +48,7 @@ function layersBody(design) {
       facts = m.mem ? 'Membrane' : m.air ? 'Air layer' : `λ ${m.k} W/mK, μ ${vapourText(m.mu)}`;
     return `<li><button data-action="pickLayer" data-value="${i}" aria-pressed="${picked}"><b>${m.mem ? '' : ++number}</b>${sample}<span>${escapeHtml(m.name)}${l.airChanges ? ', ventilated' : ''}${picked ? `<small>${facts}</small>` : ''}</span><em>${size}</em></button></li>`;
   });
-  return `<div class="end">Outside</div><ol class="layer-list">${rows.join('')}</ol><div class="end">Room</div>`;
+  return `<div class="end">${endNames(design)[0]}</div><ol class="layer-list">${fromTop(design, rows).join('')}</ol><div class="end">${endNames(design)[1]}</div>`;
 }
 const checkList = checks =>
   checks

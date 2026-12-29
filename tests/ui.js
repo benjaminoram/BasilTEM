@@ -708,6 +708,18 @@ const CHECKS = {
       await settled(page);
       await show(page, 'results');
       assert.ok((await page.innerText('#drawing')).includes(note), id);
+      // the lists have the same order, and an arrow moves a layer the way it points
+      await openPalette(page, 'layers');
+      const listed = () => page.locator('.L .nm').allInnerTexts();
+      assert.ok((await page.innerText('.layer-list li')).includes({ f_warm_sp: 'PVC', g_slab: 'Ceramic' }[id]));
+      await show(page, 'build');
+      const before = await listed();
+      await page.locator('.L').nth(1).locator('button', { hasText: '↑' }).click();
+      assert.deepEqual(await listed(), [before[1], before[0], ...before.slice(2)]);
+      await page.locator('.L').nth(0).locator('button', { hasText: '↓' }).click();
+      assert.deepEqual(await listed(), before);
+      await settled(page);
+      await show(page, 'results');
       await showDays(page);
       await page.locator('#section-drawing').scrollIntoViewIfNeeded();
       assert.deepEqual(await ends('#section-drawing svg'), [first, last]);

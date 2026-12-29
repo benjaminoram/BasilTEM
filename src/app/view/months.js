@@ -126,7 +126,7 @@ function monthsFigure(analysis, only = null) {
   // the numbers beside the larger graph of a roof or floor, in the order they are drawn
   const { design } = analysis,
     layers = design.layers.filter(l => !material(l.id, design).mem).map((l, i) => `${i + 1} ${escapeHtml(material(l.id, design).name)}, ${formatNumber(l.d, 1)} mm`), // prettier-ignore
-    legend = only !== null && isStacked(design) ? `<p class="note">${(hasRoomOnTop(design) ? layers.reverse() : layers).join('<br>')}</p>` : ''; // prettier-ignore
+    legend = only !== null && isStacked(design) ? `<p class="note">${fromTop(design, layers).join('<br>')}</p>` : ''; // prettier-ignore
   return `<p class="chart-note">${condensationSummary(analysis, risk)}</p>
     ${lineNote(analysis, risk)}
     <div class="key">${swatch('t', 'Temperature')}${swatch('d', 'Dew point')}<span class="row" style="gap:7px"><i class="ring"></i>Condensation likely: ${LIKELY_HOURS} hours or more in the month</span></div>

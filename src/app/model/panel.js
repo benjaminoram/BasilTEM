@@ -39,6 +39,7 @@ const panel = {
   leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
   message: null, // { title, text }: why there is no result
   result: null,
+  calculatedKey: '', // what the result belongs to, or '' if it is out of date
   first: null, // { psi, factor } that the result is compared with
   moisture: null, // the last moisture check, see checkMoisture() in the controller
   view: 'temperature', // or 'materials'
@@ -178,13 +179,28 @@ function setAir({ at, usual, rectangles }, kind) {
 }
 const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
 
-// Starts with another drawing
+// Results of the drawings and details that were open before, by their id, so that going back to one shows them again. The one
+// that was left last comes last. Whether they still fit is found out as after any edit: result by calculatedKey, moisture by its key
+const leftPanels = new Map();
+const MOST_LEFT = 30;
+const LEFT_KEYS = ['result', 'calculatedKey', 'first', 'moisture', 'tab', 'part', 'caseShown', 'month', 'fixes'];
+function keepPanel() {
+  if (panel.id === null) return;
+  const kept = Object.fromEntries(LEFT_KEYS.map(key => [key, panel[key]]));
+  if (!kept.fixes?.list) kept.fixes = null; // a test that still ran ends without a result
+  leftPanels.delete(panel.id);
+  leftPanels.set(panel.id, { isJunction: !!panel.junction, kept });
+  if (leftPanels.size > MOST_LEFT) leftPanels.delete(leftPanels.keys().next().value);
+}
+// Starts with another drawing, or goes back to one
 function openInPanel({ id, drawing, detail }) {
+  keepPanel();
   Object.assign(panel, {
     id,
     junction: null,
     detail: null,
     result: null,
+    calculatedKey: '',
     first: null,
     moisture: null,
     selected: [],
@@ -210,4 +226,6 @@ function openInPanel({ id, drawing, detail }) {
     // the build-ups cannot be read: the drawing still can
   }
   if (!panel.junction) panel.detail = cleanDetail(detail);
+  const left = leftPanels.get(id);
+  if (left && left.isJunction === !!panel.junction) Object.assign(panel, left.kept, { isNew: false });
 }

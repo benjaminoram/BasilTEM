@@ -1211,6 +1211,23 @@ const CHECKS = {
     await frame.click('#months button >> nth=1');
     assert.equal(await frame.locator('#months svg').count(), 1);
     await frame.waitForSelector('.tab .ic.ok');
+    // another detail and back: the results are still there, and not out of date. A detail that has changed meanwhile says so
+    const checkedPart = await frame.innerText('.part'),
+      { detail } = await page.evaluate(() => window.heard.findLast(m => m.detail)),
+      go = (id, sent, about) => page.evaluate(m => window.send({ selected: [], ...m }), { id, drawing: sent, detail: about }); // prettier-ignore
+    await go('c', own, null);
+    await frame.waitForSelector('text=Which side is the room?');
+    await go('b', own, detail);
+    await frame.waitForSelector('.part .st', { timeout: 5000 });
+    assert.equal(await frame.innerText('.part'), checkedPart);
+    assert.equal(await frame.locator('.run, .part.old').count(), 0);
+    assert.equal(await figure(), usual);
+    await go('c', own, null);
+    await frame.waitForSelector('.part', { state: 'detached' });
+    await go('b', own, { ...detail, airtightness: 10 });
+    await frame.waitForSelector('.part.old');
+    await go('b', own, detail);
+    await frame.waitForSelector('.part:not(.old)');
     await tab('setup');
     assert.equal(await frame.locator('.again').count(), 0);
     await frame.selectOption('#panel-airtightness', { index: 1 });

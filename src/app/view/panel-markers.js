@@ -3,6 +3,7 @@
 const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
 const MARKER = {
   side: 30, // px round the section, for the triangles
+  sideLength: 88, // px, of a triangle with its word
   row: 38, // px of a row of names above or below that
   rows: 4, // at most
   apart: 6, // px between names
@@ -65,19 +66,19 @@ function arrowTo({ from, to }) {
     tip = `M${at(0, 0)}L${at(head, head / 2)}L${at(head, -head / 2)}Z`; // prettier-ignore
   return `<path d="${line}${tip}" fill="none" stroke="var(--bg)" stroke-width="5" stroke-linejoin="round"/><path d="${line}" stroke="var(--ink)" stroke-width="1.75"/><path d="${tip}" fill="var(--ink)"/>`;
 }
-// A triangle beside every side, filled where the building goes on
+// A triangle and a word beside every side: filled where the building goes on. On the left and right the word runs upwards
 const SIDE_ARROWS = { left: 'M15 5l-8 7 8 7z', right: 'M9 5l8 7-8 7z', top: 'M5 15l7-8 7 8z', bottom: 'M5 9l7 8 7-8z' };
 function nameSides(stage, cuts, map) {
   const boxes = triangleBoxes(map);
   for (const [side, path] of Object.entries(SIDE_ARROWS)) {
     const goesOn = !!cuts[side],
       [x, y, w, h] = boxes[side];
-    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}</button>`); // prettier-ignore
+    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}<span>${goesOn ? 'Goes on' : 'Ends'}</span></button>`); // prettier-ignore
   }
 }
 // [x, y, width, height] in px
 function triangleBoxes({ x, y, w, h }) {
-  const [thick, long] = [MARKER.side - 2, 44],
+  const [thick, long] = [MARKER.side - 2, MARKER.sideLength],
     [middleX, middleY] = [Math.round(x + w / 2 - long / 2), Math.round(y + h / 2 - long / 2)];
   return {
     left: [x - thick - 1, middleY, thick, long],

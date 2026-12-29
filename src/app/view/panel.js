@@ -44,7 +44,7 @@ function panelHeat() {
   const { result, message, view, layout } = panel,
     old = message ? ' class="old" inert' : '',
     toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
-    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. Tap a triangle where a wall, roof or floor goes on.</p>' : ''; // prettier-ignore
+    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. The triangles say whether the building goes on past each side or ends there. Tap one to change it.</p>' : ''; // prettier-ignore
   if (!result) return `<div id="panel-map"></div>${hint}${aboutOpenings()}`;
   const { status, title, text } = judgeJunction(result);
   return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}${aboutOpenings()}

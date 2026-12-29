@@ -2563,14 +2563,29 @@ figure.studs-at {
   color: #1d0d02;
 }
 #panel-map .side {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   min-height: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
 }
+#panel-map .side:is(.left, .right) {
+  flex-direction: column;
+}
+#panel-map .side:is(.left, .right) span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
 #panel-map .side svg {
+  flex: none;
   width: 26px;
   height: 26px;
   fill: var(--bg);

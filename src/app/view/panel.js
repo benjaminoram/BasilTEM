@@ -44,7 +44,7 @@ function panelHeat() {
   const { result, message, view, layout } = panel,
     old = message ? ' class="old" inert' : '',
     toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
-    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. The triangles say whether the building goes on past each side or ends there. Tap one to change it.</p>' : ''; // prettier-ignore
+    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. The triangles say whether the building continues past each side or ends there. Tap one to change it.</p>' : ''; // prettier-ignore
   if (!result) return `<div id="panel-map"></div>${hint}${aboutOpenings()}`;
   const { status, title, text } = judgeJunction(result);
   return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}${aboutOpenings()}
@@ -64,7 +64,7 @@ function panelHeat() {
 function aboutOpenings() {
   const count = panel.layout?.openings.length;
   if (!count) return '';
-  return `<p class="note">${count === 1 ? 'An opening is' : count + ' openings are'} closed with a gray band, as by a window or door frame that is left out of the calculation. Draw the frame to have it in its real place. Where a wall goes on instead, tap the triangle of that side.</p>`; // prettier-ignore
+  return `<p class="note">${count === 1 ? 'An opening is' : count + ' openings are'} closed with a gray band, as by a window or door frame that is left out of the calculation. Draw the frame to have it in its real place. Where a wall continues instead, tap the triangle of that side.</p>`; // prettier-ignore
 }
 function panelFacts(result) {
   if (panel.junction) return [
@@ -123,7 +123,7 @@ function drawPanelMap() {
       drawSectionMap(holder, result, { name: 'Detail', view, noAirNames: true, height }),
     height = panelMapHeight();
   if (layout)
-    drawWithMarkers(box, { edges: layout.box, regions: layout.regions, cuts: layout.cuts, height, drawMap: result && !message ? drawResult : drawPanelSketch }); // prettier-ignore
+    drawWithMarkers(box, { edges: layout.box, regions: layout.regions, cuts: layout.cuts, beyond: layout.beyond, height, drawMap: result && !message ? drawResult : drawPanelSketch }); // prettier-ignore
   else if (result)
     drawWithMarkers(box, { edges: result.map.box.map(v => v * 1000), regions: airsOfSection(result.map), cuts: null, height, drawMap: drawResult }); // prettier-ignore
   else box.replaceChildren();

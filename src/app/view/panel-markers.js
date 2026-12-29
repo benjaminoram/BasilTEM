@@ -2,8 +2,9 @@
 // Each name has an arrow that ends in its air. Between the names and the section are the triangles of the sides
 const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
 const MARKER = {
+  beyond: 26, // px that the picture goes on past a side where the building does, fading out
   side: 30, // px round the section, for the triangles
-  sideLength: 88, // px, of a triangle with its word
+  sideLength: 96, // px, of a triangle with its word
   row: 38, // px of a row of names above or below that
   rows: 4, // at most
   apart: 6, // px between names
@@ -20,8 +21,9 @@ const AIR_CELL = 2; // px, for finding the free places in an air
 const COST = { overShapes: 2, slant: 1.5, overTriangle: 200, crossing: 400 };
 
 // Draws the section with drawMap(box), which has to fit it into the width of that box and the height it is told.
-// regions: [{ kind, rectangles or triangles, in mm }]. cuts: of a detail, whose names and sides are buttons, or null
-function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
+// regions: [{ kind, rectangles or triangles, in mm }]. cuts: of a detail, whose names and sides are buttons, or null.
+// beyond: what meets those sides, see partsAtSides() in the engine
+function drawWithMarkers(box, { edges, regions, cuts, beyond = [], height, drawMap }) {
   const stage = document.createElement('div');
   stage.className = 'stage';
   box.replaceChildren(stage);
@@ -38,7 +40,7 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
     sizes = names.map(name => [name.offsetWidth, name.offsetHeight]);
   let plan;
   for (let rows = 1; rows <= MARKER.rows; rows++) {
-    plan = planMarkers(regions, sizes, edges, stage.clientWidth, height, rows, !!cuts);
+    plan = planMarkers(regions, sizes, edges, stage.clientWidth, height, rows, cuts);
     if (plan.fits) break;
   }
   const { W, H, map, places } = plan,
@@ -48,6 +50,9 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
   holder.style.cssText = `left:${map.x - 1}px;top:${map.y - 1}px;width:${map.w}px`; // its frame is 1 px wide
   stage.prepend(holder);
   drawMap(holder, map.h);
+  const toStage = ([x, y]) => [map.x + ((x - edges[0]) * map.w) / (edges[1] - edges[0]), map.y + ((edges[3] - y) * map.h) / (edges[3] - edges[2])]; // prettier-ignore
+  holder.insertAdjacentHTML('beforebegin', svg(W, H, 'Heated rooms', roomsIn(regions, toStage), `class="rooms" width="${W}"`)); // prettier-ignore
+  if (beyond.length) drawBeyond(stage, holder, beyond, toStage, map, [W, H]);
   names.forEach((name, n) => {
     if (!places[n]) return name.remove();
     name.style.left = places[n].x + 'px';
@@ -56,6 +61,85 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
   holder.insertAdjacentHTML('afterend', svg(W, H, 'Which air each name stands for', places.map(place => (place ? arrowTo(place) : '')).join(''), `class="arrows" width="${W}"`)); // prettier-ignore
   if (cuts) nameSides(stage, cuts, map);
 }
+// The air of all rooms, as one shape
+const roomsIn = (regions, toStage) => {
+  const outlines = regions
+    .filter(({ kind }) => kind === 'room')
+    .flatMap(({ rectangles, triangles }) => triangles ?? rectangles.map(([a, b, c, d]) => [a, b, c, b, c, d, a, d]))
+    .map(corners => `M${pairs(corners).map(p => toStage(p).map(v => v.toFixed(2)).join(' ')).join('L')}Z`); // prettier-ignore
+  return `<path d="${outlines.join('')}"/>`;
+};
+// A short piece of everything that goes on past a side, in the colours that it has there and along its own direction
+function drawBeyond(stage, holder, beyond, toStage, map, [W, H]) {
+  const own = holder.querySelector('canvas'),
+    shown = own?.getContext('2d').getImageData(0, 0, own.width, own.height),
+    dark = pageTheme() === 'dark' ? 1 : 0,
+    // the colour in the picture, or without a result that of the material
+    colourAt = ([x, y], part) => {
+      if (!shown) {
+        const shade = partShades(part)[dark];
+        return shade.length === 7 ? [...rgbOf(shade), 255] : null;
+      }
+      const at = clamp(Math.floor(((y - map.y) * shown.height) / map.h), 0, shown.height - 1) * shown.width + clamp(Math.floor(((x - map.x) * shown.width) / map.w), 0, shown.width - 1); // prettier-ignore
+      return shown.data.subarray(4 * at, 4 * at + 4);
+    },
+    sharp = 2, // canvas px for each px
+    [canvas, piece] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: W * sharp, height: H * sharp })), // prettier-ignore
+    drawing = piece.getContext('2d'),
+    ink = getComputedStyle(stage).color,
+    line = path => {
+      drawing.beginPath();
+      for (const [x, y] of path) drawing.lineTo(x, y);
+    };
+  canvas.className = 'beyond';
+  canvas.style.cssText = `width:${W}px;height:${H}px`;
+  drawing.scale(sharp, sharp);
+  for (const { points, parts, out } of beyond) {
+    const ends = points.map(toStage),
+      [first, last] = [ends[0], ends.at(-1)],
+      cut = unitOfPx([last[0] - first[0], last[1] - first[1]]),
+      way = [out[0], -out[1]],
+      side = Math.sign(way[1] * cut[0] - way[0] * cut[1]) || 1,
+      square = Math.abs(way[1] * cut[0] - way[0] * cut[1]) || 1,
+      // as deep everywhere, measured at right angles to the cut
+      far = way.map(v => (v * MARKER.beyond) / square),
+      moved = ([x, y]) => [x + far[0], y + far[1]];
+    parts.forEach((part, n) => {
+      const [a, b] = [ends[n], ends[n + 1]],
+        steps = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * sharp)),
+        at = k => [0, 1].map(i => a[i] + ((b[i] - a[i]) * Math.min(k, steps)) / steps);
+      for (let k = 0; k < steps; k++) {
+        const [x, y] = at(k + 0.5),
+          colour = colourAt([x - way[0] * 1.5, y - way[1] * 1.5], part);
+        if (!colour?.[3]) continue;
+        // each laps under the next, so that no seam is left
+        const [from, to] = [at(k), at(k + (colour[3] < 255 ? 1 : 2))];
+        drawing.fillStyle = `rgb(${colour[0]} ${colour[1]} ${colour[2]} / ${colour[3] / 255})`;
+        line([from, to, moved(to), moved(from)]);
+        drawing.fill();
+      }
+    });
+    drawing.strokeStyle = ink;
+    drawing.globalAlpha = 0.6;
+    for (const end of ends) {
+      line([end, moved(end)]);
+      drawing.stroke();
+    }
+    drawing.globalAlpha = 1;
+    // all of it fades together
+    const fade = drawing.createLinearGradient(...first, first[0] - cut[1] * side * MARKER.beyond, first[1] + cut[0] * side * MARKER.beyond); // prettier-ignore
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, '#0000');
+    drawing.globalCompositeOperation = 'destination-in';
+    drawing.fillStyle = fade;
+    drawing.fillRect(0, 0, W, H);
+    drawing.globalCompositeOperation = 'source-over';
+    canvas.getContext('2d').drawImage(piece, 0, 0);
+    drawing.clearRect(0, 0, W, H);
+  }
+  holder.after(canvas);
+}
+const unitOfPx = ([x, y]) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
 // The arrow is drawn twice, first wider in the colour of the page, so that it can be seen on any material
 function arrowTo({ from, to }) {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1,
@@ -69,44 +153,51 @@ function arrowTo({ from, to }) {
 // A triangle and a word beside every side: filled where the building goes on. On the left and right the word runs upwards
 const SIDE_ARROWS = { left: 'M15 5l-8 7 8 7z', right: 'M9 5l8 7-8 7z', top: 'M5 15l7-8 7 8z', bottom: 'M5 9l7 8 7-8z' };
 function nameSides(stage, cuts, map) {
-  const boxes = triangleBoxes(map);
+  const boxes = triangleBoxes(map, cuts);
   for (const [side, path] of Object.entries(SIDE_ARROWS)) {
     const goesOn = !!cuts[side],
       [x, y, w, h] = boxes[side];
-    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}<span>${goesOn ? 'Goes on' : 'Ends'}</span></button>`); // prettier-ignore
+    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" data-on="${goesOn}" aria-label="${SIDE_NAMES[side]}: ${goesOn ? 'Continues' : 'Ends'}" title="${goesOn ? 'The building continues here' : 'The building ends here'}">${symbol(path)}<span>${goesOn ? 'Continues' : 'Ends'}</span></button>`); // prettier-ignore
   }
 }
+// px that the picture goes on past each side
+const roomBeyond = cuts => Object.fromEntries(Object.keys(SIDE_ARROWS).map(side => [side, cuts?.[side] ? MARKER.beyond : 0])); // prettier-ignore
 // [x, y, width, height] in px
-function triangleBoxes({ x, y, w, h }) {
+function triangleBoxes({ x, y, w, h }, cuts) {
   const [thick, long] = [MARKER.side - 2, MARKER.sideLength],
-    [middleX, middleY] = [Math.round(x + w / 2 - long / 2), Math.round(y + h / 2 - long / 2)];
+    [middleX, middleY] = [Math.round(x + w / 2 - long / 2), Math.round(y + h / 2 - long / 2)],
+    past = roomBeyond(cuts);
   return {
-    left: [x - thick - 1, middleY, thick, long],
-    right: [x + w + 1, middleY, thick, long],
-    top: [middleX, y - thick - 1, long, thick],
-    bottom: [middleX, y + h + 1, long, thick],
+    left: [x - past.left - thick - 1, middleY, thick, long],
+    right: [x + w + past.right + 1, middleY, thick, long],
+    top: [middleX, y - past.top - thick - 1, long, thick],
+    bottom: [middleX, y + h + past.bottom + 1, long, thick],
   };
 }
 
 // ---------- where the names go ----------
 // Returns { fits, W, H, map: { x, y, w, h }, places: [{ x, y, from, to } or null] } in px of the picture
-function planMarkers(regions, sizes, [left, right, bottom, top], W, height, rows, hasSides) {
+function planMarkers(regions, sizes, [left, right, bottom, top], W, height, rows, cuts) {
   const { side, row, leastMap, step, apart } = MARKER,
-    band = side + rows * row,
-    scale = Math.min(Math.min(W - 2 * side, PANEL_MAP.width) / (right - left), Math.max(leastMap, height - 2 * band) / (top - bottom)), // prettier-ignore
+    past = roomBeyond(cuts),
+    [before, after] = [side + past.left, side + past.right], // beside the section
+    [above, below] = [past.top, past.bottom].map(own => side + own + rows * row),
+    scale = Math.min(Math.min(W - before - after, PANEL_MAP.width) / (right - left), Math.max(leastMap, height - above - below) / (top - bottom)), // prettier-ignore
     [w, h] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
-    map = { x: Math.round((W - w) / 2), y: band, w, h },
-    H = h + 2 * band,
+    map = { x: Math.round(before + (W - before - after - w) / 2), y: above, w, h },
+    H = h + above + below,
     airs = findAirs(regions, map, ([x, y]) => [(x - left) * scale, (top - y) * scale]),
-    triangles = hasSides ? Object.values(triangleBoxes(map)) : [],
+    triangles = cuts ? Object.values(triangleBoxes(map, cuts)) : [],
     places = regions.map(() => null);
   // every place for a name of this size: in the rows above and below, and beside the section if there is room
   const spotsFor = ([a, b]) => {
     const spots = [];
     for (let x = 0; x <= W - a; x += step)
-      for (let n = 0; n < rows; n++) spots.push([x, band - side - n * row - b], [x, H - band + side + n * row]);
-    if (map.x - side >= a)
-      for (let y = 0; y <= H - b; y += step) spots.push([map.x - side - a, y], [map.x + w + side, y]);
+      for (let n = 0; n < rows; n++) spots.push([x, (rows - n) * row - b], [x, H - (rows - n) * row]);
+    for (let y = 0; y <= H - b; y += step) {
+      if (map.x - before >= a) spots.push([map.x - before - a, y]);
+      if (map.x + w + after + a <= W) spots.push([map.x + w + after, y]);
+    }
     return spots;
   };
   const best = n => {

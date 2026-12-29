@@ -1199,6 +1199,18 @@ const CHECKS = {
     assert.equal(tips.length, 4);
     assert.ok(boxes.every((box, n) => [map, ...boxes.slice(n + 1)].every(other => !meet(box, other))));
     assert.ok(tips.every(tip => meet(tip, map)));
+    // the rooms are tinted, and what meets a side that continues goes on past it
+    const sides = await frame.evaluate(() => {
+      const beyond = document.querySelector('#panel-map .beyond'),
+        { data } = beyond.getContext('2d').getImageData(0, 0, beyond.width, beyond.height);
+      return {
+        words: ['left', 'right', 'top', 'bottom'].map(side => document.querySelector(`#panel-map .side.${side}`).innerText.trim()), // prettier-ignore
+        isDrawn: data.some(Boolean),
+        rooms: document.querySelector('#panel-map .rooms path').getAttribute('d').length,
+      };
+    });
+    assert.deepEqual(sides.words, ['Continues', 'Continues', 'Continues', 'Continues']);
+    assert.ok(sides.isDrawn && sides.rooms);
     // the materials come from the names, and can be changed for the type
     await tab('build');
     assert.match(await frame.innerText('.layer >> nth=0'), /^Facing brick, clay\s+Brick wall, 1 shape/);

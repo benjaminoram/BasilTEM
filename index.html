@@ -2545,11 +2545,17 @@ figure.studs-at {
 }
 #panel-map .map,
 #panel-map .arrows,
+#panel-map .rooms,
+#panel-map .beyond,
 #panel-map .air,
 #panel-map .side {
   position: absolute;
 }
-#panel-map .arrows {
+#panel-map .rooms path {
+  fill: var(--t);
+  fill-opacity: 0.13;
+}
+#panel-map :is(.arrows, .rooms, .beyond) {
   inset: 0;
   pointer-events: none;
 }
@@ -2599,7 +2605,7 @@ figure.studs-at {
   stroke: var(--ink);
   stroke-width: 1.5;
 }
-#panel-map .side[aria-pressed='true'] svg {
+#panel-map .side[data-on='true'] svg {
   fill: var(--ink);
   stroke: var(--bg);
 }
@@ -2732,8 +2738,8 @@ figure.studs-at {
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvMk1UY3daRFkwTXkxa1lXUTRMVFJoTnpBdFlqQmpOaTFoTmprMVptVTVOekZqWXpNQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFGaGc3Y3pZVHZmOXg2MGIwb0lQVmhBQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaFptUXlZVFZpTXkxaU1UTmtMVFF4WkdZdFlUQTFNeTAxT0RSaU16TmpORFUzTWpSc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vVHh5RW1NWTdiME5BQmpOQ0VCZXFXUUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZzBLQ3VzZ0xVSTZGUzl3VXEzR1QzWlF2eW9HT3pHN0puT2tvdmxoY1Q0bmlrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFCZHd0U3NOZnlYU1M2UVlJM2h2UDlrQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUVWZmQ0RlNrL0lhbnpIWnRNTDhqM1NYa3RLaE1YVDdlYnFsTHZLcWowWk9aRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1JwNlpteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pZeE56QmtOalF6TFdSaFpEZ3ROR0UzTUMxaU1HTTJMV0UyT1RWbVpUazNNV05qTXk5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FNE16Wm1NemxsTFRkak9URXROR0l6TmkwNU5XRTNMVEl3TlRoaU9ETmpOekF3Wm5KamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0RRb0s2eUF0UWpvVkwzQlNyY1pQZGxDL0tnWTdNYnNtYzZTaStXRnhQaWVLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2dMWGtkWkZIbUtmSmZvU0NyMG03MDFnL2F4VFNkMXhGeVpVR3pFSXZJek1xaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ1gvYmh2NHdneFFDR0FndGVDYkZ4UnRCanBQYVBJM2ZnVlgvNVN3MWs2OVIwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOVTdVVWN6QkgxcGI2RWFBZzBvY09qc1NzaE1zd3UybXNqNVB0ZFlsV09WRDBCdmtIbDh0dkU2Q0pHSkRZMXlvekJuTHkyTDBUNlRONmpOVmxvSnZUaz08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilTEM</h1>
-      <div id="ver" title="BasilTEM version 57, updated 29 Dec 2026">
-        <b>v<span id="version-number">57</span></b
+      <div id="ver" title="BasilTEM version 58, updated 29 Dec 2026">
+        <b>v<span id="version-number">58</span></b
         ><span class="vd"> updated 29 Dec 2026</span>
       </div>
     </div>
@@ -7151,6 +7157,31 @@ function flanksOf(reading, plan) {
   return { list, loose };
 }
 
+// What meets the sides where the building goes on: [{ points: [[x, y], ...] in mm along the cut, parts: the materials between
+// them, out: direction in which it goes on }]
+function partsAtSides({ cells, lanes, cuts, ps, qs, window }) {
+  const nQ = qs.length - 1,
+    list = [];
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [name, end] = DETAIL_SIDES[side],
+      pointAt = at => (name === 'p' ? [-window.p[end], at] : [-at, window.q[end]]).map(v => v * MM),
+      lines = name === 'p' ? qs : ps;
+    let last = null;
+    for (const [cell] of lanes[side]) {
+      const n = name === 'p' ? cell % nQ : Math.floor(cell / nQ);
+      if (isAir(cells[cell])) {
+        last = null;
+        continue;
+      }
+      if (!last) list.push((last = { points: [pointAt(lines[n])], parts: [], out: NORMALS[side] }));
+      if (last.parts.at(-1) === cells[cell]) last.points.pop();
+      else last.parts.push(cells[cell]);
+      last.points.push(pointAt(lines[n + 1]));
+    }
+  }
+  return list;
+}
 // What the page shows before there is a result. All in mm. elements: the plain ones, see flanksOf(). problem: 'full' no air at all, 'room' none is marked as a room,
 // 'joined' the room is joined to all other air
 function detailLayout(input) {
@@ -7162,6 +7193,7 @@ function detailLayout(input) {
     box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
     cuts,
     openings: openings.map(({ points }) => points),
+    beyond: partsAtSides(reading),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
     elements: problem
@@ -8205,16 +8237,18 @@ function slopingFlanks(reading, plan) {
 }
 function slopingLayout(input, openings = []) {
   const reading = readSloping(input, openings),
-    { box, cuts, regions, problem } = reading;
+    { box, cuts, regions, problem } = reading,
+    { list, runs } = slopingFlanks(reading, input.plan);
   return {
     box,
     cuts,
     openings: openings.map(({ points }) => points),
+    beyond: runs.map(({ points, parts, inwards }) => ({ points, parts, out: inwards.map(v => -v) })), // see partsAtSides()
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
     elements: problem
       ? []
-      : slopingFlanks(reading, input.plan).list.map(({ side, kind, tilt, layers, place }) => ({ side, kind, tilt, layers, place })), // prettier-ignore
+      : list.map(({ side, kind, tilt, layers, place }) => ({ side, kind, tilt, layers, place })), // prettier-ignore
   };
 }
 
@@ -13832,12 +13866,12 @@ function readDetailForPanel(drawing) {
   else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
-  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on, with its triangle in the picture.' }, // prettier-ignore
+  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where the building ends, with its triangle in the picture.' }, // prettier-ignore
   room: {
     title: 'Which side is the room?',
     text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',
   },
-  joined: { title: 'The room is joined to the outdoor air', text: 'Mark air outside the room as “Outdoors”, or close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
+  joined: { title: 'The room is joined to the outdoor air', text: 'Mark air outside the room as “Outdoors”, or close the gap between them. If a wall, roof or floor continues past a side of the drawing, set that side to “Continues” in the picture.' }, // prettier-ignore
 };
 // The air of one space of a detail
 function setAir(region, kind) {
@@ -17678,7 +17712,7 @@ function panelHeat() {
   const { result, message, view, layout } = panel,
     old = message ? ' class="old" inert' : '',
     toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
-    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. The triangles say whether the building goes on past each side or ends there. Tap one to change it.</p>' : ''; // prettier-ignore
+    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. The triangles say whether the building continues past each side or ends there. Tap one to change it.</p>' : ''; // prettier-ignore
   if (!result) return `<div id="panel-map"></div>${hint}${aboutOpenings()}`;
   const { status, title, text } = judgeJunction(result);
   return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}${aboutOpenings()}
@@ -17698,7 +17732,7 @@ function panelHeat() {
 function aboutOpenings() {
   const count = panel.layout?.openings.length;
   if (!count) return '';
-  return `<p class="note">${count === 1 ? 'An opening is' : count + ' openings are'} closed with a gray band, as by a window or door frame that is left out of the calculation. Draw the frame to have it in its real place. Where a wall goes on instead, tap the triangle of that side.</p>`; // prettier-ignore
+  return `<p class="note">${count === 1 ? 'An opening is' : count + ' openings are'} closed with a gray band, as by a window or door frame that is left out of the calculation. Draw the frame to have it in its real place. Where a wall continues instead, tap the triangle of that side.</p>`; // prettier-ignore
 }
 function panelFacts(result) {
   if (panel.junction) return [
@@ -17757,7 +17791,7 @@ function drawPanelMap() {
       drawSectionMap(holder, result, { name: 'Detail', view, noAirNames: true, height }),
     height = panelMapHeight();
   if (layout)
-    drawWithMarkers(box, { edges: layout.box, regions: layout.regions, cuts: layout.cuts, height, drawMap: result && !message ? drawResult : drawPanelSketch }); // prettier-ignore
+    drawWithMarkers(box, { edges: layout.box, regions: layout.regions, cuts: layout.cuts, beyond: layout.beyond, height, drawMap: result && !message ? drawResult : drawPanelSketch }); // prettier-ignore
   else if (result)
     drawWithMarkers(box, { edges: result.map.box.map(v => v * 1000), regions: airsOfSection(result.map), cuts: null, height, drawMap: drawResult }); // prettier-ignore
   else box.replaceChildren();
@@ -17779,8 +17813,9 @@ function drawPanelSketch(box, height) {
 // Each name has an arrow that ends in its air. Between the names and the section are the triangles of the sides
 const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
 const MARKER = {
+  beyond: 26, // px that the picture goes on past a side where the building does, fading out
   side: 30, // px round the section, for the triangles
-  sideLength: 88, // px, of a triangle with its word
+  sideLength: 96, // px, of a triangle with its word
   row: 38, // px of a row of names above or below that
   rows: 4, // at most
   apart: 6, // px between names
@@ -17797,8 +17832,9 @@ const AIR_CELL = 2; // px, for finding the free places in an air
 const COST = { overShapes: 2, slant: 1.5, overTriangle: 200, crossing: 400 };
 
 // Draws the section with drawMap(box), which has to fit it into the width of that box and the height it is told.
-// regions: [{ kind, rectangles or triangles, in mm }]. cuts: of a detail, whose names and sides are buttons, or null
-function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
+// regions: [{ kind, rectangles or triangles, in mm }]. cuts: of a detail, whose names and sides are buttons, or null.
+// beyond: what meets those sides, see partsAtSides() in the engine
+function drawWithMarkers(box, { edges, regions, cuts, beyond = [], height, drawMap }) {
   const stage = document.createElement('div');
   stage.className = 'stage';
   box.replaceChildren(stage);
@@ -17815,7 +17851,7 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
     sizes = names.map(name => [name.offsetWidth, name.offsetHeight]);
   let plan;
   for (let rows = 1; rows <= MARKER.rows; rows++) {
-    plan = planMarkers(regions, sizes, edges, stage.clientWidth, height, rows, !!cuts);
+    plan = planMarkers(regions, sizes, edges, stage.clientWidth, height, rows, cuts);
     if (plan.fits) break;
   }
   const { W, H, map, places } = plan,
@@ -17825,6 +17861,9 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
   holder.style.cssText = `left:${map.x - 1}px;top:${map.y - 1}px;width:${map.w}px`; // its frame is 1 px wide
   stage.prepend(holder);
   drawMap(holder, map.h);
+  const toStage = ([x, y]) => [map.x + ((x - edges[0]) * map.w) / (edges[1] - edges[0]), map.y + ((edges[3] - y) * map.h) / (edges[3] - edges[2])]; // prettier-ignore
+  holder.insertAdjacentHTML('beforebegin', svg(W, H, 'Heated rooms', roomsIn(regions, toStage), `class="rooms" width="${W}"`)); // prettier-ignore
+  if (beyond.length) drawBeyond(stage, holder, beyond, toStage, map, [W, H]);
   names.forEach((name, n) => {
     if (!places[n]) return name.remove();
     name.style.left = places[n].x + 'px';
@@ -17833,6 +17872,85 @@ function drawWithMarkers(box, { edges, regions, cuts, height, drawMap }) {
   holder.insertAdjacentHTML('afterend', svg(W, H, 'Which air each name stands for', places.map(place => (place ? arrowTo(place) : '')).join(''), `class="arrows" width="${W}"`)); // prettier-ignore
   if (cuts) nameSides(stage, cuts, map);
 }
+// The air of all rooms, as one shape
+const roomsIn = (regions, toStage) => {
+  const outlines = regions
+    .filter(({ kind }) => kind === 'room')
+    .flatMap(({ rectangles, triangles }) => triangles ?? rectangles.map(([a, b, c, d]) => [a, b, c, b, c, d, a, d]))
+    .map(corners => `M${pairs(corners).map(p => toStage(p).map(v => v.toFixed(2)).join(' ')).join('L')}Z`); // prettier-ignore
+  return `<path d="${outlines.join('')}"/>`;
+};
+// A short piece of everything that goes on past a side, in the colours that it has there and along its own direction
+function drawBeyond(stage, holder, beyond, toStage, map, [W, H]) {
+  const own = holder.querySelector('canvas'),
+    shown = own?.getContext('2d').getImageData(0, 0, own.width, own.height),
+    dark = pageTheme() === 'dark' ? 1 : 0,
+    // the colour in the picture, or without a result that of the material
+    colourAt = ([x, y], part) => {
+      if (!shown) {
+        const shade = partShades(part)[dark];
+        return shade.length === 7 ? [...rgbOf(shade), 255] : null;
+      }
+      const at = clamp(Math.floor(((y - map.y) * shown.height) / map.h), 0, shown.height - 1) * shown.width + clamp(Math.floor(((x - map.x) * shown.width) / map.w), 0, shown.width - 1); // prettier-ignore
+      return shown.data.subarray(4 * at, 4 * at + 4);
+    },
+    sharp = 2, // canvas px for each px
+    [canvas, piece] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: W * sharp, height: H * sharp })), // prettier-ignore
+    drawing = piece.getContext('2d'),
+    ink = getComputedStyle(stage).color,
+    line = path => {
+      drawing.beginPath();
+      for (const [x, y] of path) drawing.lineTo(x, y);
+    };
+  canvas.className = 'beyond';
+  canvas.style.cssText = `width:${W}px;height:${H}px`;
+  drawing.scale(sharp, sharp);
+  for (const { points, parts, out } of beyond) {
+    const ends = points.map(toStage),
+      [first, last] = [ends[0], ends.at(-1)],
+      cut = unitOfPx([last[0] - first[0], last[1] - first[1]]),
+      way = [out[0], -out[1]],
+      side = Math.sign(way[1] * cut[0] - way[0] * cut[1]) || 1,
+      square = Math.abs(way[1] * cut[0] - way[0] * cut[1]) || 1,
+      // as deep everywhere, measured at right angles to the cut
+      far = way.map(v => (v * MARKER.beyond) / square),
+      moved = ([x, y]) => [x + far[0], y + far[1]];
+    parts.forEach((part, n) => {
+      const [a, b] = [ends[n], ends[n + 1]],
+        steps = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * sharp)),
+        at = k => [0, 1].map(i => a[i] + ((b[i] - a[i]) * Math.min(k, steps)) / steps);
+      for (let k = 0; k < steps; k++) {
+        const [x, y] = at(k + 0.5),
+          colour = colourAt([x - way[0] * 1.5, y - way[1] * 1.5], part);
+        if (!colour?.[3]) continue;
+        // each laps under the next, so that no seam is left
+        const [from, to] = [at(k), at(k + (colour[3] < 255 ? 1 : 2))];
+        drawing.fillStyle = `rgb(${colour[0]} ${colour[1]} ${colour[2]} / ${colour[3] / 255})`;
+        line([from, to, moved(to), moved(from)]);
+        drawing.fill();
+      }
+    });
+    drawing.strokeStyle = ink;
+    drawing.globalAlpha = 0.6;
+    for (const end of ends) {
+      line([end, moved(end)]);
+      drawing.stroke();
+    }
+    drawing.globalAlpha = 1;
+    // all of it fades together
+    const fade = drawing.createLinearGradient(...first, first[0] - cut[1] * side * MARKER.beyond, first[1] + cut[0] * side * MARKER.beyond); // prettier-ignore
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, '#0000');
+    drawing.globalCompositeOperation = 'destination-in';
+    drawing.fillStyle = fade;
+    drawing.fillRect(0, 0, W, H);
+    drawing.globalCompositeOperation = 'source-over';
+    canvas.getContext('2d').drawImage(piece, 0, 0);
+    drawing.clearRect(0, 0, W, H);
+  }
+  holder.after(canvas);
+}
+const unitOfPx = ([x, y]) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
 // The arrow is drawn twice, first wider in the colour of the page, so that it can be seen on any material
 function arrowTo({ from, to }) {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1,
@@ -17846,44 +17964,51 @@ function arrowTo({ from, to }) {
 // A triangle and a word beside every side: filled where the building goes on. On the left and right the word runs upwards
 const SIDE_ARROWS = { left: 'M15 5l-8 7 8 7z', right: 'M9 5l8 7-8 7z', top: 'M5 15l7-8 7 8z', bottom: 'M5 9l7 8 7-8z' };
 function nameSides(stage, cuts, map) {
-  const boxes = triangleBoxes(map);
+  const boxes = triangleBoxes(map, cuts);
   for (const [side, path] of Object.entries(SIDE_ARROWS)) {
     const goesOn = !!cuts[side],
       [x, y, w, h] = boxes[side];
-    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}<span>${goesOn ? 'Goes on' : 'Ends'}</span></button>`); // prettier-ignore
+    stage.insertAdjacentHTML('beforeend', `<button class="side ${side}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" data-action="panelCut" data-value="${side}" data-on="${goesOn}" aria-label="${SIDE_NAMES[side]}: ${goesOn ? 'Continues' : 'Ends'}" title="${goesOn ? 'The building continues here' : 'The building ends here'}">${symbol(path)}<span>${goesOn ? 'Continues' : 'Ends'}</span></button>`); // prettier-ignore
   }
 }
+// px that the picture goes on past each side
+const roomBeyond = cuts => Object.fromEntries(Object.keys(SIDE_ARROWS).map(side => [side, cuts?.[side] ? MARKER.beyond : 0])); // prettier-ignore
 // [x, y, width, height] in px
-function triangleBoxes({ x, y, w, h }) {
+function triangleBoxes({ x, y, w, h }, cuts) {
   const [thick, long] = [MARKER.side - 2, MARKER.sideLength],
-    [middleX, middleY] = [Math.round(x + w / 2 - long / 2), Math.round(y + h / 2 - long / 2)];
+    [middleX, middleY] = [Math.round(x + w / 2 - long / 2), Math.round(y + h / 2 - long / 2)],
+    past = roomBeyond(cuts);
   return {
-    left: [x - thick - 1, middleY, thick, long],
-    right: [x + w + 1, middleY, thick, long],
-    top: [middleX, y - thick - 1, long, thick],
-    bottom: [middleX, y + h + 1, long, thick],
+    left: [x - past.left - thick - 1, middleY, thick, long],
+    right: [x + w + past.right + 1, middleY, thick, long],
+    top: [middleX, y - past.top - thick - 1, long, thick],
+    bottom: [middleX, y + h + past.bottom + 1, long, thick],
   };
 }
 
 // ---------- where the names go ----------
 // Returns { fits, W, H, map: { x, y, w, h }, places: [{ x, y, from, to } or null] } in px of the picture
-function planMarkers(regions, sizes, [left, right, bottom, top], W, height, rows, hasSides) {
+function planMarkers(regions, sizes, [left, right, bottom, top], W, height, rows, cuts) {
   const { side, row, leastMap, step, apart } = MARKER,
-    band = side + rows * row,
-    scale = Math.min(Math.min(W - 2 * side, PANEL_MAP.width) / (right - left), Math.max(leastMap, height - 2 * band) / (top - bottom)), // prettier-ignore
+    past = roomBeyond(cuts),
+    [before, after] = [side + past.left, side + past.right], // beside the section
+    [above, below] = [past.top, past.bottom].map(own => side + own + rows * row),
+    scale = Math.min(Math.min(W - before - after, PANEL_MAP.width) / (right - left), Math.max(leastMap, height - above - below) / (top - bottom)), // prettier-ignore
     [w, h] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
-    map = { x: Math.round((W - w) / 2), y: band, w, h },
-    H = h + 2 * band,
+    map = { x: Math.round(before + (W - before - after - w) / 2), y: above, w, h },
+    H = h + above + below,
     airs = findAirs(regions, map, ([x, y]) => [(x - left) * scale, (top - y) * scale]),
-    triangles = hasSides ? Object.values(triangleBoxes(map)) : [],
+    triangles = cuts ? Object.values(triangleBoxes(map, cuts)) : [],
     places = regions.map(() => null);
   // every place for a name of this size: in the rows above and below, and beside the section if there is room
   const spotsFor = ([a, b]) => {
     const spots = [];
     for (let x = 0; x <= W - a; x += step)
-      for (let n = 0; n < rows; n++) spots.push([x, band - side - n * row - b], [x, H - band + side + n * row]);
-    if (map.x - side >= a)
-      for (let y = 0; y <= H - b; y += step) spots.push([map.x - side - a, y], [map.x + w + side, y]);
+      for (let n = 0; n < rows; n++) spots.push([x, (rows - n) * row - b], [x, H - (rows - n) * row]);
+    for (let y = 0; y <= H - b; y += step) {
+      if (map.x - before >= a) spots.push([map.x - before - a, y]);
+      if (map.x + w + after + a <= W) spots.push([map.x + w + after, y]);
+    }
     return spots;
   };
   const best = n => {

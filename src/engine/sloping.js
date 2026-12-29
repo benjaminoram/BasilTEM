@@ -522,16 +522,18 @@ function slopingFlanks(reading, plan) {
 }
 function slopingLayout(input, openings = []) {
   const reading = readSloping(input, openings),
-    { box, cuts, regions, problem } = reading;
+    { box, cuts, regions, problem } = reading,
+    { list, runs } = slopingFlanks(reading, input.plan);
   return {
     box,
     cuts,
     openings: openings.map(({ points }) => points),
+    beyond: runs.map(({ points, parts, inwards }) => ({ points, parts, out: inwards.map(v => -v) })), // see partsAtSides()
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
     elements: problem
       ? []
-      : slopingFlanks(reading, input.plan).list.map(({ side, kind, tilt, layers, place }) => ({ side, kind, tilt, layers, place })), // prettier-ignore
+      : list.map(({ side, kind, tilt, layers, place }) => ({ side, kind, tilt, layers, place })), // prettier-ignore
   };
 }
 

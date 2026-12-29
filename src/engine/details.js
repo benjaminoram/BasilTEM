@@ -296,6 +296,31 @@ function flanksOf(reading, plan) {
   return { list, loose };
 }
 
+// What meets the sides where the building goes on: [{ points: [[x, y], ...] in mm along the cut, parts: the materials between
+// them, out: direction in which it goes on }]
+function partsAtSides({ cells, lanes, cuts, ps, qs, window }) {
+  const nQ = qs.length - 1,
+    list = [];
+  for (const side in cuts) {
+    if (!cuts[side]) continue;
+    const [name, end] = DETAIL_SIDES[side],
+      pointAt = at => (name === 'p' ? [-window.p[end], at] : [-at, window.q[end]]).map(v => v * MM),
+      lines = name === 'p' ? qs : ps;
+    let last = null;
+    for (const [cell] of lanes[side]) {
+      const n = name === 'p' ? cell % nQ : Math.floor(cell / nQ);
+      if (isAir(cells[cell])) {
+        last = null;
+        continue;
+      }
+      if (!last) list.push((last = { points: [pointAt(lines[n])], parts: [], out: NORMALS[side] }));
+      if (last.parts.at(-1) === cells[cell]) last.points.pop();
+      else last.parts.push(cells[cell]);
+      last.points.push(pointAt(lines[n + 1]));
+    }
+  }
+  return list;
+}
 // What the page shows before there is a result. All in mm. elements: the plain ones, see flanksOf(). problem: 'full' no air at all, 'room' none is marked as a room,
 // 'joined' the room is joined to all other air
 function detailLayout(input) {
@@ -307,6 +332,7 @@ function detailLayout(input) {
     box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
     cuts,
     openings: openings.map(({ points }) => points),
+    beyond: partsAtSides(reading),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
     elements: problem

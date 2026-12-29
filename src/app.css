@@ -2538,11 +2538,17 @@ figure.studs-at {
 }
 #panel-map .map,
 #panel-map .arrows,
+#panel-map .rooms,
+#panel-map .beyond,
 #panel-map .air,
 #panel-map .side {
   position: absolute;
 }
-#panel-map .arrows {
+#panel-map .rooms path {
+  fill: var(--t);
+  fill-opacity: 0.13;
+}
+#panel-map :is(.arrows, .rooms, .beyond) {
   inset: 0;
   pointer-events: none;
 }
@@ -2592,7 +2598,7 @@ figure.studs-at {
   stroke: var(--ink);
   stroke-width: 1.5;
 }
-#panel-map .side[aria-pressed='true'] svg {
+#panel-map .side[data-on='true'] svg {
   fill: var(--ink);
   stroke: var(--bg);
 }

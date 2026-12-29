@@ -169,12 +169,12 @@ function readDetailForPanel(drawing) {
   else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
-  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on, with its triangle in the picture.' }, // prettier-ignore
+  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where the building ends, with its triangle in the picture.' }, // prettier-ignore
   room: {
     title: 'Which side is the room?',
     text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',
   },
-  joined: { title: 'The room is joined to the outdoor air', text: 'Mark air outside the room as “Outdoors”, or close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
+  joined: { title: 'The room is joined to the outdoor air', text: 'Mark air outside the room as “Outdoors”, or close the gap between them. If a wall, roof or floor continues past a side of the drawing, set that side to “Continues” in the picture.' }, // prettier-ignore
 };
 // The air of one space of a detail
 function setAir(region, kind) {

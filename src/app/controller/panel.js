@@ -52,7 +52,7 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
   }
   if (drawing) {
     if (id !== panel.id || !!panel.junction !== !!notesOf(drawing)?.set) {
-      stopMoisture();
+      if (id === panel.id) stopMoisture(); // nothing goes back to that one
       stopCalculation();
       openInPanel({ id, drawing, detail });
     } else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back

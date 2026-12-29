@@ -1228,6 +1228,21 @@ const CHECKS = {
     await frame.waitForSelector('.part.old');
     await go('b', own, detail);
     await frame.waitForSelector('.part:not(.old)');
+    // with studs the check takes longer, and it goes on while another detail is shown
+    const wool = structuredClone(own),
+      studs = { wall: { layer: 'Mineral wool, 0.035', material: 'timber', spacing: 400 } };
+    wool.types[0].name = wool.objects[0].type = 'Mineral wool';
+    await go('d', wool, { ...detail, studs });
+    await tab('moisture');
+    await frame.click('.run [data-action=panelMoisture]');
+    await frame.waitForSelector('text=The check along them follows');
+    await go('b', own, detail);
+    await frame.waitForSelector('text=/Shown: facing/');
+    assert.equal(await frame.innerText('.part'), checkedPart);
+    await go('d', wool, { ...detail, studs });
+    await frame.waitForSelector('text=/Checked along the studs too/', { timeout: 60000 });
+    assert.equal(await frame.locator('.run, .part.old').count(), 0);
+    await go('b', own, detail);
     await tab('setup');
     assert.equal(await frame.locator('.again').count(), 0);
     await frame.selectOption('#panel-airtightness', { index: 1 });

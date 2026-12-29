@@ -88,7 +88,7 @@ function wetInsulationChecks(result, design) {
     return {
       kind: 'wetInsulation',
       status: grams > 500 ? 'fail' : grams > DRIPS ? 'warn' : 'ok',
-      title: `Water in the ${shortName(id, design).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`,
+      title: `Water in the ${lowerFirst(shortName(id, design))}`,
       value: `${formatNumber(grams)} g/m²${trend}`,
       text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
     };

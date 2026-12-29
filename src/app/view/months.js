@@ -2,6 +2,8 @@
 // Mean temperature and dew point through the construction in the final year, for the case shown and for the line with the
 // higher condensation risk: between the studs or beside one. A thick red ring marks each place where condensation is likely.
 const MONTH_GRAPH = { height: 104, alone: 210, top: 10, bottom: 8, left: 17, ring: 8 }; // px
+// In a roof or floor, which is drawn as it is built. names: beside the one month that is shown larger
+const MONTH_STACK = { deep: 112, air: 10, side: 6, one: { deep: 220, air: 30, side: 14, names: 72 } };
 const CLOSE_RINGS = 6; // px between places that share one ring
 
 // The conditions tested, as buttons in a table: a row for each moisture load, a column for each direction
@@ -121,11 +123,15 @@ function monthsFigure(analysis, only = null) {
     table = wet.length
       ? `<details><summary>Hours of condensation in each month</summary>${scrollTable(['Place', ...MONTHS_SHORT.map(m => '#' + m)], rows)}</details>`
       : '';
+  // the numbers beside the larger graph of a roof or floor, in the order they are drawn
+  const { design } = analysis,
+    layers = design.layers.filter(l => !material(l.id, design).mem).map((l, i) => `${i + 1} ${escapeHtml(material(l.id, design).name)}, ${formatNumber(l.d, 1)} mm`), // prettier-ignore
+    legend = only !== null && isStacked(design) ? `<p class="note">${(hasRoomOnTop(design) ? layers.reverse() : layers).join('<br>')}</p>` : ''; // prettier-ignore
   return `<p class="chart-note">${condensationSummary(analysis, risk)}</p>
     ${lineNote(analysis, risk)}
     <div class="key">${swatch('t', 'Temperature')}${swatch('d', 'Dew point')}<span class="row" style="gap:7px"><i class="ring"></i>Condensation likely: ${LIKELY_HOURS} hours or more in the month</span></div>
     <div class="months${only === null ? '' : ' one'}" id="months">${MONTHS.map((name, month) => ((only ?? month) !== month ? '' : `<button data-action="${state.page === 'panel' ? 'panelMonth' : 'showMonth'}" data-value="${month}" aria-label="${name}: condensation ${likely[month] ? 'likely' : 'not likely'}. ${only === null ? 'Show it larger' : 'Show all months'}"><b>${MONTHS_SHORT[month]}</b><span></span><i></i></button>`)).join('')}</div>
-    <p class="note">Monthly means in °C, outside on the left. ${only !== null ? 'Tap it to see all months.' : state.page === 'panel' ? 'Tap a month to see it larger.' : 'Choose a month to see it larger, day by day.'}</p>${table}`;
+    ${legend}<p class="note">Monthly means in °C, ${isStacked(design) ? topText(design) : 'outside on the left'}. ${only !== null ? 'Tap it to see all months.' : state.page === 'panel' ? 'Tap a month to see it larger.' : 'Choose a month to see it larger, day by day.'}</p>${table}`;
 }
 
 function drawMonths() {
@@ -136,14 +142,20 @@ function drawMonths() {
     { startMonth, studs, byMonth } = result,
     { line, shown } = condensationOf(analysis),
     isBeside = line === 'beside',
-    { top, bottom, left, ring } = MONTH_GRAPH,
+    { ring } = MONTH_GRAPH,
     buttons = [...box.children],
-    height = buttons.length > 1 ? MONTH_GRAPH.height : MONTH_GRAPH.alone,
+    isOne = buttons.length === 1,
     W = box.firstElementChild.lastElementChild.clientWidth,
-    H = height + top + bottom,
-    air = Math.max(9, W * 0.08), // width of the air on each side
+    stacked = isStacked(design) && { names: MONTH_STACK.side, ...MONTH_STACK, ...(isOne && MONTH_STACK.one) },
+    // drawn in the form of a wall, from left to end, and then turned
+    { top, bottom, left } = stacked ? { top: 0, bottom: 0, left: 0 } : MONTH_GRAPH,
+    height = stacked ? W - stacked.names - stacked.side : isOne ? MONTH_GRAPH.alone : MONTH_GRAPH.height,
+    air = stacked ? stacked.air : Math.max(9, W * 0.08), // width of the air on each side
+    end = stacked ? stacked.deep + 2 * air : W - 1,
+    frame = stacked && turned(design, { deep: end, base: height, x: stacked.names, y: 2 }),
+    H = stacked ? end + (isOne ? 22 : 16) : height + top + bottom,
     from = left + air,
-    to = W - 1 - air,
+    to = end - air,
     spans = layerSpans(design, to - from).map(([a, b]) => [a + from, b + from]),
     cells = isBeside ? cellsBesideStud(studs) : result.cells.map((c, index) => ({ ...c, index })),
     layerEdges = isBeside ? sectionRows(studs, design).spans : result.spans,
@@ -164,12 +176,22 @@ function drawMonths() {
     warmest = Math.ceil(Math.max(...values) / 5) * 5,
     y = t => top + height * (1 - (t - coldest) / (warmest - coldest)),
     step = warmest - coldest > 20 ? 10 : 5,
-    levels = [];
-  for (let t = Math.ceil(coldest / step) * step; t <= warmest; t += step)
-    levels.push(
-      gridLine(y(t), left, W, 'stroke="var(--ink)" stroke-opacity=".13"') +
-        svgText(left - 3, y(t) + 3.5, t, 'class="m" text-anchor="end" style="font-size:10px"'),
+    levels = [],
+    numbers = [];
+  for (let t = Math.ceil(coldest / step) * step; t <= warmest; t += step) {
+    levels.push(gridLine(y(t), left, stacked ? end : W, 'stroke="var(--ink)" stroke-opacity=".13"'));
+    numbers.push(
+      stacked
+        ? svgText(
+            frame.place(0, y(t))[0],
+            H - 3,
+            t,
+            `class="m" text-anchor="middle" style="font-size:${isOne ? 12 : 10}px"`,
+          )
+        : svgText(left - 3, y(t) + 3.5, t, 'class="m" text-anchor="end" style="font-size:10px"'),
     );
+  }
+  const names = stacked && isOne ? stackNames(design, spans, frame, { deep: end, air, left: 2, right: stacked.names - 8 }) : ''; // prettier-ignore
   // where a place lies in the drawing
   const xOf = ({ kind, left: layer, depth }) => {
     if (kind === 'studFace') {
@@ -194,7 +216,7 @@ function drawMonths() {
       [from - 3, y(temperatures[0])],
       ...xs.map((x, i) => [x, y(temperatures[i + 1])]),
       [to + 3, y(temperatures.at(-1))],
-      [W - 1, y(temperatures.at(-1))],
+      [end, y(temperatures.at(-1))],
     ]);
   const stroke = (path, colour, width, more = '') =>
     `<path d="${path}" fill="none" stroke="var(--${colour})" stroke-width="${width}" stroke-linejoin="round" ${more}/>`;
@@ -213,12 +235,14 @@ function drawMonths() {
           `<circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${ring}" fill="none" stroke="var(--${colour})" stroke-width="${width}"/>`;
         return circle('bg', 7) + `<g class="condenses">${circle('bad', 4)}</g>`;
       }),
+      drawn = `${background}${mark}${lines.map(path => stroke(path, 'bg', 5, 'stroke-opacity=".75"')).join('')}${stroke(lines[0], 'd', 2)}${stroke(lines[1], 't', 2)}${circles.join('')}`,
       most = Math.max(0, ...spots.map(s => s.hours));
     button.querySelector('span').innerHTML = most ? `${formatNumber(most)} h` : '';
-    button.lastElementChild.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="color:var(--ink)">${nth ? '' : HATCH_PATTERNS}${background}${mark}${lines.map(path => stroke(path, 'bg', 5, 'stroke-opacity=".75"')).join('')}${stroke(lines[0], 'd', 2)}${stroke(lines[1], 't', 2)}${circles.join('')}</svg>`;
+    button.lastElementChild.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="color:var(--ink)">${nth ? '' : HATCH_PATTERNS}${frame ? frame.draw(drawn) : drawn}${numbers.join('')}${names}</svg>`;
     button.onpointermove = event => {
-      const x = pointerIn(button.lastElementChild, event).x,
-        points = [left, ...xs, W],
+      const pointer = pointerIn(button.lastElementChild, event),
+        x = frame ? frame.depthAt(pointer.y) : pointer.x,
+        points = [left, ...xs, stacked ? end : W],
         nearest = points.reduce((best, px, i) => (Math.abs(px - x) < Math.abs(points[best] - x) ? i : best), 0),
         place =
           nearest === 0

@@ -687,6 +687,34 @@ const CHECKS = {
   async 'months and conditions on a phone'(open) {
     await monthsAndCases(open, 'phone');
   },
+  async 'roofs and floors are drawn the way they are built'(open) {
+    const page = await openWithoutWelcome(open, 'desktop');
+    // what the readout says near the top and near the bottom of a drawing
+    const ends = async selector => {
+      const { x, y, width, height } = await page.locator(selector).boundingBox(),
+        texts = [];
+      for (const at of [y + 34, y + height - 30]) {
+        await page.mouse.move(x + width * 0.5, at);
+        texts.push(await page.innerText('#tip b'));
+      }
+      return texts;
+    };
+    for (const [id, note, first, last] of [
+      ['f_warm_sp', 'outside at the top', 'Outside', 'Room air'],
+      ['g_slab', 'room at the top', 'Room air', 'Outside'],
+    ]) {
+      await show(page, 'library');
+      await press(page, 'useConstruction', id);
+      await settled(page);
+      await show(page, 'results');
+      assert.ok((await page.innerText('#drawing')).includes(note), id);
+      await showDays(page);
+      await page.locator('#section-drawing').scrollIntoViewIfNeeded();
+      assert.deepEqual(await ends('#section-drawing svg'), [first, last]);
+      await screenshot(page, `stacked-${id}`, { fullPage: true });
+      await press(page, 'showDrawing', 'months');
+    }
+  },
   async 'studs are checked in every condition'(open) {
     const page = await openWithoutWelcome(open, 'desktop', { allConditions: true });
     await show(page, 'library');

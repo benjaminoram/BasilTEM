@@ -22,7 +22,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const finalYear = daily => daily.slice(-DAYS);
 const capitalise = text => text[0].toUpperCase() + text.slice(1);
-const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
+const lowerFirst = text => text.replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase()); // keeps PIR and EPDM
 
 // 1234.5 as "1,234.5", never "-0"
 function formatNumber(value, digits = 0) {

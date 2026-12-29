@@ -4,8 +4,9 @@
 // A λ in the name and the full name of a material are read before this, see materialOfType() in drawings.js.
 //   PHRASES   [pattern, id]. The first that fits counts, so the special ones come first
 //   WORDS     [pattern of one word, id], for the rest. The last word that fits counts: “brick insulation” is insulation
-// ids are those of MATERIALS or LEFT_OUT (panel.js)
+// ids are those of MATERIALS, LEFT_OUT or NO_MATERIAL (panel.js)
 const PHRASES = [
+  [/\bnot part of the section\b/, 'none'],
   [/\b(furniture|sanitary|annotations?|dimensions?|texts?|notes?|grid|hidden)\b/, null],
   [/\b(glass|mineral|rock|stone|slag) ?(wool|fib(re|er))\b|\b(rockwool|isover|dritherm|earthwool)\b/, 'mw35'],
   [/\b(loft roll|loft insulation)\b/, 'mw44'],

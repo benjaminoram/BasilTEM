@@ -316,7 +316,7 @@ const shownPositions = () =>
 
 // Nothing can be drawn while the page has no width, as when it is hidden. A change of width draws the charts again.
 const LEAST_WIDTH = 200; // px. Narrower only for a moment, while a browser changes the size of its window
-const canDraw = () => !!state.analysis && $('main').clientWidth >= LEAST_WIDTH;
+const canDraw = () => !!state.analysis && (state.page === 'panel' || $('main').clientWidth >= LEAST_WIDTH);
 function drawCharts() {
   if (state.page === 'compare') drawComparisonChart();
   if (state.page === 'junctions') drawJunction();

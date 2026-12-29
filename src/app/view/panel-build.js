@@ -1,0 +1,140 @@
+// ---------- Build-up, in the live panel ----------
+// One list for each plain part, from outside to the room, with the membranes between the layers and the studs beside those that
+// they cross. Then the shapes that are in no plain part. A tap on a layer selects its shapes in basilcad and opens the materials.
+function panelBuildUp(parts) {
+  const { picking, pieces } = panel;
+  if (picking?.kind === 'material') return materialPicker();
+  if (picking?.kind === 'membrane') return membranePicker();
+  if (picking?.kind === 'studs') return backRow('Studs and joists') + panelStuds(parts);
+  if (!pieces.length) return panel.drawing ? '' : '<p class="waiting">Waiting for the drawing…</p>';
+  const elsewhere = piecesElsewhere(parts),
+    needed = elsewhere.filter(({ piece }) => !materialNameOf(piece)),
+    others = elsewhere.filter(({ piece }) => materialNameOf(piece));
+  return `${selectionRow()}
+  ${needed.length ? `<h3>${needed.length === 1 ? 'This type needs' : 'These types need'} a material</h3><div class="stack">${needed.map(otherRow).join('')}</div>` : ''}
+  ${parts.map((part, n) => (part.drawn ? partList(part, n) : `<h3>${escapeHtml(part.name)}</h3><p class="note">This build-up came from BasilWET. Change its layers there.</p>`)).join('')}
+  ${others.length ? `<h3>${parts.some(({ drawn }) => drawn) ? 'Elsewhere in the detail' : 'Materials in the drawing'}</h3><div class="stack">${others.map(otherRow).join('')}</div>` : ''}`; // prettier-ignore
+}
+const pickValue = (typeName, ids, isAll = true) => JSON.stringify([typeName, ids, isAll]);
+const typeText = typeName => (typeName === null ? 'Several types' : typeName || 'No type');
+const swatchOf = material =>
+  `<i class="mat"${material?.k > 0 ? ` style="background:${partColour(material)}"` : ''}></i>`;
+const layerButton = ({ swatch: box, name, more, size = '', action, value, isPicked, line }) =>
+  `<button class="layer${isPicked ? ' picked' : ''}" data-action="${action}" data-value="${escapeHtml(value)}"${line ? ` style="grid-row:${line}"` : ''}>${box}<span><b>${escapeHtml(name)}</b><small>${escapeHtml(more)}</small></span><span class="d">${size}</span></button>`; // prettier-ignore
+// The name of the type is left out where it only repeats the material
+const typeAndCount = (typeName, name, count) => [typeName?.startsWith(name) ? null : typeText(typeName), shapeCount(count)].filter(Boolean).join(', '); // prettier-ignore
+const isPickedInDrawing = ids => ids.some(id => panel.selected.includes(id));
+
+// The shapes that are selected in the drawing, whatever part they are in
+function selectionRow() {
+  const chosen = panel.pieces.filter(({ id }) => panel.selected.includes(id));
+  if (!chosen.length) return '';
+  const [{ typeName }] = chosen,
+    isOneType = chosen.every(piece => piece.typeName === typeName);
+  return `<div class="chosen"><span><b>${shapeCount(chosen.length)} selected</b><small>${escapeHtml(isOneType ? typeText(typeName) : 'Several types')}</small></span>${button('Set material', 'panelPick', { value: pickValue(isOneType ? typeName : null, chosen.map(({ id }) => id), isOneType && chosen.length === piecesOfType(typeName).length), primary: true })}</div>`; // prettier-ignore
+}
+function otherRow({ typeName, piece, ids }) {
+  const name = materialNameOf(piece);
+  return layerButton({
+    swatch: swatchOf(piece.material),
+    name: name ?? typeText(typeName),
+    more: name ? typeAndCount(typeName, name, ids.length) : shapeCount(ids.length),
+    size: name ? '' : 'Choose',
+    action: 'panelPick',
+    value: pickValue(typeName, ids),
+    isPicked: isPickedInDrawing(ids),
+  });
+}
+function partList(part, n) {
+  const { kind, sides, drawn, layers, element, needsSheet } = part,
+    { membranes, roof } = panel.detail,
+    isAdding = panel.picking?.kind === 'joint',
+    studs = panel.detail.studs[kind],
+    U = panel.result?.flanks?.find(({ side }) => side === sides[0])?.U,
+    rows = [],
+    crossedRows = [];
+  drawn.forEach((layer, i) => {
+    const { key, name, d, like, crossed, id } = layers[i],
+      sheet = MATERIALS[membranes[key]]?.name;
+    if (key && (sheet || isAdding)) rows.push(line => `<button class="sheet" style="grid-row:${line}" data-action="panelJoint" data-value="${escapeHtml(JSON.stringify([key, layers[i - 1].name, name]))}">${sheet ? `<b>${escapeHtml(sheet)}</b><small>Membrane</small>` : '<b>Add it here</b>'}</button>`); // prettier-ignore
+    const size = `${formatNumber(d, d % 1 ? 1 : 0)} mm`;
+    if (crossed) crossedRows.push(rows.length + 1);
+    if (id === 'air')
+      rows.push(line =>
+        layerButton({
+          line,
+          size,
+          swatch: '<i class="mat air"></i>',
+          name: layer.ventilated ? 'Ventilated airspace' : 'Still airspace',
+          more: layer.ventilated ? 'Tap if closed' : 'Tap if ventilated',
+          action: 'panelGap',
+          value: JSON.stringify(layer.regions),
+        }),
+      );
+    else {
+      const own = piecesOfLayer(layer),
+        ids = own.map(piece => piece.id),
+        types = [...new Set(own.map(({ typeName }) => typeName))].map(typeText).join(', ');
+      rows.push(line => layerButton({ line, size, swatch: swatchOf(layer), name, more: `${typeAndCount(types, name, ids.length)}${like ? `. Moisture as ${like}` : ''}`, action: 'panelPick', value: pickValue(own[0]?.typeName ?? null, ids), isPicked: isPickedInDrawing(ids) })); // prettier-ignore
+    }
+  });
+  const bracket = crossedRows.length
+    ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1}" data-action="panelStuds" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
+    : '';
+  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(sides)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
+    ${kind === 'roof' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
+    ${studs && !crossedRows.length ? `<p class="note">The ${STUD_NAMES[kind].toLowerCase()} do not show, because the layers they cross are not in the drawing now.</p>` : ''}
+    <p class="end">Outside${element === 'loft' ? '. Concrete tiles, a breather membrane and a ventilated loft are added' : needsSheet ? '. An EPDM sheet is added, because no waterproof layer is drawn' : ''}</p>
+    <div class="layers${bracket ? ' framed' : ''}">${rows.map((row, i) => row(i + 1)).join('')}${bracket}</div>
+    <div class="actions"><span class="end">Room</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { link: true })}</div>
+    <a class="open" data-part="${n}" target="basilwet" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilWET</a>
+  </div>`; // prettier-ignore
+}
+
+// ---------- choosing ----------
+const backRow = title => `<div class="back">${button(symbol('M15 5l-7 7 7 7'), 'panelBack', { label: 'Back to the build-up' })}<h3>${title}</h3></div>`; // prettier-ignore
+function materialPicker() {
+  const { typeName, ids, all, query } = panel.picking,
+    ofType = typeName === null ? [] : piecesOfType(typeName),
+    scope = (value, text) => button(text, 'panelScope', { value, pressed: all === (value === 'all') }),
+    canSplit = ofType.length > ids.length;
+  return `${backRow(typeName === null ? `Material of ${shapeCount(ids.length)}` : typeName ? `Material of “${escapeHtml(typeName)}”` : 'Material of shapes without a type')}
+  ${canSplit ? `<div class="switch">${scope('all', `All ${ofType.length} shapes`)}${scope('own', ids.length === 1 ? 'Only this one' : `Only these ${ids.length}`)}</div>` : ''}
+  <input type="search" id="panel-search" data-search="panel" placeholder="Find a material or λ" aria-label="Find a material by name or λ" value="${escapeHtml(query)}" autocomplete="off">
+  ${panelPickList()}`; // prettier-ignore
+}
+const LAMBDA_QUERY = /^\s*(?:λ|lambda)?\s*(\d*[.,]\d*|\d+)\s*$/i;
+function panelPickList() {
+  const { typeName, all, query, ids } = panel.picking,
+    piece = panel.pieces.find(({ id }) => ids.includes(id)),
+    now = piece?.material?.name ?? NO_MATERIAL[piece?.choice],
+    usual = typeName ? materialOfWords(typeName) : null,
+    [, lambda] = LAMBDA_QUERY.exec(query) ?? [],
+    library = Object.values(MATERIALS).filter(m => !m.mem && !m.air && m.k > 0),
+    row = ([id, name, k]) => `<button class="option" data-action="panelMaterial" data-value="${id}" aria-pressed="${name === now}"><span>${escapeHtml(name)}</span>${k ? `<span class="d">λ ${formatNumber(k, k < 0.1 ? 3 : 2)}</span>` : ''}</button>`, // prettier-ignore
+    group = (title, options) => (options.length ? `<h4>${title}</h4>${options.map(row).join('')}` : ''),
+    fromLibrary = list => list.map(m => [m.id, m.name, m.k]),
+    left = [...Object.entries(NO_MATERIAL), ...Object.entries(LEFT_OUT).map(([id, m]) => [id, m.name])];
+  let html;
+  if (query.trim()) {
+    const found = lambda
+      ? library.filter(m => Math.abs(m.k / Number(lambda.replace(',', '.')) - 1) < 0.15).sort((a, b) => a.k - b.k)
+      : library.filter(m => hasWords(`${m.name} ${m.cat}`, query));
+    html = group(lambda ? 'With a λ close to this' : 'Found', fromLibrary(found)) + group('Not a material', left.filter(([, name]) => !lambda && hasWords(name, query))); // prettier-ignore
+    html ||= `<p class="note">Nothing found. For a material of your own, name a type in basilcad like “Cork board, λ 0.04”.</p>`; // prettier-ignore
+  } else {
+    const cat = piece?.material?.cat ?? MATERIALS[usual]?.cat,
+      groups = groupBy(library, m => m.cat).sort(([a], [b]) => (b === cat) - (a === cat)),
+      suggested = usual && [usual, choiceName(usual), materialForShape(usual)?.k];
+    html = (suggested ? group('Suggested by the name', [suggested]) : '') + groups.map(([name, list], n) => group(name, fromLibrary(list)) + (n ? '' : group('Not a material', left))).join(''); // prettier-ignore
+  }
+  return `<div id="panel-list">${all || !typeName ? '' : `<p class="note">${ids.length === 1 ? 'This shape gets' : 'These shapes get'} a type of the material. The others stay as they are.</p>`}${html}</div>`; // prettier-ignore
+}
+const choiceName = id => NO_MATERIAL[id] ?? LEFT_OUT[id]?.name ?? MATERIALS[id].name;
+function membranePicker() {
+  const { key, between } = panel.picking,
+    now = panel.detail.membranes[key] ?? '',
+    options = [['', 'No membrane'], ...Object.values(MATERIALS).filter(m => m.mem).map(m => [m.id, m.name])]; // prettier-ignore
+  return `${backRow('Membrane')}<p class="note">Between ${between.map(name => escapeHtml(name ?? 'the ventilated airspace')).join(' and ')}. Membranes are too thin to draw.</p>
+  <div id="panel-list">${options.map(([id, name]) => `<button class="option" data-action="panelMembrane" data-value="${id}" aria-pressed="${id === now}"><span>${escapeHtml(name)}</span></button>`).join('')}</div>`; // prettier-ignore
+}

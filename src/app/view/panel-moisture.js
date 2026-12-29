@@ -1,68 +1,91 @@
-// ---------- moisture in the plain parts, in the live panel ----------
+// ---------- Moisture, in the live panel ----------
 const PART_NAMES = { wall: 'Wall', floor: 'Floor over a vented void or open air', flat: 'Flat roof', loft: 'Ceiling below a cold loft' }; // prettier-ignore
 const partName = ({ kind, name, element }) => (kind === 'design' ? escapeHtml(name) : PART_NAMES[element]);
 const sidesText = sides => (sides.length ? ` <small>${sides.map(side => SIDE_NAMES[side].toLowerCase()).join(' and ')}</small>` : ''); // prettier-ignore
-const membraneOptions = () => [['', 'No membrane'], ...Object.values(MATERIALS).filter(m => m.mem).map(m => [m.id, m.name])]; // prettier-ignore
 
-function panelMoisture() {
-  const { result, message, moisture } = panel;
-  if (!result) return '';
-  const parts = plainParts(),
-    isOld = !!moisture?.parts && moisture.key !== moistureKey(parts),
-    canRun = !message && parts.length > 0;
-  return `<h3>Moisture in the plain parts</h3>
-  ${parts.length ? '' : '<p class="note">No plain wall, roof or floor goes on beyond this drawing.</p>'}
-  ${moisture?.error ? note({ warning: true, title: 'The moisture check stopped', text: escapeHtml(moisture.error) }) : ''}
-  ${isOld ? '<p class="note">The drawing or its settings have changed since this check.</p>' : ''}
-  ${parts.map((part, n) => `<div class="part"><b>${partName(part)}</b>${sidesText(part.sides)}${partOutcome(moisture?.parts?.find(([worst]) => worst.of === partKey(part)), isOld)}${partLayers(part, n)}</div>`).join('')}
-  <p>${moisture?.running ? `<span id="panel-progress">Simulating…</span> ${button('Stop', 'panelStopMoisture', { link: true })}` : button(moisture?.parts ? 'Check again' : 'Check moisture', 'panelMoisture', { disabled: !canRun, primary: isOld || !moisture?.parts })}</p>
-  ${parts.length ? aboutMoisture(parts) : ''}`; // prettier-ignore
+// What there is to show: { status of the worst part, isOld, canRun, checked: [{ part, cases }] }
+function moistureOf(parts) {
+  const { moisture, message, result } = panel,
+    checked = parts.flatMap(part => {
+      const cases = moisture?.parts?.find(([worst]) => worst.of === partKey(part));
+      return cases ? [{ part, cases }] : [];
+    }),
+    statuses = (moisture?.parts ?? []).map(([worst]) => worst.analysis.judgement.status);
+  return {
+    checked,
+    status: statuses.length ? statuses.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a)) : null,
+    isOld: !!moisture?.parts && (!!message || moisture.key !== moistureKey(parts)),
+    canRun: !!result && !message && parts.length > 0,
+  };
 }
-const studsText = ({ studs, design }) => {
-  const name = studName(design);
+// The part and the condition on the tab: those the user chose, or else the worst
+function shownMoisture({ checked }) {
+  const worst = byRisk(checked.map(({ cases }) => cases[0]))[0],
+    shown = checked.find(({ part }) => partKey(part) === panel.part) ?? checked.find(({ cases }) => cases[0] === worst);
+  return shown && { ...shown, shownCase: shown.cases.find(c => c.id === panel.caseShown) ?? shown.cases[0] };
+}
+function panelMoisture(parts, moisture) {
+  const { isOld, canRun, checked } = moisture,
+    run = panel.moisture,
+    shown = shownMoisture(moisture),
+    start = run?.running
+      ? `<p class="run"><span id="panel-progress">Simulating…</span>${button('Stop', 'panelStopMoisture', { link: true })}</p>`
+      : !shown || isOld || run?.error
+        ? `<p class="run">${button(shown ? 'Check again' : 'Check moisture', 'panelMoisture', { disabled: !canRun, primary: true })}</p>`
+        : '';
+  return `${parts.length || !panel.result ? '' : '<p class="note">No plain wall, roof or floor goes on beyond this drawing.</p>'}
+  ${run?.error ? note({ warning: true, title: 'The moisture check stopped', text: escapeHtml(run.error) }) : ''}
+  ${isOld ? '<p class="note">The drawing or its settings have changed since this check.</p>' : ''}
+  ${start}
+  ${shown ? '' : '<p class="note">This simulates the plain walls, roofs and floors beside the detail hour by hour for several years, and mould on the coldest surface.</p>'}
+  ${checked.length > 1 ? `<div class="parts">${checked.map(({ part, cases }) => button(`${icon(cases[0].analysis.judgement.status)}<span>${partName(part)}${sidesText(part.sides)}</span>`, 'panelPart', { value: partKey(part), pressed: part === shown.part })).join('')}</div>` : ''}
+  ${shown ? `<div class="part${isOld ? ' old' : ''}">${partOutcome(shown)}</div>` : ''}`; // prettier-ignore
+}
+const studsText = ({ studs, analysis }) => {
+  const name = studName(analysis.design);
   if (studs === 'running') return `This is between the ${name}s. The check along them follows.`;
   if (studs) return `This is between the ${name}s. The check along them was stopped.`;
-  return `This condition is checked along the ${name}s too, the others only between them.`;
+  return analysis.result.studs ? `Checked along the ${name}s too.` : `Checked only between the ${name}s.`;
 };
-// What the check found. cases: worst first
-function partOutcome(cases, isOld) {
-  if (!cases) return '';
-  const [worst] = cases,
-    { judgement, result, input } = worst.analysis,
-    { status, headline, detail, checks } = judgement,
-    { likely } = condensationOf(worst.analysis).shown,
-    passing = cases.filter(c => c.analysis.judgement.status === 'ok').length,
-    count = `All checks pass in ${passing} of ${cases.length} conditions`;
-  return `<div${isOld ? ' class="old"' : ''}>
-    <p class="st">${icon(status)}${escapeHtml(headline)}</p>
+function partOutcome({ part, cases, shownCase: shown }) {
+  const { judgement, result, input } = shown.analysis,
+    { status, headline, detail, checks } = judgement;
+  state.cases = cases; // for the graphs
+  state.shownCase = shown.id;
+  return `<p class="st">${icon(status)}${escapeHtml(headline)}</p>
     <p>${escapeHtml(detail)}</p>
-    <p class="note">${cases.length > 1 ? `${count}. Shown: ${caseName(worst)}.` : `Shown: ${caseName(worst)}.`} Condensation likely: ${likely.some(Boolean) ? monthRanges(likely) : 'in no month'}.${input.studs ? ` ${studsText(worst)}` : ''}</p>
-    <details data-kept="checks-${escapeHtml(worst.part)}"><summary>All checks, after ${result.years} years</summary>
+    ${casesGrid(cases, shown)}
+    <p class="note">Shown: ${caseName(shown)}.${input.studs ? ` ${studsText(shown)}` : ''}</p>
+    <h3>Temperature and dew point</h3>
+    ${monthsFigure(shown.analysis, panel.month)}
+    <details data-kept="checks"><summary>All checks, after ${result.years} years</summary>
       ${checks.map(c => `<p class="st">${icon(c.status)}${escapeHtml(c.title)}: ${escapeHtml(c.value)}</p>`).join('')}
     </details>
-  </div>`; // prettier-ignore
+    ${panelFixes(part, shown)}`; // prettier-ignore
 }
-// The layers that were read, with a list for a membrane at every joint
-function partLayers({ kind, element, layers, needsSheet }, n) {
-  if (kind === 'design') return '';
-  const { membranes, roof } = panel.detail,
-    options = membraneOptions(),
-    joint = (key, i) =>
-      `<select id="panel-membrane-${n}-${i}" data-panel="membrane" data-type="${escapeHtml(key)}" aria-label="Membrane between ${escapeHtml(layers[i - 1].name)} and ${escapeHtml(layers[i].name)}">${optionTags(options, membranes[key] ?? '')}</select>`; // prettier-ignore
-  return `<details data-kept="layers-${n}"><summary>Layers and membranes</summary>
-    ${kind === 'roof' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
-    <p class="note">From outside to the room. Membranes are too thin to draw, so choose them where they are.</p>
-    ${element === 'loft' ? '<p class="note">Above: concrete tiles, a breather membrane and a ventilated loft.</p>' : ''}
-    ${needsSheet ? '<p class="note">Above: an EPDM sheet, because the drawing has no waterproof layer.</p>' : ''}
-    ${layers.map(({ name, d, like, key, crossed }, i) => `${key ? joint(key, i) : ''}<p class="layer">${escapeHtml(name)}, ${formatNumber(d, d % 1 ? 1 : 0)} mm${crossed ? `, with ${kind === 'wall' ? 'studs' : 'joists'}` : ''}${like ? `<small>Moisture values of ${escapeHtml(like)}</small>` : ''}</p>`).join('')}
-  </details>`; // prettier-ignore
+// A row for each moisture load and a column for each direction
+function casesGrid(cases, shown) {
+  if (cases.length < 2) return '';
+  const directions = [null, ...TESTED_DIRECTIONS, ...Object.keys(ORIENTATIONS)].filter((d, n, all) => all.indexOf(d) === n && cases.some(c => c.direction === d)), // prettier-ignore
+    loads = Object.keys(LOAD_NAMES).filter(load => cases.some(c => c.load === load)),
+    cell = c => {
+      const { status } = c.analysis.judgement;
+      return `<button class="${status}" data-action="panelCase" data-value="${c.id}" aria-pressed="${c === shown}" aria-label="${escapeHtml(capitalise(caseName(c)))}: ${STATUS_WORDS[status]}${c === cases[0] ? ', worst' : ''}">${icon(status)}${c === cases[0] ? '<em>Worst</em>' : ''}</button>`; // prettier-ignore
+    };
+  return `<div class="grid" style="--columns:${directions.length}"><span class="load">Room moisture</span>${directions.map(d => `<span>${d ? ORIENTATIONS[d].name : ''}</span>`).join('')}
+    ${loads.map(load => `<span class="load">${LOAD_NAMES[load]}</span>${directions.map(d => cell(cases.find(c => c.load === load && c.direction === d))).join('')}`).join('')}</div>`; // prettier-ignore
 }
-function aboutMoisture(parts) {
-  const { airtightness, weakSpot, drivingRain } = parts[0].design.conditions,
-    own = parts[0].kind !== 'design';
-  return `<details data-kept="moisture"><summary>About this check</summary>
-    <p>BasilWET simulates each part hour by hour for several years. ${own ? `It tests every direction and both normal and high indoor moisture, with airtightness ${airtightness} m³/m²h and ${DRIVING_RAIN[drivingRain].name.toLowerCase()}.` : 'It uses the build-ups from BasilWET, with their own conditions. Edits of the drawing change only the temperature factor.'}</p>
-    <p>“Cold corners and junctions” is mould on the coldest surface of this detail, at factor ${formatNumber(weakSpot, 2)}.</p>
-    <p class="note">Moisture inside the junction itself is not simulated. That needs a specialist two-dimensional study.</p>
-  </details>`; // prettier-ignore
+
+// ---------- changes that could help ----------
+function panelFixes(part, { id, analysis }) {
+  const { fixes, moisture } = panel,
+    isOwn = fixes?.analysis === analysis,
+    title = `<h3>${analysis.judgement.status === 'ok' ? 'Could it be better still?' : 'What would help'}</h3>`,
+    test = button('Test improvements', 'panelFixes', { value: `${partKey(part)}#${id}`, disabled: !!moisture?.running || moistureOf(plainParts()).isOld }); // prettier-ignore
+  if (!isOwn) return `${title}<p class="note">Simulates several changes to this ${part.kind === 'design' ? 'build-up' : part.kind} and ranks them.</p><p>${test}</p>`; // prettier-ignore
+  if (fixes.error) return `${title}<p class="note">The test stopped: ${escapeHtml(fixes.error)}</p><p>${test}</p>`;
+  if (!fixes.list) return `${title}<p class="run"><span id="panel-fixes-progress">Testing each change…</span></p>`;
+  const { studs } = analysis.input;
+  return `${title}<p class="note">Each change was simulated on its own in the condition shown. Best first.${studs ? ` This compares the area between the ${studName(analysis.design)}s.` : ''}</p>
+    ${fixes.list.map((fix, n) => `<div class="fix">${icon(fix.analysis.judgement.status)}<div><b>${escapeHtml(fix.title)}</b><small>${escapeHtml(fix.why)}</small><small>Mould index ${formatNumber(fix.analysis.judgement.mouldIndex, 1)}, U ${formatNumber(fix.analysis.result.U, 2)}</small></div>${fix.use ? button('Use', 'panelUseFix', { value: n }) : `<small>${part.kind === 'design' ? 'Change it in BasilWET' : 'Change the drawing'}</small>`}</div>`).join('')}`; // prettier-ignore
 }

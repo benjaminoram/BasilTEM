@@ -3,30 +3,57 @@ const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
 const SIDE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
 const signed = (value, digits) => (value > 0 ? '+' : '') + formatNumber(value, digits).replace('-', '−');
 
-function panelResult() {
-  const { result, message, first, view } = panel,
-    warning = message ? note({ warning: !!result, title: message.title, text: escapeHtml(message.text) }) : '';
-  if (!result) return `${warning || '<p class="waiting">Calculating…</p>'}<div id="panel-map"></div>`;
-  const { psi, factor, climate } = result,
-    { status, title, text } = judgeJunction(result),
-    change = [psi != null && first?.psi != null ? psi - first.psi : 0, factor - first.factor],
-    hasChanged = Math.abs(change[0]) >= 0.0005 || Math.abs(change[1]) >= 0.005,
-    toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
-    coldest = climate.outside + factor * (climate.inside - climate.outside);
+// ---------- head: the main figures and the tabs ----------
+const PANEL_TABS = { build: 'Build-up', heat: 'Heat', moisture: 'Moisture', setup: 'Set-up' };
+const REFRESH = 'M20 12a8 8 0 1 1-2.800-6.100M20.500 2.500v5h-5';
+// What the edits have changed: [ψ, factor], or null for one that is as before
+function panelChange({ psi, factor }) {
+  const { first } = panel,
+    change = [psi != null && first?.psi != null ? psi - first.psi : 0, first ? factor - first.factor : 0];
+  return [Math.abs(change[0]) >= 0.0005 ? signed(change[0], 3) : null, Math.abs(change[1]) >= 0.005 ? signed(change[1], 2) : null]; // prettier-ignore
+}
+function panelHead(moisture) {
+  const { result, message, tab } = panel,
+    figure = (value, name, change) =>
+      `<div><b>${value}</b><span>${name}${change ? ` <em>${change}</em>` : ''}</span></div>`,
+    [psi, factor] = result ? panelChange(result) : [];
   // figures of an earlier drawing are faded
-  return `${warning}<div${message ? ' class="old" inert' : ''}>
-    <div class="figures">
-      <div><b>${psi == null ? '–' : formatNumber(psi, 3)}</b><span>ψ, W/mK</span></div>
-      <div><b>${formatNumber(factor, 2)}</b><span>Temperature factor</span></div>
-      <div><b>${formatNumber(coldest, 1)} °C</b><span>Coldest surface</span></div>
-    </div>
-    <p class="note">${hasChanged ? `Change: ψ ${psi == null || first.psi == null ? '–' : signed(change[0], 3)}, factor ${signed(change[1], 2)} ${button('Compare from here', 'panelCompare', { link: true })}` : 'Edit the drawing to see what changes.'}</p>
-    <p class="st">${icon(status)}${title}</p>
-    <div class="views">${toggle('temperature', 'Temperature')}${toggle('materials', 'Materials')}</div>
-  </div>
-  <div id="panel-map"${message && !panel.layout ? ' class="old"' : ''}></div>
-  <div${message ? ' class="old" inert' : ''}>
+  return `<div class="strip${message ? ' old' : ''}">${result ? icon(judgeJunction(result).status) : ''}<div class="figures">
+      ${figure(result?.psi == null ? '–' : formatNumber(result.psi, 3), psi ? 'ψ' : 'ψ<i>, W/mK</i>', psi)}
+      ${figure(result ? formatNumber(result.factor, 2) : '–', 'Factor', factor)}
+      ${figure(result ? `${formatNumber(coldestOf(result), 1)} °C` : '–', 'Coldest<i> surface</i>')}
+    </div></div>
+  <div class="tabs">${Object.entries(PANEL_TABS).map(([key, name]) => `<div class="tab${key === tab ? ' on' : ''}">${button(name, 'panelTab', { value: key, pressed: key === tab })}${key === 'moisture' ? moistureMark(moisture) : ''}</div>`).join('')}</div>`; // prettier-ignore
+}
+const coldestOf = ({ climate, factor }) => climate.outside + factor * (climate.inside - climate.outside);
+// Beside the name of the tab: the verdict. Grey with an arrow over it once it is out of date, to check again
+function moistureMark({ status, isOld, canRun }) {
+  if (panel.moisture?.running) return '<span class="turning" role="img" aria-label="Checking moisture"></span>';
+  if (!status) return '';
+  if (!isOld) return icon(status);
+  return `<button class="again" data-action="panelMoisture" title="Out of date. Check moisture again" aria-label="Moisture check is out of date. Check again"${canRun ? '' : ' disabled'}>${icon(status)}${symbol(REFRESH)}</button>`; // prettier-ignore
+}
+function panelMessage() {
+  const { message, result, layout, tab } = panel;
+  if (!message) return '';
+  const toPicture = layout?.problem && tab !== 'heat' ? `<p>${button('Show the picture', 'panelTab', { value: 'heat' })}</p>` : ''; // prettier-ignore
+  return note({ warning: !!result, title: message.title, text: escapeHtml(message.text) + toPicture });
+}
+
+// ---------- Heat ----------
+function panelHeat() {
+  const { result, message, view, layout } = panel,
+    old = message ? ' class="old" inert' : '',
+    toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
+    hint = layout ? '<p class="note">Tap the name of an air to change it. Tap an arrow where a wall, roof or floor goes on.</p>' : ''; // prettier-ignore
+  if (!result) return `<div id="panel-map"></div>${hint}`;
+  const { status, title, text } = judgeJunction(result);
+  return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}
+  <div${old}>
+    <div class="switch">${toggle('temperature', 'Temperature')}${toggle('materials', 'Materials')}</div>
     ${view === 'materials' ? junctionKeyLine(result.map) : ''}
+    <p class="st">${icon(status)}${title}</p>
+    ${panelChange(result).some(Boolean) ? `<p class="note">The changes beside the figures are since you opened the drawing or last chose this. ${button('Compare from here', 'panelCompare', { link: true })}</p>` : ''}
     <details data-kept="more"><summary>About this result</summary>
       <p>${text}</p>
       <table>${panelFacts(result).map(([name, value]) => `<tr><td>${name}</td><td class="n">${value}</td></tr>`).join('')}</table>
@@ -53,44 +80,7 @@ function panelFacts(result) {
 }
 const usesOwnWeather = ({ wallDesign }) => !!wallDesign.conditions.useWeatherFile;
 
-const leftOutOptions = Object.entries(LEFT_OUT).map(([id, { name }]) => [id, name.replace(' of the calculation', '')]);
-const typeOptions = [...leftOutOptions, ...Object.entries(NO_MATERIAL)];
-const choiceName = id => NO_MATERIAL[id] ?? LEFT_OUT[id]?.name ?? MATERIALS[id].name;
-// The types whose material comes from their name. Each can be given another one
-function matchedTypes() {
-  const { matched, detail } = panel;
-  if (!matched.length) return '';
-  const row = ({ typeName, count, id, usual }, n) => {
-    const automatic = id === usual,
-      first = usual ? `${choiceName(usual)} (from the name)` : 'Leave out',
-      options = drawnMaterialOptions(automatic ? '' : id, typeOptions).replace('Choose a material', escapeHtml(first));
-    return field(`panel-matched-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-matched-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${options}</select>`); // prettier-ignore
-  };
-  if (!detail) return `<h3>Materials found by the names of your types</h3><p class="note">${matched.map(({ typeName, id }) => `${escapeHtml(typeName)}: ${escapeHtml(choiceName(id))}`).join('<br>')}</p>`; // prettier-ignore
-  return `<h3>Materials found by the names of your types</h3>${matched.map(row).join('')}`;
-}
 const shapeCount = n => (n === 1 ? '1 shape' : `${n} shapes`);
-function panelSettings() {
-  const { selected, detail, leftOut } = panel,
-    material = `<h3>Material of the selected shapes</h3>
-    <div class="f"><select id="panel-material" data-panel="material" aria-label="Material of the selected shapes"${selected ? '' : ' disabled'}>${drawnMaterialOptions('', leftOutOptions)}</select>
-    <small>${selected ? `${shapeCount(selected)} selected in the drawing.` : 'Select closed shapes in the drawing first.'} For a material of your own, name a type like “Cork board, λ 0.04”.</small></div>`; // prettier-ignore
-  if (!detail) return material + matchedTypes();
-  const design = detailDesign(detail),
-    { setting } = settingFields(design, 'panel-'),
-    placeField = key => setting('conditions.' + key, { help: '' }).replace(`data-setting="conditions.${key}"`, `data-panel="${key}"`), // prettier-ignore
-    cuts = panel.layout?.cuts ?? {};
-  return `${material}
-  ${matchedTypes()}
-  ${leftOut.length ? `<h3>Left out, because their type names no material</h3>${leftOut.slice(0, 12).map(({ typeName, count }, n) => (typeName ? field(`panel-type-${n}`, `${escapeHtml(typeName)}, ${shapeCount(count)}`, `<select id="panel-type-${n}" data-panel="type" data-type="${escapeHtml(typeName)}">${drawnMaterialOptions('', typeOptions)}</select>`) : `<p class="note">${shapeCount(count)} without a type</p>`)).join('')}` : ''}
-  ${panel.layout ? `<h3>Sides where walls, roofs or floors go on</h3>
-  <div class="views">${Object.entries(SIDE_NAMES).map(([side, name]) => button(name, 'panelCut', { value: side, pressed: !!cuts[side] })).join('')}</div>` : ''}
-  ${panel.layout ? panelStuds() : ''}
-  <h3>The drawing is seen</h3>
-  <div class="views">${button('From the side', 'panelPlan', { value: 'section', pressed: !detail.plan })}${button('From above', 'panelPlan', { value: 'plan', pressed: detail.plan })}</div>
-  <h3>Place and room</h3>
-  ${placeField('climate')}${placeField('room')}`; // prettier-ignore
-}
 
 // Puts html where it differs, so that an open list or part stays as it is
 function putHtml(id, html) {
@@ -106,28 +96,37 @@ function putHtml(id, html) {
   return true;
 }
 function drawPanel() {
-  putHtml('panel-result', panelResult());
-  putHtml('panel-moisture', panelMoisture());
-  putHtml('panel-settings', panelSettings());
+  const parts = plainParts(),
+    moisture = moistureOf(parts),
+    body = { build: panelBuildUp, heat: panelHeat, moisture: panelMoisture, setup: panelSetup }[panel.tab];
+  putHtml('panel-head', panelHead(moisture));
+  putHtml('panel-body', (panel.tab === 'setup' ? '' : panelMessage()) + body(parts, moisture));
+  $('panel').classList.toggle('picking', !!panel.picking);
   drawPanelMap();
+  if (panel.tab === 'moisture') drawMonths();
 }
 
 // ---------- picture ----------
-const PANEL_MAP = { width: 560, height: 420 }; // px at most
+const PANEL_MAP = { width: 560, height: 420, least: 260, rest: 200 }; // px. rest: what stays in view beside the picture
+const panelMapHeight = () => clamp(innerHeight - PANEL_MAP.rest, PANEL_MAP.least, PANEL_MAP.height);
 function drawPanelMap() {
   const box = $('panel-map'),
     { result, layout, message, view } = panel;
   if (!box?.clientWidth) return;
-  if (result && !message) drawSectionMap(box, result, { name: 'Detail', view, noAirNames: !!layout });
+  if (result && !message)
+    drawSectionMap(box, result, { name: 'Detail', view, noAirNames: !!layout, height: panelMapHeight() });
   else if (layout) drawPanelSketch(box);
-  else if (result) return drawSectionMap(box, result, { name: 'Detail', view });
+  else if (result) return drawSectionMap(box, result, { name: 'Detail', view, height: panelMapHeight() });
   else return box.replaceChildren();
-  if (layout) nameAirs(box.firstChild);
+  if (layout) {
+    nameAirs(box.firstChild);
+    nameSides(box.firstChild);
+  }
 }
 // The shapes alone, while there is no result
 function drawPanelSketch(box) {
   const [left, right, bottom, top] = panel.layout.box,
-    scale = Math.min(Math.min(box.clientWidth, PANEL_MAP.width) / (right - left), PANEL_MAP.height / (top - bottom)),
+    scale = Math.min(Math.min(box.clientWidth, PANEL_MAP.width) / (right - left), panelMapHeight() / (top - bottom)),
     [W, H] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
     at = (x, y) => `${((x - left) * scale).toFixed(1)} ${((top - y) * scale).toFixed(1)}`,
     paths = panel.shapes.map(({ points, ...m }) => `<path d="M${pairs(points).map(([x, y]) => at(x, y)).join('L')}Z" style="fill:${partColour(m)}" fill-rule="evenodd" stroke="var(--ink)" stroke-opacity=".7"/>`), // prettier-ignore
@@ -136,8 +135,18 @@ function drawPanelSketch(box) {
   holder.innerHTML = svg(W, H, 'Shapes of the drawing', paths.join(''), `width="${W}" style="display:block"`);
   box.replaceChildren(holder);
 }
+// An arrow at every side, filled where the building goes on
+const SIDE_ARROWS = { left: 'M15 5l-8 7 8 7z', right: 'M9 5l8 7-8 7z', top: 'M5 15l7-8 7 8z', bottom: 'M5 9l7 8 7-8z' };
+function nameSides(holder) {
+  for (const [side, path] of Object.entries(SIDE_ARROWS)) {
+    const goesOn = !!panel.layout.cuts[side];
+    holder.insertAdjacentHTML('beforeend', `<button class="side ${side}" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}</button>`); // prettier-ignore
+  }
+}
 // A button on every space, which changes what the air there is. Narrow gaps have none, but can be tapped all the same
-const LEAST_BUTTON = 26; // px
+const LEAST_BUTTON = 26, // px
+  ARROW = 30, // px from the edge
+  ARROW_REACH = 24; // px on each side of its middle
 function nameAirs(holder) {
   const [left, right, , top] = panel.layout.box,
     scale = holder.clientWidth / (right - left);
@@ -150,9 +159,20 @@ function nameAirs(holder) {
     Object.assign(name.dataset, { action: 'panelAir', value: n });
     name.title = 'Tap to change what this air is';
     holder.append(name);
-    const [w, h] = [name.offsetWidth, name.offsetHeight];
-    name.style.left = clamp(((a + c) / 2 - left) * scale - w / 2, 2, Math.max(2, holder.clientWidth - w - 2)) + 'px';
-    name.style.top = clamp((top - (b + d) / 2) * scale - h / 2, 2, Math.max(2, holder.clientHeight - h - 2)) + 'px';
+    const { clientWidth: W, clientHeight: H } = holder,
+      [w, h] = [name.offsetWidth, name.offsetHeight],
+      // clear of the arrows, so somewhere along the space if not in its middle
+      places = [0.5, 0.25, 0.75].map(share => [
+        clamp((a + (c - a) * share - left) * scale - w / 2, 2, Math.max(2, W - w - 2)),
+        clamp((top - (d - (d - b) * share)) * scale - h / 2, 2, Math.max(2, H - h - 2)),
+      ]),
+      isClear = ([x, y]) => {
+        const beside = (from, size, all) => Math.abs(from + size / 2 - all / 2) < size / 2 + ARROW_REACH;
+        return !((x < ARROW || x + w > W - ARROW) && beside(y, h, H)) && !((y < ARROW || y + h > H - ARROW) && beside(x, w, W)); // prettier-ignore
+      },
+      [x, y] = places.find(isClear) ?? places[0];
+    name.style.left = x + 'px';
+    name.style.top = y + 'px';
   });
 }
 // The cells of a space are cut by every line of the drawing. This joins those that make up the roundest free rectangle

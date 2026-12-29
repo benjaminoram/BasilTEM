@@ -1,7 +1,8 @@
 // ---------- moisture in the plain parts beside a detail ----------
 // The moisture simulation is one-dimensional, so it cannot follow the detail itself. It can follow the plain wall, roof or
 // floor that goes on beyond the drawing, and mould on the coldest surface of the detail, whose temperature factor is known.
-//   part   { sides, kind, design, layers, name }
+//   part   { sides, kind, design, layers, drawn, origins, name }
+//            origins   for each layer of the design the number of the drawn one, or null
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
 //            layers    of the drawing, outside to room: { id, name, d, like, key, crossed }. crossed: by studs. like: name of the material whose moisture
 //                      values are used, if it is another one. key: of the joint on its outer side, in detail.membranes
@@ -47,6 +48,7 @@ function designOfElement({ kind, layers: drawn }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
+    origins = [], // number of the drawn layer that each of put comes from
     studs = detail.studs[kind],
     crossed = studs ? crossedDepths(drawn, studs) : [];
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
@@ -68,15 +70,17 @@ function designOfElement({ kind, layers: drawn }, detail) {
     }
     if (membrane) put.push({ id: membrane, d: 0 });
     put.push(...splitByStuds(layer, crossed[n]));
+    while (origins.length < put.length) origins.push(n);
     layers.push({ ...shown, id: layer.id, crossed: crossed[n] > 0 });
   });
   const outermost = material(put[0].id, design),
     element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,
     needsSheet = element === 'flat' && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
-  design.layers = [...(element === 'loft' ? clone(LOFT_ABOVE) : needsSheet ? [{ ...ROOF_SHEET }] : []), ...put];
+  const above = element === 'loft' ? clone(LOFT_ABOVE) : needsSheet ? [{ ...ROOF_SHEET }] : [];
+  design.layers = [...above, ...put];
   changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
   if (put.some(l => l.bridged)) setStuds(design, studs);
-  return { design, layers, element, needsSheet };
+  return { design, layers, element, needsSheet, origins: [...above.map(() => null), ...origins] };
 }
 // The parts that can be checked. Those with the same layers count once
 function plainParts() {
@@ -91,7 +95,7 @@ function plainParts() {
         alike = parts.find(p => p.kind === kind && makeUp(p.drawn) === makeUp(layers));
       if (alike) {
         alike.sides.push(side);
-        alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...layer.shapes, ...layers[n].shapes], regions: [...layer.regions, ...layers[n].regions] })); // prettier-ignore
+        alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
       } else parts.push({ ...designOfElement({ kind, layers }, detail), kind, sides: [side], drawn: layers });
     }
   for (const { design } of parts) {

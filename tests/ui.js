@@ -984,65 +984,111 @@ const CHECKS = {
     await page.goto(holder);
     await page.waitForFunction(() => window.heard.some(m => m.ready));
     const frame = page.frames()[1],
-      figure = () => frame.innerText('.figures b');
-    await page.evaluate(d => window.send({ id: 'a', drawing: d, selected: 1, theme: 'dark' }), drawing);
-    await frame.waitForSelector('.figures');
-    assert.equal(await figure(), psi);
+      figure = () => frame.innerText('.figures b'),
+      tab = name => frame.click(`[data-action=panelTab][data-value=${name}]`),
+      isWide = () => frame.evaluate(() => document.documentElement.scrollWidth),
+      // a material for the layer with this text
+      choose = async (layer, material) => {
+        await tab('build');
+        await frame.click(`.layer:has-text("${layer}")`);
+        await frame.click(`.option[data-value=${material}]`);
+      };
+    await page.evaluate(d => window.send({ id: 'a', drawing: d, selected: [], theme: 'dark' }), drawing);
+    await frame.waitForFunction(value => document.querySelector('.figures b')?.textContent === value, psi);
+    await tab('heat');
     await frame.waitForSelector('#panel-map canvas');
-    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
-    await frame.selectOption('#panel-material', 'xps');
+    assert.equal(await isWide(), 340);
+    // a tap on a layer selects its shapes in the drawing, and a material goes to them
+    await choose('Plasterboard', 'xps');
     await page.waitForFunction(() => window.heard.some(m => m.id === 'a' && /^XPS/.test(m.material?.name)));
+    const [selected, given] = await page.evaluate(() => [window.heard.find(m => m.select).select, window.heard.at(-1)]);
+    assert.ok(selected.length && selected.every(Boolean));
+    assert.deepEqual(given.shapes, selected);
 
     // a drawing of its own: a solid wall, whose room has to be named
-    const wall = { kind: 'rect', type: 'Brick wall', start: [0, -1000], end: [215, 1000] },
-      slab = { kind: 'rect', type: 'Slab', start: [-600, -100], end: [1000, 100] },
+    const wall = { id: 1, kind: 'rect', type: 'Brick wall', start: [0, -1000], end: [215, 1000] },
+      slab = { id: 2, kind: 'rect', type: 'Slab', start: [-600, -100], end: [1000, 100] },
       own = {
         format: 'basil-drawing',
         version: 10,
         types: [{ name: wall.type }, { name: slab.type }],
         objects: [wall, slab],
       };
-    await page.evaluate(d => window.send({ id: 'b', drawing: d, selected: 0, theme: 'light' }), own);
+    await page.evaluate(d => window.send({ id: 'b', drawing: d, selected: [], theme: 'light' }), own);
     await frame.waitForSelector('text=Which side is the room?');
     for (let n = 0; n < 2; n++) {
       const right = await frame.$$eval('.air.outdoors', list => list.findIndex(b => parseFloat(b.style.left) > 130));
       await frame.click(`.air.outdoors >> nth=${right}`);
       await page.waitForTimeout(300);
     }
-    await frame.waitForSelector('.figures');
-    assert.ok(+(await figure()) > 0.1);
+    await frame.waitForFunction(() => +document.querySelector('.figures b').textContent > 0.1);
     assert.equal(await page.evaluate(() => window.heard.at(-1).detail.airs.length), 2);
-    // the materials come from the names, and can be changed
-    assert.match(await frame.innerText('#panel-matched-0 option:checked'), /^Facing brick, clay/);
+    // the materials come from the names, and can be changed for the type
+    await tab('build');
+    assert.match(await frame.innerText('.layer >> nth=0'), /^Facing brick, clay\s+Brick wall, 1 shape/);
     const usual = await figure();
-    await frame.selectOption('#panel-matched-0', 'aac460');
+    await choose('Facing brick', 'aac460');
     await page.waitForFunction(() => window.heard.at(-1).detail?.materials['Brick wall'] === 'aac460');
     await frame.waitForFunction(was => document.querySelector('.figures b').textContent !== was, usual);
-    await frame.selectOption('#panel-matched-0', '');
+    await choose('Brick wall', 'brick_f');
     await frame.waitForFunction(was => document.querySelector('.figures b').textContent === was, usual);
-    // moisture in the plain wall, which is out of date after a change
-    assert.equal(await frame.locator('#panel-moisture .part').count(), 1);
-    await frame.click('[data-action=panelMoisture]');
-    await frame.waitForSelector('#panel-moisture .part .st');
-    const checks = await frame.innerText('#panel-moisture .part');
-    assert.match(checks, /Wall[^]*No moisture problem found[^]*Shown: facing/);
-    await frame.selectOption('#panel-matched-0', 'aac460');
-    await frame.waitForSelector('text=have changed since this check');
-    await frame.selectOption('#panel-matched-0', '');
-    await frame.waitForSelector('text=have changed since this check', { state: 'detached' });
-    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
+    // a list of materials follows what is selected in the drawing
+    await frame.click('.layer >> nth=0');
+    await page.evaluate(() => window.send({ id: 'b', selected: [2] }));
+    await frame.waitForSelector('text=Material of “Slab”');
+    await frame.fill('#panel-search', '0.035');
+    await frame.waitForSelector('text=With a λ close to this');
+    assert.equal(await frame.locator('.option:has-text("Facing brick")').count(), 0);
+    await frame.click('[data-action=panelBack]');
+    // moisture in the plain wall, which is out of date after a change: the mark on the tab checks it again
+    await tab('setup');
+    await frame.selectOption('#panel-directions', 'four');
+    await tab('moisture');
+    await frame.click('.run [data-action=panelMoisture]');
+    await frame.waitForSelector('.part .st');
+    assert.match(await frame.innerText('.part'), /No moisture problem found[^]*Shown: facing/);
+    assert.equal(await frame.locator('.grid button').count(), 4);
+    assert.equal(await frame.locator('#months svg').count(), 12);
+    await frame.click('#months button >> nth=1');
+    assert.equal(await frame.locator('#months svg').count(), 1);
+    await frame.waitForSelector('.tab .ic.ok');
+    await tab('setup');
+    assert.equal(await frame.locator('.again').count(), 0);
+    await frame.selectOption('#panel-airtightness', { index: 1 });
+    await frame.click('.again');
+    await frame.waitForSelector('.turning');
+    await frame.waitForSelector('.turning', { state: 'detached' });
+    assert.equal(await frame.locator('.again').count(), 0);
+    assert.equal(await isWide(), 340);
+    // a change that helps can be used here if it is one of the conditions
+    await tab('moisture');
+    await frame.click('[data-action=panelFixes]');
+    const cream = '.fix:has-text("water-repellent cream") button';
+    await frame.waitForSelector(cream, { timeout: 60000 });
+    await frame.click(cream);
+    await page.waitForFunction(() => window.heard.at(-1).detail?.coating === 'cream');
     // studs need insulation, and add heat loss
-    await frame.selectOption('#panel-matched-0', 'mw35');
+    await choose('Brick wall', 'mw35');
+    await frame.click('[data-action=panelStuds]');
     await frame.selectOption('#panel-studs-wall', { index: 1 });
-    await frame.click('details[data-kept=more] summary');
-    await frame.waitForSelector('text=/Spread evenly: λ 0.035 of Mineral wool/');
     await frame.fill('#panel-stud-wall-spacing', '400');
     await frame.press('#panel-stud-wall-spacing', 'Tab');
     await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.spacing === 400);
-    assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth), 340);
+    assert.equal(await isWide(), 340);
+    await tab('heat');
+    await frame.click('details[data-kept=more] summary');
+    await frame.waitForSelector('text=/Spread evenly: λ 0.035 of Mineral wool/');
+    // the wall opens in the whole app as a build-up
+    await tab('build');
+    await frame.waitForSelector('.bracket:has-text("at 400")');
+    const link = await frame.getAttribute('a.open:not([hidden])', 'href');
     await frame.press('body', 'Control+z');
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     await screenshot(page, 'panel');
+    await page.goto('about:blank');
+    await page.goto(link);
+    await page.waitForFunction(() => document.getElementById('current-name')?.textContent === 'Wall from basilcad');
+    assert.match(await page.innerText('main'), /Mineral wool, 0.035/);
   },
 };
 browser.runBrowserChecks(CHECKS, process.argv[2]);

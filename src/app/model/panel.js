@@ -2,9 +2,8 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, climate, room, materials, roof, membranes, studs }
+//   { plan, cuts, airs, materials, roof, membranes, studs, and the PANEL_CONDITIONS }
 //   plan, cuts, airs   see engine/details.js
-//   climate, room      as in the conditions of a design
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
 //   roof, membranes    for the moisture check, see panel-moisture.js
 //   studs              what crosses the insulation, see panel-studs.js
@@ -13,6 +12,8 @@ const MAX_AIRS = 60,
   MAX_CHOSEN_TYPES = 200,
   MAX_CHOSEN_MEMBRANES = 60;
 const PANEL_WALL = 'w_new_full'; // any wall, for the climate of the room
+// What is kept of the conditions of a design. Only the first two count for the heat flow
+const PANEL_CONDITIONS = ['climate', 'room', 'directions', 'orientation', 'exposure', 'airtightness', 'drivingRain', 'coating', 'moistureLoads']; // prettier-ignore
 // Shapes that hold no heat of their own
 const LEFT_OUT = {
   frame: { name: 'Window or door frame, left out of the calculation', k: null, cat: 'Frame' },
@@ -26,10 +27,11 @@ const panel = {
   id: null, // of the drawing in basilcad
   detail: null, // what the user said about it, or null for a junction
   junction: null, // context of the junction, or null for a detail
-  selected: 0, // closed shapes that are selected in basilcad
+  selected: [], // ids of the closed shapes that are selected in basilcad
   input: null, // for the engine, or null if there is nothing to calculate
   layout: null, // of a detail, see detailLayout() in the engine
   shapes: [], // of a detail
+  pieces: [], // [{ id, typeName, material, choice, isOwn }] of the closed shapes. isOwn: the type itself says the material, else choice does
   matched: [], // [{ typeName, count, id, usual }], types whose material was chosen (id) or found by their name (usual)
   leftOut: [], // [{ typeName, count }], shapes of a detail that have no material
   message: null, // { title, text }: why there is no result
@@ -37,6 +39,16 @@ const panel = {
   first: null, // { psi, factor } that the result is compared with
   moisture: null, // the last moisture check, see checkMoisture() in the controller
   view: 'temperature', // or 'materials'
+  tab: 'build', // of PANEL_TABS
+  isNew: false, // no tab was chosen yet for this drawing
+  // what is being chosen on the Build-up tab, or null:
+  //   { kind: 'material', typeName, ids, all, query }   ids: the shapes it started from. all: for all shapes of the type
+  //   { kind: 'membrane', key, between }   { kind: 'studs' }   { kind: 'joint' }: where to add a membrane
+  picking: null,
+  part: null, // partKey() of the part on the Moisture tab, or null for the worst
+  caseShown: null, // id of its condition, or null for the worst
+  month: null, // 0 to 11, the one graph that is shown larger
+  fixes: null, // see testPanelFixes() in the controller
 };
 
 function cleanDetail(data) {
@@ -51,19 +63,17 @@ function cleanDetail(data) {
       .filter(air => isPair(air?.at) && ['room', 'outdoors', 'gap'].includes(air.kind))
       .slice(0, MAX_AIRS)
       .map(({ at: [x, y], kind }) => ({ at: [x, y], kind })),
-    climate: conditionOf('climate'),
-    room: conditionOf('room'),
+    ...Object.fromEntries(PANEL_CONDITIONS.map(key => [key, conditionOf(key)])),
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
     studs: cleanStuds(studs),
   };
 }
-// The design that stands for the place and room of a detail
-function detailDesign({ climate, room }) {
+// The design that stands for the conditions of a detail
+function detailDesign(detail) {
   const design = newDesign(PANEL_WALL);
-  changeSetting(design, 'conditions.climate', climate);
-  changeSetting(design, 'conditions.room', room);
+  for (const key of PANEL_CONDITIONS) if (detail[key] != null) changeSetting(design, 'conditions.' + key, detail[key]);
   return design;
 }
 function detailInput({ plan, cuts, airs, ...place }, shapes) {
@@ -73,7 +83,7 @@ function detailInput({ plan, cuts, airs, ...place }, shapes) {
 
 // Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
 function readForPanel(drawing) {
-  Object.assign(panel, { input: null, layout: null, shapes: [], leftOut: [], matched: [], message: null });
+  Object.assign(panel, { input: null, layout: null, shapes: [], pieces: [], leftOut: [], matched: [], message: null });
   try {
     if (panel.junction) readJunctionForPanel(drawing);
     else readDetailForPanel(drawing);
@@ -87,20 +97,24 @@ function choiceFor(typeName) {
     usual = materialOfWords(typeName);
   return { typeName, id: Object.hasOwn(chosen, typeName) ? chosen[typeName] : usual, usual };
 }
-// Sets panel.matched and panel.leftOut, and returns the function that gives the material of a shape, or null
+// Sets panel.pieces, panel.matched and panel.leftOut, and returns the function that gives the material of a shape, or null
 function matchMaterials(shapes) {
   const types = groupBy(shapes.filter(s => !s.material), s => s.typeName).map(([typeName, list]) => ({ ...choiceFor(typeName), count: list.length })), // prettier-ignore
     choices = new Map(types.map(type => [type.typeName, type.id]));
   panel.matched = types.filter(({ id }) => id);
   panel.leftOut = types.filter(({ id }) => !id).map(({ typeName, count }) => ({ typeName, count }));
-  return ({ typeName, material }) => material ?? materialForShape(choices.get(typeName));
+  const materialOf = ({ typeName, material }) => material ?? materialForShape(choices.get(typeName));
+  panel.pieces = shapes
+    .filter(shape => shape.points) // not the sloping ones
+    .map(shape => ({ id: shape.id, typeName: shape.typeName, material: materialOf(shape), choice: choices.get(shape.typeName) ?? null, isOwn: !!shape.material })); // prettier-ignore
+  return materialOf;
 }
 function readJunctionForPanel(drawing) {
   const { shapes: all } = readDrawing(drawing),
     materialOf = matchMaterials(all),
     unknown = panel.leftOut.map(({ typeName }) => typeName),
     shapes = all.filter(materialOf).map(shape => ({ ...shape, material: materialOf(shape) }));
-  if (unknown.length) throw new Error(`Give ${unknown.length === 1 ? 'this type a material' : 'these types materials'}: ${unknown.map(name => name || 'shapes without a type').join(', ')}. Select the shapes in the drawing, then choose the material below.`); // prettier-ignore
+  if (unknown.length) throw new Error(`Give ${unknown.length === 1 ? 'this type a material' : 'these types materials'}: ${unknown.map(name => name || 'shapes without a type').join(', ')}. Tap them under Build-up.`); // prettier-ignore
   const { junction } = panel.junction,
     drawn = { shapes: shapes.map(({ material, points }) => ({ ...material, points })) },
     context = junctionContext({ ...junction, drawing: drawn }),
@@ -119,7 +133,7 @@ function readDetailForPanel(drawing) {
   if (!known.length) {
     panel.message = {
       title: 'Which materials are these shapes?',
-      text: `Draw the section with closed shapes, one for each piece of material. Select a shape and choose its material below.${walls && !shapes.length ? ' Walls have to be converted to polygons first.' : ''}`,
+      text: `Draw the section with closed shapes, one for each piece of material. Tap a type under Build-up and choose its material.${walls && !shapes.length ? ' Walls have to be converted to polygons first.' : ''}`,
     };
     return;
   }
@@ -131,12 +145,12 @@ function readDetailForPanel(drawing) {
   else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
-  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on.' }, // prettier-ignore
+  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on, with its arrow in the picture.' }, // prettier-ignore
   room: {
     title: 'Which side is the room?',
     text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',
   },
-  joined: { title: 'The room is joined to the outdoor air', text: 'Close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on below.' }, // prettier-ignore
+  joined: { title: 'The room is joined to the outdoor air', text: 'Close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
 };
 // The air of one space of a detail
 function setAir({ at, usual, rectangles }, kind) {
@@ -149,7 +163,16 @@ const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
 
 // Starts with another drawing
 function openInPanel({ id, drawing, detail }) {
-  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null, moisture: null });
+  Object.assign(panel, { id, junction: null, detail: null, result: null, first: null, moisture: null, selected: [] });
+  Object.assign(panel, {
+    tab: 'build',
+    isNew: true,
+    picking: null,
+    part: null,
+    caseShown: null,
+    month: null,
+    fixes: null,
+  });
   const set = drawing?.[NOTES_KEY]?.set;
   try {
     if (set) {

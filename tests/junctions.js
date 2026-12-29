@@ -537,6 +537,27 @@ const CHECKS = {
     assert.deepEqual(Object.keys(panel.detail.studs), ['wall']);
     assert.deepEqual(studded.design.layers, framed.layers);
     assert.deepEqual({ ...app.engineInput(studded.design), azimuth: 0 }, { ...app.engineInput(framed), azimuth: 0 });
+    // a change that would help can be made here if it is a membrane or a condition, and else only in the drawing
+    const { conditions } = studded.design,
+      changed = change => {
+        const design = structuredClone(studded.design);
+        change(design);
+        return app.fixForDetail(design, studded.design, studded);
+      },
+      inner = `wall|${wool}|${name('gyp')}`;
+    const swapped = changed(design => (design.layers.find(l => l.id === 'vcl_pe').id = 'vcl_hv'));
+    assert.equal(swapped.membranes[inner], 'vcl_hv');
+    assert.deepEqual(swapped.conditions, {});
+    assert.equal(changed(({ layers }) => layers.splice(layers.findIndex(l => l.id === 'vcl_pe'), 1)).membranes[inner], null); // prettier-ignore
+    assert.deepEqual(changed(design => (design.conditions.airtightness = conditions.airtightness - 1)).conditions, { airtightness: conditions.airtightness - 1 }); // prettier-ignore
+    assert.equal(
+      changed(design => (design.layers[0].d += 10)),
+      null,
+    );
+    assert.equal(
+      changed(design => (design.conditions.weakSpot = 0.99)),
+      null,
+    );
     const flanksU = () => HX.detail(panel.input).flanks.map(f => f.U),
       { unbridgedU, plainU } = HX.steady(app.engineInput(framed));
     for (const U of flanksU()) near(U, unbridgedU, 0.002, 'U-value with studs');

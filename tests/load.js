@@ -60,6 +60,7 @@ const names = [
     'plainParts',
     'chooseStuds',
     'changeStuds',
+    'fixForDetail',
     'layersWithMaterials',
   ],
   ...['casesOf', 'condensationOf', 'compareRisk', 'monthRanges', 'roomClimate'],

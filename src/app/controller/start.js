@@ -48,6 +48,7 @@ const SEARCHES = {
   library: { holder: () => state.library, list: libraryList },
   picker: { holder: () => state.picker, list: pickerList },
   setup: { holder: () => state.setup, list: () => setupList(state.setup) },
+  panel: { holder: () => panel.picking, list: () => panelPickList() },
 };
 function search(name, query, typing) {
   const { holder, list } = SEARCHES[name],
@@ -106,7 +107,7 @@ document.addEventListener('keydown', event => {
 });
 addEventListener('hashchange', () => {
   if (IN_PANEL) return;
-  if (takeLinkedDrawing()) return;
+  if (takeLinkedDrawing() || takeLinkedBuildUp()) return;
   showPage(location.hash.slice(1));
   scrollTo(0, Math.min(scrollY, document.querySelector('header').offsetHeight)); // to the top of the page, under the tabs
 });
@@ -156,11 +157,12 @@ function start(kept) {
     isFirstVisit = !isUsed && !store.get('seen', 0);
   state.set = firstSet(kept);
   state.palettes.folded = store.get('folded', {});
-  if (!takeLinkedDrawing()) showPage(location.hash.slice(1));
+  const isLinked = takeLinkedDrawing() || takeLinkedBuildUp();
+  if (!isLinked) showPage(location.hash.slice(1));
   scheduleCalculation(0);
   if (isFirstVisit) {
     store.set('seen', 1);
-    $('welcome').hidden = false;
+    $('welcome').hidden = isLinked;
   }
   $('show-caution').hidden = !store.get('cautionAccepted', 0);
   if (!cautionAccepted()) openCaution();

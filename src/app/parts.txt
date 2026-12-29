@@ -19,6 +19,8 @@ model/type-names.js
 model/panel.js
 model/panel-moisture.js
 model/panel-studs.js
+model/panel-choices.js
+model/panel-fixes.js
 view/html.js
 view/forms.js
 view/bridges.js
@@ -39,6 +41,8 @@ view/junctions.js
 view/panel.js
 view/panel-moisture.js
 view/panel-studs.js
+view/panel-build.js
+view/panel-setup.js
 view/report.js
 view/picker.js
 view/setup.js
@@ -51,5 +55,7 @@ controller/compare.js
 controller/junctions.js
 controller/basilcad.js
 controller/panel.js
+controller/panel-moisture.js
+controller/build-up-links.js
 controller/actions.js
 controller/start.js

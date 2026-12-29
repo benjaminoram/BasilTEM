@@ -411,9 +411,9 @@ function drawJunction() {
   if (box?.clientWidth && result?.map) drawSectionMap(box, result, { name: junctionName(currentJunction()), view: state.junctionView }); // prettier-ignore
 }
 // Temperatures or materials of a solved section. noAirNames: the names of the air are put there by the caller
-function drawSectionMap(box, { map, climate }, { name, view, noAirNames }) {
+function drawSectionMap(box, { map, climate }, { name, view, noAirNames, height = JUNCTION_MAP.height }) {
   const [left, right, bottom, top] = map.box,
-    scale = Math.min(Math.min(box.clientWidth, JUNCTION_MAP.width) / (right - left), JUNCTION_MAP.height / (top - bottom)), // prettier-ignore
+    scale = Math.min(Math.min(box.clientWidth, JUNCTION_MAP.width) / (right - left), height / (top - bottom)), // prettier-ignore
     [W, H] = [Math.round((right - left) * scale), Math.round((top - bottom) * scale)],
     isTemperature = view === 'temperature',
     colourOf = colourScale(temperatureColours()),

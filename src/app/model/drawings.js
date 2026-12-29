@@ -154,7 +154,7 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 });
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
-// Everything in a file of basilcad that could be a material: { shapes: [{ typeName, material, points }], sloping: [{ typeName,
+// Everything in a file of basilcad that could be a material: { shapes: [{ id, typeName, material, points }], sloping: [{ typeName,
 // material }], walls }. Throws a message for the user if it is no drawing
 function readShapes(data) {
   if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
@@ -181,7 +181,7 @@ function readShapes(data) {
     }
     const points = squared.flat();
     if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
-    shapes.push({ typeName, material: materialOfType(typeName, type), points });
+    shapes.push({ id: object.id, typeName, material: materialOfType(typeName, type), points });
   }
   return { shapes, sloping, walls };
 }

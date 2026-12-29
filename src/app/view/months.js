@@ -1,7 +1,7 @@
 // ---------- twelve small graphs, one for each month ----------
 // Mean temperature and dew point through the construction in the final year, for the case shown and for the line with the
 // higher condensation risk: between the studs or beside one. A thick red ring marks each place where condensation is likely.
-const MONTH_GRAPH = { height: 104, top: 10, bottom: 8, left: 17, ring: 8 }; // px
+const MONTH_GRAPH = { height: 104, alone: 210, top: 10, bottom: 8, left: 17, ring: 8 }; // px
 const CLOSE_RINGS = 6; // px between places that share one ring
 
 // The conditions tested, as buttons in a table: a row for each moisture load, a column for each direction
@@ -101,10 +101,13 @@ function lineNote(analysis, risk) {
   const text =
     state.studs === 'failed'
       ? `The check beside the ${name}s could not be completed.`
-      : `The check beside the ${name}s is still running. If it is worse there, these graphs will change to it.`;
-  return `<p class="chart-note"><b>Shown between the ${name}s for now.</b> ${text}</p>`;
+      : state.page === 'panel' && !state.studs
+        ? 'Only the worst condition is checked beside them.'
+        : `The check beside the ${name}s is still running. If it is worse there, these graphs will change to it.`;
+  return `<p class="chart-note"><b>Shown between the ${name}s${isPending({ studs: state.studs }) ? ' for now' : ''}.</b> ${text}</p>`;
 }
-function monthsFigure(analysis) {
+// only: the one month to show, or null for all twelve
+function monthsFigure(analysis, only = null) {
   const risk = condensationOf(analysis),
     { places, likely } = risk.shown,
     wet = places.filter(p => p.total),
@@ -118,8 +121,8 @@ function monthsFigure(analysis) {
   return `<p class="chart-note">${condensationSummary(analysis, risk)}</p>
     ${lineNote(analysis, risk)}
     <div class="key">${swatch('t', 'Temperature')}${swatch('d', 'Dew point')}<span class="row" style="gap:7px"><i class="ring"></i>Condensation likely: ${LIKELY_HOURS} hours or more in the month</span></div>
-    <div class="months" id="months">${MONTHS.map((name, month) => `<button data-action="showMonth" data-value="${month}" aria-label="${name}: condensation ${likely[month] ? 'likely' : 'not likely'}. Show it larger"><b>${MONTHS_SHORT[month]}</b><span></span><i></i></button>`).join('')}</div>
-    <p class="note">Monthly means in °C, outside on the left. Choose a month to see it larger, day by day.</p>${table}`;
+    <div class="months${only === null ? '' : ' one'}" id="months">${MONTHS.map((name, month) => ((only ?? month) !== month ? '' : `<button data-action="${state.page === 'panel' ? 'panelMonth' : 'showMonth'}" data-value="${month}" aria-label="${name}: condensation ${likely[month] ? 'likely' : 'not likely'}. ${only === null ? 'Show it larger' : 'Show all months'}"><b>${MONTHS_SHORT[month]}</b><span></span><i></i></button>`)).join('')}</div>
+    <p class="note">Monthly means in °C, outside on the left. ${only !== null ? 'Tap it to see all months.' : state.page === 'panel' ? 'Tap a month to see it larger.' : 'Choose a month to see it larger, day by day.'}</p>${table}`;
 }
 
 function drawMonths() {
@@ -130,7 +133,9 @@ function drawMonths() {
     { startMonth, studs, byMonth } = result,
     { line, shown } = condensationOf(analysis),
     isBeside = line === 'beside',
-    { height, top, bottom, left, ring } = MONTH_GRAPH,
+    { top, bottom, left, ring } = MONTH_GRAPH,
+    buttons = [...box.children],
+    height = buttons.length > 1 ? MONTH_GRAPH.height : MONTH_GRAPH.alone,
     W = box.firstElementChild.lastElementChild.clientWidth,
     H = height + top + bottom,
     air = Math.max(9, W * 0.08), // width of the air on each side
@@ -191,7 +196,9 @@ function drawMonths() {
   const stroke = (path, colour, width, more = '') =>
     `<path d="${path}" fill="none" stroke="var(--${colour})" stroke-width="${width}" stroke-linejoin="round" ${more}/>`;
 
-  months.forEach(({ T, dew, spots }, month) => {
+  buttons.forEach((button, nth) => {
+    const month = +button.dataset.value,
+      { T, dew, spots } = months[month];
     const rings = [];
     for (const spot of spots.filter(s => s.hours >= LIKELY_HOURS).sort((a, b) => b.hours - a.hours)) {
       const at = { x: xOf(spot.position), y: y(spot.T) };
@@ -203,10 +210,9 @@ function drawMonths() {
           `<circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${ring}" fill="none" stroke="var(--${colour})" stroke-width="${width}"/>`;
         return circle('bg', 7) + `<g class="condenses">${circle('bad', 4)}</g>`;
       }),
-      button = box.children[month],
       most = Math.max(0, ...spots.map(s => s.hours));
     button.querySelector('span').innerHTML = most ? `${formatNumber(most)} h` : '';
-    button.lastElementChild.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="color:var(--ink)">${month ? '' : HATCH_PATTERNS}${background}${mark}${lines.map(path => stroke(path, 'bg', 5, 'stroke-opacity=".75"')).join('')}${stroke(lines[0], 'd', 2)}${stroke(lines[1], 't', 2)}${circles.join('')}</svg>`;
+    button.lastElementChild.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="color:var(--ink)">${nth ? '' : HATCH_PATTERNS}${background}${mark}${lines.map(path => stroke(path, 'bg', 5, 'stroke-opacity=".75"')).join('')}${stroke(lines[0], 'd', 2)}${stroke(lines[1], 't', 2)}${circles.join('')}</svg>`;
     button.onpointermove = event => {
       const x = pointerIn(button.lastElementChild, event).x,
         points = [left, ...xs, W],

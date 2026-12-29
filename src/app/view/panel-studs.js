@@ -1,7 +1,7 @@
 // ---------- studs and joists, in the live panel ----------
 const STUD_TITLES = { wall: 'Studs in the wall', roof: 'Joists in the ceiling or roof', floor: 'Joists in the floor' };
-function panelStuds() {
-  const parts = plainParts();
+const STUD_NAMES = { wall: 'Studs', roof: 'Joists', floor: 'Joists' };
+function panelStuds(parts) {
   return Object.keys(STUD_TITLES)
     .map(kind =>
       studsOfKind(
@@ -22,7 +22,7 @@ function studsOfKind(kind, parts) {
     title = `<h3>${STUD_TITLES[kind]}</h3>`,
     ventilated = parts.some(({ drawn }) => drawn.some(l => l.ventilated));
   return `${title}${choices.size || studs ? `<div class="f"><select id="panel-studs-${kind}" data-panel="studs" data-type="${kind}" aria-label="${STUD_TITLES[kind]}">${optionTags(options, studs?.layer ?? '')}</select></div>` : '<p class="note">They can stand in insulation or in still air. This part has neither.</p>'}
-    ${ventilated ? '<p class="note">An airspace marked “Outdoors” is ventilated, so battens in it do not count. Tap it in the picture to make it still air.</p>' : ''}
+    ${ventilated ? '<p class="note">An airspace marked “Outdoors” is ventilated, so battens in it do not count. Tap it in the build-up to make it still air.</p>' : ''}
     ${studs && known ? studSizes(kind, studs) : ''}`; // prettier-ignore
 }
 function studSizes(kind, studs) {

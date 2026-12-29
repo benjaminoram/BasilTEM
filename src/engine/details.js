@@ -116,7 +116,7 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
     });
   for (const [index, { kind, usual, thickness, group, ownK }] of regions.entries()) {
     const
-      part = { room: INDOORS, outdoors: usual === 'gap' ? VENTILATED : OUTDOORS }[kind] ?? { ...solid('Closed gap', ownK ?? thickness / stillAirR(thickness), 'Air'), region: index }; // prettier-ignore
+      part = { room: INDOORS, outdoors: usual === 'gap' ? { ...VENTILATED, region: index } : OUTDOORS }[kind] ?? { ...solid('Closed gap', ownK ?? thickness / stillAirR(thickness), 'Air'), region: index }; // prettier-ignore
     group.forEach(cell => (cells[cell] = part));
   }
   const has = kind => regions.some(r => r.kind === kind),
@@ -172,7 +172,7 @@ function layersOf(outwards, count, cells, thicknessOf) {
         cat = null,
         shape = null,
         region = null,
-      } = n >= count && n < behind ? {} : cells[cell],
+      } = n >= count && n < behind ? { region: cells[cell].region } : cells[cell],
       last = layers.at(-1),
       d = thicknessOf(cell) * MM;
     if (last && last.name === name && last.k === k) last.d += d;

@@ -7,7 +7,7 @@ A single-page web app that simulates heat, moisture and mould growth hour by hou
 ## What it does
 
 - Guided setup in seven steps, with prompts and sensible defaults.
-- 124 constructions, 163 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
+- 124 constructions, 164 materials and membranes, and 76 climates. Hourly EPW weather files can be loaded.
 - Every design is tested facing north, east, south and west, each with normal and high indoor moisture, unless you choose fewer. The pages open on the worst case, and a table shows the verdict of all of them. Flat roofs and floors are tested with both moisture loads only.
 - Twelve small graphs of temperature and dew point, one for each month. Walls have outside on the left. Roofs and ceilings are drawn as they are built, with outside at the top, and floors with the room at the top, in the graphs, pictures and lists of the layers. The small sections on the cards of the library have outside on the left. A thick red ring marks each place where condensation is likely: the air is saturated for 24 hours or more in that month. With studs, the graphs show the line with the higher risk, beside a stud or between them, and say why.
 - Mould index (VTT model), condensation, timber moisture, moisture balance and U-value (BS EN ISO 6946), with suggested fixes. The simulation runs for 3 to 10 years, until the yearly cycle repeats and no insulation is still gaining 10 g/m² of water a year. Insulation that still is at the end, and holds over 100 g/m², gets a warning.

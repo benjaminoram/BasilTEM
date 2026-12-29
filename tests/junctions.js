@@ -398,7 +398,12 @@ const CHECKS = {
     const expected = {
       brick_f: ['Brick', 'walls-external-brickwork'],
       mw35: ['Insulation', 'Brick insulation', 'Glass wool', 'Wall - insulation (new)'],
-      ...{ pir_f: ['100 PIR'], sw: ['Timber frame', 'Studs'], steel: ['Metal studs', 'Steel beam'] },
+      ...{
+        pir_f: ['100 PIR'],
+        sw: ['Timber frame', 'Studs'],
+        steel: ['Metal studs', 'Steel'],
+        steel_s: ['Steel beam', '203x133x25 UB', 'Structural steelwork', 'I-section'],
+      },
       ...{ block_dense: ['Concrete block'], conc: ['Concrete slab'], gyp: ['InsulatedPlasterboard'], osb: ['OSB3'] },
       ...{ frame: ['Window frame', 'Doors'], glass: ['Glazing'], cavity: ['Cavity', 'Air gap'] },
       null: ['BKEO-Wall-New', 'Window board', 'Ground floor', 'Soil', 'constructor', ''],

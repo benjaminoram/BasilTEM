@@ -11,7 +11,7 @@ const DRAWING_FORMAT = 'basil-drawing',
   MAX_DRAWN = 100000, // mm from the room corner
   LEVEL = 0.1; // mm by which an edge may be out of level
 // Library materials that the drawing offers as types besides its own
-const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel']; // prettier-ignore
+const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel', 'steel_s']; // prettier-ignore
 
 const threeDigits = k => String(+k.toPrecision(3));
 const typeNameOf = ({ name, k }) => (k > 0 ? `${name}, λ ${threeDigits(k)}` : name);

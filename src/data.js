@@ -136,6 +136,7 @@ pvc|PVC single-ply membrane|Roofing and cladding|1390|0.17|900|20000|20000|0.5|3
 tpo|TPO/FPO single-ply membrane|Roofing and cladding|950|0.20|1800|90000|90000|0.5|3|0|0.01|3|x|P
 grp|GRP roof laminate|Roofing and cladding|1600|0.30|1200|20000|20000|0.5|3|0|0.01|3|x|P
 steel|Steel sheet|Metal and glass|7800|50|450|1000000|1000000|0.1|1|0|0.001|3|x|I
+steel_s|Structural steel, solid|Metal and glass|7800|50|450|1000000|1000000|0.1|1|0|0.001|3|x|I
 alu|Aluminium sheet|Metal and glass|2800|160|880|1000000|1000000|0.1|1|0|0.001|3|x|I
 zinc|Zinc sheet|Metal and glass|7200|110|380|1000000|1000000|0.1|1|0|0.001|3|x|I
 copper|Copper sheet|Metal and glass|8900|380|380|1000000|1000000|0.1|1|0|0.001|3|x|I

@@ -462,11 +462,14 @@ function slopingFlanks(reading, plan) {
         roomFirst = isRoom(before),
         order = roomFirst ? ends : [...ends].reverse(),
         inwards = leaving(order[0]) ?? leaving(order.at(-1)) ?? order.map(leaving).find(Boolean) ?? face.normal.map(v => -v), // prettier-ignore
+        // in a corner of the drawing the two faces of an element are cut by different sides, and seem to lead apart
+        [atRoom, atOther] = [leaving(order[0]), leaving(order.at(-1))],
+        isCorner = atRoom && atOther && dotOf(atRoom, atOther) < Math.cos(CURVE),
         square = Math.abs(dotOf(inwards, face.normal)),
         isLeftOut = run.some(n => !(partAt(n).k > 0)),
         whole = { side: face.side, inwards, points: ends.map(pointOf), parts: run.map(partAt), beside: [before, after], roomAt: null, flank: null }; // prettier-ignore
       runs.push(whole);
-      if (!isLeftOut && (!before || !after)) {
+      if (!isLeftOut && (!before || !after || (isCorner && before.air !== after.air))) {
         if (before || after) loose ??= face.side;
       } else if (!isLeftOut && before.air !== after.air) {
         // the cut runs against the clock round the drawing

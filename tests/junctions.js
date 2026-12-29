@@ -444,6 +444,26 @@ const CHECKS = {
     round += 0.04 / r;
     near(detailOf(LAYERS, face, [0, 0]).psi, quarter * (1 / round - RADIUS / 1000 / flat), 0.001, 'round wall');
 
+    // eaves with the roof cut by the very corner of the drawing, as by a detail area: a sound ψ or none
+    for (const [angle, above] of [
+      [40, 2],
+      [45, 0],
+      [45, 8],
+      [50, 12],
+    ]) {
+      // prettier-ignore
+      const slope = Math.tan((angle * Math.PI) / 180),
+        [lining, depth] = [13, 213].map(d => d / Math.cos((angle * Math.PI) / 180)),
+        top = 480 * slope + above, // the right edge ends this much above the room surface
+        inner = [-13, lining - 13 * slope],
+        cornered = [
+          { name: 'Lining', k: 0.21, cat: 'Boards', points: [-13, -500, 0, -500, 0, 0, 480, 480 * slope, 480, top, (top - lining) / slope, top, ...inner] }, // prettier-ignore
+          { name: 'Wool', k: 0.035, cat: 'Insulation', points: [-113, -500, -13, -500, ...inner, (top - lining) / slope, top, (top - depth) / slope, top, -113, depth - 113 * slope] }, // prettier-ignore
+        ],
+        { psi } = HX.detail({ shapes: cornered, wall, airs: [{ at: [470, 10], kind: 'room' }] });
+      if (psi !== null) near(psi, 0.02, 0.003, `roof of ${angle}° cut at a corner`);
+    }
+
     // the panel reads a roof of 40° with its pitch, and the membrane that runs along it
     const { panel } = app,
       pitch = (40 * Math.PI) / 180,

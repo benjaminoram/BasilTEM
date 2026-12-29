@@ -14,4 +14,6 @@ junctions.js
 roof-junctions.js
 drawn.js
 details.js
+mesh.js
+sloping.js
 exports.js

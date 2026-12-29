@@ -151,7 +151,7 @@ function nameAirs(holder) {
   const [left, right, , top] = panel.layout.box,
     scale = holder.clientWidth / (right - left);
   panel.layout.regions.forEach((region, n) => {
-    const [a, b, c, d] = largestRectangle(region.rectangles),
+    const [a, b, c, d] = region.rectangles ? largestRectangle(region.rectangles) : squareIn(region),
       size = Math.min(c - a, d - b) * scale;
     if (size < LEAST_BUTTON && region.usual === 'gap') return;
     const name = document.createElement('button');
@@ -175,6 +175,8 @@ function nameAirs(holder) {
     name.style.top = y + 'px';
   });
 }
+// The square in the widest part of a space between sloping or curved edges
+const squareIn = ({ at: [x, y], reach }) => [x - reach * Math.SQRT1_2, y - reach * Math.SQRT1_2, x + reach * Math.SQRT1_2, y + reach * Math.SQRT1_2]; // prettier-ignore
 // The cells of a space are cut by every line of the drawing. This joins those that make up the roundest free rectangle
 function largestRectangle(rectangles) {
   const xs = [...new Set(rectangles.flatMap(([a, , c]) => [a, c]))].sort((a, b) => a - b),

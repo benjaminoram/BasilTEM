@@ -21,6 +21,7 @@ const HX = {
   checkJunctionDrawing,
   detail,
   detailLayout,
+  isInRegion,
   elementOf,
   VTT,
   criticalHumidity,
@@ -40,4 +41,8 @@ const HX = {
   transient,
   solvePlane,
   paintCells,
+  TriangleNet,
+  heatNet,
+  slopingDetail,
+  slopingLayout,
 };

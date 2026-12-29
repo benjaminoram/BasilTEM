@@ -11,13 +11,21 @@
 //   roof        'flat' or 'loft': what lies above a ceiling. null follows the outermost layer
 //   membranes   { key of a joint: id }, because sheets are too thin to be drawn
 const ROOF_KINDS = ['flat', 'loft'];
-const ELEMENT_OF_KIND = { wall: 'wall', floor: 'susp', flat: 'flat', loft: 'loft' };
+const ELEMENT_OF_KIND = { wall: 'wall', floor: 'susp', flat: 'flat', loft: 'loft', pitch: 'pitch' };
+const LEAST_PITCH = 10, // degrees, a roof that is less steep counts as flat
+  LEAST_WALL = 61; // and what is less steep than this gets the rain of a roof
 // Layers above the ceiling of a cold loft, and the sheet on a flat roof that is drawn without one
 const LOFT_ABOVE = [
   { id: 'tile_k', d: 15 },
   { id: 'air', d: 25, airChanges: 50 },
   { id: 'brm', d: 0 },
   { id: 'air', d: 1000, airChanges: 3 },
+];
+// Above a pitched roof that is drawn without a waterproof layer
+const PITCH_ABOVE = [
+  { id: 'tile_k', d: 15 },
+  { id: 'air', d: 25, airChanges: 50 },
+  { id: 'brm', d: 0 },
 ];
 const ROOF_SHEET = { id: 'epdm', d: 1.5 };
 const WATERPROOF = ['Roofing and cladding', 'Metal and glass'];
@@ -45,7 +53,7 @@ function moistureMaterial({ name, k, cat }) {
 }
 
 // A design with the layers of an element of the drawing
-function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
+function designOfElement({ kind, tilt, place, layers: drawn, sheets = {} }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
@@ -82,11 +90,15 @@ function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
     origins.push(drawn.length);
   }
   const outermost = material(put.find(l => l.d > 0).id, design),
-    element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,
-    needsSheet = element === 'flat' && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
-  const above = element === 'loft' ? clone(LOFT_ABOVE) : needsSheet ? [{ ...ROOF_SHEET }] : [];
+    element =
+      kind !== 'roof' ? kind : tilt >= LEAST_PITCH ? 'pitch' : (detail.roof ?? (outermost.ins ? 'loft' : 'flat')),
+    needsSheet = ['flat', 'pitch'].includes(element) && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
+  const above = element === 'loft' ? clone(LOFT_ABOVE) : !needsSheet ? [] : element === 'pitch' ? clone(PITCH_ABOVE) : [{ ...ROOF_SHEET }]; // prettier-ignore
   design.layers = [...above, ...put];
   changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
+  if (element === 'pitch' || (element === 'wall' && tilt < 90 && place?.out[1] > 0))
+    // prettier-ignore
+    design.conditions.tilt = element === 'wall' ? Math.max(tilt, LEAST_WALL) : tilt;
   if (put.some(l => l.bridged)) setStuds(design, studs);
   return {
     design,
@@ -105,19 +117,23 @@ function plainParts() {
     const { wallDesign, otherDesign } = junction;
     for (const design of [wallDesign, otherDesign]) if (design) parts.push({ kind: 'design', sides: [], design: clone(design), layers: [], name: fullTitle(design) }); // prettier-ignore
   } else
-    for (const { side, kind, layers, sheets } of layout?.elements ?? []) {
+    for (const { side, kind, tilt, layers, sheets, place } of layout?.elements ?? []) {
       const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
         makeUp = (list, own) =>
           JSON.stringify([membranes(own), ...list.map(({ name, k, cat, d }) => [name, k, cat, Math.round(d * 10)])]),
-        alike = parts.find(p => p.kind === kind && makeUp(p.drawn, p.sheets) === makeUp(layers, sheets));
+        alike = parts.find(
+          p => p.kind === kind && p.tilt === tilt && makeUp(p.drawn, p.sheets) === makeUp(layers, sheets),
+        );
       if (alike) {
         alike.sides.push(side);
         alike.sheets = Object.fromEntries(Object.entries(sheets).map(([n, { id, ids }]) => [n, { id, ids: [...new Set([...alike.sheets[n].ids, ...ids])] }])); // prettier-ignore
         alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
       } else
         parts.push({
-          ...designOfElement({ kind, layers, sheets }, detail),
+          ...designOfElement({ kind, tilt, layers, sheets, place }, detail),
           kind,
+          tilt,
+          out: place.out ?? (place.across ? [0, 1] : [1, 0]),
           sides: [side],
           drawn: layers,
           sheets,

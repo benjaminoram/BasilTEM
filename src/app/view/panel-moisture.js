@@ -1,6 +1,9 @@
 // ---------- Moisture, in the live panel ----------
-const PART_NAMES = { wall: 'Wall', floor: 'Floor over a vented void or open air', flat: 'Flat roof', loft: 'Ceiling below a cold loft' }; // prettier-ignore
-const partName = ({ kind, name, element }) => (kind === 'design' ? escapeHtml(name) : PART_NAMES[element]);
+const PART_NAMES = { wall: 'Wall', floor: 'Floor over a vented void or open air', flat: 'Flat roof', pitch: 'Pitched roof', loft: 'Ceiling below a cold loft' }; // prettier-ignore
+const partName = part => (part.kind === 'design' ? escapeHtml(part.name) : PART_NAMES[part.element] + tiltText(part));
+// The slope of a part, if it has one
+const tiltText = ({ kind, tilt }) =>
+  kind === 'wall' ? (tilt < 90 ? `, ${90 - tilt}° off upright` : '') : tilt > 0 ? `, ${tilt}°` : '';
 const sidesText = sides => (sides.length ? ` <small>${sides.map(side => SIDE_NAMES[side].toLowerCase()).join(' and ')}</small>` : ''); // prettier-ignore
 
 // What there is to show: { status of the worst part, isOld, canRun, checked: [{ part, cases }] }

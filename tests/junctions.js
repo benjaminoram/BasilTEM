@@ -394,6 +394,82 @@ const CHECKS = {
         near(found.factor, expected.factor, 0.015, `${wall} ${type}, factor`);
       }
   },
+  'details with sloping and curved shapes'() {
+    const LAYERS = [
+        ['Plasterboard', 13, 0.21],
+        ['Block', 100, 0.5],
+        ['Wool', 100, 0.035],
+        ['Brick', 103, 0.77],
+      ], // from the room
+      { wall } = app.junctionInput(app.junctionContext(usual('corner_out', 'w_new_full'))),
+      detailOf = (layers, face, at) => {
+        let depth = 0;
+        const shapes = layers.map(([name, d, k]) => {
+          const points = [...face(depth), ...face((depth += d)).reverse()].flat();
+          return { name, k, cat: 'Boards', points };
+        });
+        return HX.detail({ shapes, plan: true, wall, airs: [{ at, kind: 'room' }] });
+      },
+      turnOf = angle => ((180 - angle) * Math.PI) / 180,
+      along = (d, turn, length) => [d[0] + Math.sin(turn) * length, d[1] + Math.cos(turn) * length];
+
+    // two walls at an angle against the corner of the same angle on the Junctions page
+    const input = app.junctionInput(app.junctionContext(usual('corner_out', 'w_new_full'))),
+      list = HX.elementOf(input.wall).list.map(({ material, from, to }) => [material.name, (to - from) * 1000, material.k]); // prettier-ignore
+    for (const angle of [100, 135]) {
+      const turn = turnOf(angle),
+        face = d => [[-d, -900], [-d, d * Math.tan(turn / 2)], along([-d * Math.cos(turn), d * Math.sin(turn)], turn, 900)], // prettier-ignore
+        found = detailOf(list, face, [200, -300]),
+        expected = HX.junction({ ...input, options: { ...input.options, angle } });
+      near(found.psi, expected.psi, 0.001, `corner of ${angle}°`);
+      near(found.factor, expected.factor, 0.005, `corner of ${angle}°, factor`);
+    }
+
+    // a quarter of a round wall between straight ones, against the formula for a pipe
+    const RADIUS = 1000,
+      quarter = Math.PI / 2,
+      face = d => {
+        const r = RADIUS + d,
+          bend = Array.from({ length: 33 }, (_, n) => [-r * Math.cos((quarter * n) / 32), r * Math.sin((quarter * n) / 32)]); // prettier-ignore
+        return [[-r, -800], ...bend, [800, r]];
+      };
+    let r = RADIUS / 1000,
+      round = 0.13 / r,
+      flat = 0.17;
+    for (const [, d, k] of LAYERS) {
+      round += Math.log((r + d / 1000) / r) / k;
+      flat += d / 1000 / k;
+      r += d / 1000;
+    }
+    round += 0.04 / r;
+    near(detailOf(LAYERS, face, [0, 0]).psi, quarter * (1 / round - RADIUS / 1000 / flat), 0.001, 'round wall');
+
+    // the panel reads a roof of 40° with its pitch, and the membrane that runs along it
+    const { panel } = app,
+      pitch = (40 * Math.PI) / 180,
+      above = d => [[-600, d / Math.cos(pitch) - 600 * Math.tan(pitch)], [600, d / Math.cos(pitch) + 600 * Math.tan(pitch)]], // prettier-ignore
+      sheet = (type, from, to) => ({ kind: 'poly', closed: 1, type, points: [...above(from), ...above(to).reverse()] }),
+      types = ['Plasterboard', 'Insulation', 'VCL', 'Steel'].map(name => ({ name })),
+      roof = {
+        ...{ format: 'basil-drawing', version: 10, types, layers: [] },
+        objects: [
+          sheet('Plasterboard', 0, 13),
+          sheet('Insulation', 13, 213),
+          { kind: 'poly', type: 'VCL', points: above(13) },
+          { kind: 'circle', type: 'Steel', centre: [0, 150], radius: 30 },
+        ],
+      };
+    app.openInPanel({ id: 'pitch', drawing: roof, detail: { airs: [{ at: [300, -300], kind: 'room' }] } });
+    app.readForPanel(roof);
+    assert.equal(panel.message, null);
+    // a bar in a layer adds about 2 A k (U / k)², and somewhat more where it takes up much of the depth
+    near(HX.detail(panel.input).psi, 0.0054, 0.001, 'a steel bar in the insulation');
+    const parts = app.plainParts();
+    assert.equal(parts.length, 1);
+    assert.equal(parts[0].design.element, 'pitch');
+    near(parts[0].design.conditions.tilt, 40, 0.5, 'pitch');
+    assert.deepEqual(parts[0].design.layers.slice(-3).map(l => l.id), ['mw35', 'vcl_pe', 'gyp']); // prettier-ignore
+  },
   'types named by hand get a material that can be changed'() {
     const expected = {
       brick_f: ['Brick', 'walls-external-brickwork'],
@@ -468,7 +544,9 @@ const CHECKS = {
     assert.equal(panel.shapes.length, 4);
     own.objects.push({ kind: 'poly', closed: 1, type: 'Slab, λ 2', points: [0, 0, 100, 50, 0, 80] });
     app.readForPanel(own);
-    assert.match(panel.message.text, /sloping/);
+    assert.equal(panel.message, null, 'a sloping edge');
+    assert.ok(panel.layout.triangles || panel.layout.regions.every(r => r.triangles));
+    own.objects.pop();
     // a parapet whose felt laps 10 mm past the roof below it and covers the head: the roof goes on, the parapet does not
     const rect = (name, x1, y1, x2, y2) => ({ name, k: 1, cat: 'Boards', points: [x1, y1, x2, y1, x2, y2, x1, y2] }),
       parapet = HX.detailLayout({

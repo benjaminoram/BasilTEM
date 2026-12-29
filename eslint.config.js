@@ -11,7 +11,8 @@ const partsOf = folder =>
     .trim()
     .split('\n')
     .map(name => `src/${folder}/${name}`);
-const declared = file => [...read(file).matchAll(/^(?:const|let|(?:async )?function) +([\w$]+)/gm)].map(m => m[1]);
+const declared = file =>
+  [...read(file).matchAll(/^(?:const|let|class|(?:async )?function) +([\w$]+)/gm)].map(m => m[1]);
 const alsoListed = file => [...read(file).matchAll(/^ {2}([A-Z][A-Z_]+) =/gm)].map(m => m[1]); // const A = 1,\n  B = 2
 const namesIn = file => [...declared(file), ...alsoListed(file)];
 const asGlobals = names => Object.fromEntries(names.map(name => [name, 'writable']));

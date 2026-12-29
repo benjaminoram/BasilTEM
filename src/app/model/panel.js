@@ -2,8 +2,9 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, materials, roof, membranes, studs, and the PANEL_CONDITIONS }
+//   { plan, cuts, airs, openings, materials, roof, membranes, studs, and the PANEL_CONDITIONS }
 //   plan, cuts, airs   see engine/details.js
+//   openings           false: its airs were named before openings were closed, see engine/openings.js
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
 //   sealed             keys of the joints whose membrane is airtight
 //   roof, membranes    for the moisture check, see panel-moisture.js
@@ -61,13 +62,15 @@ function cleanDetail(data) {
     { cuts, airs, materials, roof, membranes, sealed, studs } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
+  const named = (Array.isArray(airs) ? airs : [])
+    .filter(air => isPair(air?.at) && ['room', 'outdoors', 'gap'].includes(air.kind))
+    .slice(0, MAX_AIRS)
+    .map(({ at: [x, y], kind }) => ({ at: [x, y], kind }));
   return {
     plan: !!own.plan,
     cuts: Object.fromEntries(['left', 'right', 'top', 'bottom'].filter(side => typeof cuts?.[side] === 'boolean').map(side => [side, cuts[side]])), // prettier-ignore
-    airs: (Array.isArray(airs) ? airs : [])
-      .filter(air => isPair(air?.at) && ['room', 'outdoors', 'gap'].includes(air.kind))
-      .slice(0, MAX_AIRS)
-      .map(({ at: [x, y], kind }) => ({ at: [x, y], kind })),
+    airs: named,
+    openings: own.openings === true || !named.length,
     ...Object.fromEntries(PANEL_CONDITIONS.map(key => [key, conditionOf(key)])),
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
@@ -82,9 +85,9 @@ function detailDesign(detail) {
   for (const key of PANEL_CONDITIONS) if (detail[key] != null) changeSetting(design, 'conditions.' + key, detail[key]);
   return design;
 }
-function detailInput({ plan, cuts, airs, ...place }, shapes) {
+function detailInput({ plan, cuts, airs, openings, ...place }, shapes) {
   const { wall, highIndoor } = climateInput(detailDesign(place));
-  return { shapes, plan, cuts, airs, wall, highIndoor };
+  return { shapes, plan, cuts, airs, openings, wall, highIndoor };
 }
 
 // Takes a drawing in. Afterwards panel.input is ready, or panel.message says what is missing
@@ -171,7 +174,7 @@ const PANEL_PROBLEMS = {
     title: 'Which side is the room?',
     text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',
   },
-  joined: { title: 'The room is joined to the outdoor air', text: 'Close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
+  joined: { title: 'The room is joined to the outdoor air', text: 'Mark air outside the room as “Outdoors”, or close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
 };
 // The air of one space of a detail
 function setAir(region, kind) {

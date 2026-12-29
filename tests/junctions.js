@@ -613,7 +613,10 @@ const CHECKS = {
     // each joist adds the same heat loss, wherever it stands
     const psi = joists => HX.detail(roof(169, joists)).psi;
     near(psi([0, ...inner]) / 5, psi(inner) / 4, 0.0001, 'ψ of one joist');
-    assert.equal(HX.detailLayout(roof(169, [0, ...inner], { left: false })).problem, 'joined');
+    // a roof that ends there: the air above it is kept apart from the room by a band at that end
+    const ending = HX.detailLayout(roof(169, [0, ...inner], { left: false }));
+    assert.equal(ending.openings.length, 1);
+    assert.equal(ending.regions.length, 2);
     // brick in front of a slab with an upstand behind it lies along the side, though the slab runs into it
     const upstand = HX.detailLayout({
       shapes: [
@@ -634,6 +637,67 @@ const CHECKS = {
       airs: [{ at: [200, 500], kind: 'room' }],
     });
     assert.equal(parapet.cuts.top, false);
+  },
+  'walls of any outline in plan, with their openings drawn or not'() {
+    // a splayed pier, a wall with a splay and two steps, and a plain one, as (x, y) in mm, y downwards
+    const { panel } = app,
+      down = list => list.map(([x, y]) => [x, -y]),
+      poly = (type, list) => ({ kind: 'poly', closed: 1, type, points: down(list) }),
+      pier = poly('Brick', [[627, 348], [750, 348], [837, 438], [627, 648]]), // prettier-ignore
+      splayed = poly('Brick', [[1302, 900], [1845, 900], [1845, 1662], [1737, 1662], [1737, 3186], [1638, 3186], [1638, 1200], [1182, 1200], [1092, 1110]]), // prettier-ignore
+      plain = poly('Brick', [
+        [2664, 900],
+        [2964, 900],
+        [2964, 3186],
+        [2664, 3186],
+      ]),
+      frame = (x, y, X, Y) => ({ kind: 'rect', type: 'Door frame', start: [x, -y], end: [X, -Y] }),
+      // 9 mm beside the wall
+      door = [frame(1854, 1563, 1887, 1662), frame(1887, 1563, 2622, 1662), frame(2622, 1563, 2655, 1662)],
+      read = (objects, airs, more = {}) => {
+        const drawing = { format: 'basil-drawing', version: 10, types: [{ name: 'Brick' }, { name: 'Door frame' }], layers: [], objects }; // prettier-ignore
+        app.openInPanel({ id: 'plan', drawing, detail: { plan: true, airs: airs.map(([x, y]) => ({ at: [x, -y], kind: 'room' })), ...more } }); // prettier-ignore
+        app.readForPanel(drawing);
+        return panel.layout;
+      },
+      room = [1100, 2500],
+      hall = [2200, 2600];
+    // a window beyond the pier, one between the walls and a doorway
+    let layout = read([pier, splayed, plain], [room]);
+    assert.equal(panel.message, null);
+    assert.deepEqual(layout.cuts, { right: false, left: false, bottom: true, top: false });
+    assert.equal(layout.openings.length, 3);
+    assert.deepEqual(layout.regions.map(r => r.kind).sort(), ['outdoors', 'outdoors', 'room']);
+    const open = HX.detail(panel.input);
+    assert.ok(open.psi > 0 && open.settled && open.factor > 0.3 && open.factor < 0.6, `ψ ${open.psi}, factor ${open.factor}`); // prettier-ignore
+    // the hall can be named on its own, and with the door drawn the result is nearly the same
+    layout = read([pier, splayed, plain], [room, hall]);
+    const { flanks, psi } = HX.detail(panel.input);
+    assert.equal(flanks.length, 1, 'only the plain wall is between a room and outdoors');
+    read([pier, splayed, plain, ...door], [room, hall]);
+    assert.equal(panel.message, null);
+    near(HX.detail(panel.input).psi / psi, 1, 0.35, 'with a door');
+    // a door shuts off the hall, whatever the airs were called before that
+    assert.equal(read([splayed, plain], [], { cuts: { bottom: true } }).regions.length, 3);
+
+    // each wall alone, and a hairline gap between two pieces of one
+    for (const wall of [pier, splayed, plain]) {
+      assert.equal(read([wall], []).regions.length, 2);
+      assert.match(panel.message.title, /room/);
+    }
+    const piece = (y, Y) => poly('Brick', [[0, y], [300, y], [300, Y], [0, Y]]), // prettier-ignore
+      whole = read([piece(0, 3000)], [[400, 500]]);
+    assert.equal(whole.openings.length, 0);
+    const { factor } = HX.detail(panel.input);
+    assert.equal(read([piece(0, 1499), piece(1500, 3000)], [[400, 500]]).regions.length, 2);
+    near(HX.detail(panel.input).factor, factor, 0.002, 'a gap of 1 mm in a wall');
+
+    // names that were given before openings were closed keep their meaning
+    const drawnWindows = [frame(0, 486, 627, 507), poly('Door frame', [[837, 438], [1302, 900], [1092, 1110], [627, 648]])], // prettier-ignore
+      airs = [{ at: [2300, -2600], kind: 'room' }],
+      all = [pier, splayed, plain, ...drawnWindows];
+    assert.equal(read(all, [], { airs }).regions.length, 2);
+    assert.equal(read(all, [], { airs, openings: true }).regions.length, 3);
   },
   'the moisture check reads the build-up beside a detail'() {
     const { panel } = app,

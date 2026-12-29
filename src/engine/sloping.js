@@ -13,17 +13,18 @@ const LINE_UP = 0.3, // mm by which points can be off a line that they belong to
   CURVE = (14 * Math.PI) / 180, // a surface that turns by less at a point goes on there
   STEEP = 0.25, // sine of the least angle between a cut and the layers that it cuts
   LEAST_COVER = 0.6, // share of a cut between two outermost points that has to be material
+  SPLAY = 1.5, // times the width of a cut, a side that leads off another way goes on if it is longer
   SLIVER = 2.5, // mm, a closed gap that is thinner on average comes from two curves that do not quite match
   FINEST_SLOPING = [16, 8, 4], // mm, longest edges beside a corner, of each net in turn
   GROWTH = 0.35, // of the edges, for each mm away from it
   LONGEST = 150, // mm
   HEAT_UP = 0.5 + 1e-6; // a surface that is steeper than 60° counts as upright (BS EN ISO 6946)
 
-const dotOf = ([a, b], [c, d]) => a * c + b * d,
-  crossOf = ([a, b], [c, d]) => a * d - b * c,
-  unitOf = ([x, y]) => [x / Math.hypot(x, y), y / Math.hypot(x, y)],
-  minus = ([a, b], [c, d]) => [a - c, b - d],
-  along = ([x, y], [u, v], s) => [x + s * u, y + s * v];
+const dotOf = ([a, b], [c, d]) => a * c + b * d;
+const crossOf = ([a, b], [c, d]) => a * d - b * c;
+const unitOf = ([x, y]) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
+const minus = ([a, b], [c, d]) => [a - c, b - d];
+const along = ([x, y], [u, v], s) => [x + s * u, y + s * v];
 const needsNet = ({ shapes }) =>
   shapes.some(({ points }) =>
     pairsOf(points).some(([x, y], n, all) => {
@@ -84,7 +85,8 @@ function cutThrough(shapes, face) {
       direction = sidesAt(points, face, middle)[0];
     // a corner that only touches the line is not cut by it
     if (!(Math.abs(p - q) < LINE_UP + CURVE * width)) continue;
-    if (!direction) {
+    // nor does a pier or a splayed end go on, whose sides lead apart and soon end
+    if (!direction || isSplayed(points, face)) {
       strips.push({ ...first, middle, width, depth: 0 });
       continue;
     }
@@ -96,10 +98,24 @@ function cutThrough(shapes, face) {
     running = strips.filter(({ shape, depth }) => depth > 1.001 * widthOf(strips.filter(s => s.shape === shape))),
     hasFrame = shapes.some(({ points, part }) => (part.frame || part.cat === 'Pane') && points.some((a, n) => [a, points[(n + 1) % points.length]].every(p => Math.abs(depthAt(p)) < LINE_UP))); // prettier-ignore
   return {
-    runs: hasFrame || (2 * widthOf(running) > widthOf(strips) && (new Set(running.map(s => s.shape)).size > 1 || widthOf(running) >= LEAST_CUT * MM)), // prettier-ignore
+    runs: hasFrame || (2 * widthOf(running) > widthOf(strips) && (new Set(running.map(s => s.shape)).size > 1 || widthOf(running) >= LEAST_CUT * MM || running.some(isLongAndThin(MM)))), // prettier-ignore
     contact: widthOf(strips),
     cover: widthOf(strips.filter(({ middle }) => middle > face.from && middle < face.to)) / (face.to - face.from),
   };
+}
+// Whether the two sides of a shape that leave a cut lead apart, and one of them is hardly longer than the cut is wide
+function isSplayed(points, { normal, at }) {
+  const isNear = p => at - dotOf(p, normal) <= JOINT * MM + LINE_UP,
+    near = points.map(isNear),
+    first = points.findIndex((_, n) => near[n] && !near.at(n - 1)),
+    count = near.filter(Boolean).length;
+  if (first < 0 || count < 2) return false;
+  const pointAt = n => points[(first + n) % points.length];
+  // more than one part of it is cut
+  if (Array.from({ length: count }, (_, n) => near[(first + n) % points.length]).includes(false)) return false;
+  const [from, to] = [pointAt(0), pointAt(count - 1)],
+    sides = [minus(pointAt(points.length - 1), from), minus(pointAt(count), to)];
+  return dotOf(...sides.map(unitOf)) < Math.cos(CURVE) && Math.min(...sides.map(side => Math.hypot(...side))) < SPLAY * Math.hypot(...minus(to, from)); // prettier-ignore
 }
 // Directions, inwards, of the edges of a shape that leave a cut: the nearest to a place on it first
 function sidesAt(points, { normal, at }, place) {
@@ -161,11 +177,14 @@ function clipped(outline, { normal, at }) {
 
 const VOID = {}; // where nothing is drawn
 // What the drawing says before anything is calculated: a net with a part in every triangle, the cuts, and the air
-function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }) {
+// openings: bands across them, see openings.js
+function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }, openings = []) {
   const shapes = drawn.map(({ name, k, cat, points }, n) => ({
       points: pairsOf(points).filter((p, i, all) => Math.hypot(...minus(p, all.at(i - 1))) > DRAWN_TOLERANCE),
-      part: k > 0 ? { ...solid(name, k, cat), shape: n } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
+      part: partOfShape({ name, k, cat }, n),
     })),
+    // those of the drawing cover the bands
+    all = [...openings.map(({ like, points, ...band }) => ({ points: pairsOf(points), part: shapes[like]?.part ?? partOfShape(band) })), ...shapes], // prettier-ignore
     faces = cutFaces(shapes, given),
     cuts = Object.fromEntries(Object.keys(DETAIL_SIDES).map(side => [side, faces.some(f => f.side === side)])),
     corners = shapes.flatMap(s => s.points),
@@ -181,12 +200,12 @@ function readSloping({ shapes: drawn, cuts: given = {}, airs = [], stillAir = []
     toNet = ([x, y]) => [(x - cx) * units, (y - cy) * units],
     reach = Math.round((size / 2 + border) * units),
     net = new TriangleNet([-reach, -reach, reach, reach]),
-    OUTLINE = shapes.length; // its number, after those of the shapes
-  net.addOutlines([...shapes.map(s => s.points.map(toNet)), outline.map(toNet)], 0, DRAWN_TOLERANCE * units);
+    OUTLINE = all.length; // its number, after those of the shapes
+  net.addOutlines([...all.map(s => s.points.map(toNet)), outline.map(toNet)], 0, DRAWN_TOLERANCE * units);
   net.fill(list => {
     if (!list.includes(OUTLINE)) return null;
     const last = list.findLast(n => n !== OUTLINE);
-    return last === undefined ? VOID : shapes[last].part;
+    return last === undefined ? VOID : all[last].part;
   });
   const reading = {
     net, faces, cuts, shapes, units, toNet,
@@ -271,7 +290,7 @@ function findRegions(reading, airs, stillAir) {
       index = regions.length,
       closed = () => ({ ...solid('Closed gap', stillAir.find(isInside)?.k ?? thickness / MM / stillAirR(thickness / MM), 'Air'), region: index }), // prettier-ignore
       part = { room: INDOORS, outdoors: usual === 'gap' ? { ...VENTILATED, region: index } : OUTDOORS }[kind] ?? closed(); // prettier-ignore
-    regions.push(Object.assign(region, { spans, usual, kind, group, part, ...freestSpot(triangles, edges.map(e => net.ends(e).map(pointOf))) })); // prettier-ignore
+    regions.push(Object.assign(region, { isOpen, isWide: thickness > LEAST_SPACE * MM, spans, usual, kind, group, part, ...freestSpot(triangles, edges.map(e => net.ends(e).map(pointOf))) })); // prettier-ignore
   }
   for (const { group, part } of regions) for (const t of group) net.part[t] = part;
   return regions;
@@ -501,12 +520,13 @@ function slopingFlanks(reading, plan) {
   }
   return { list, loose, runs };
 }
-function slopingLayout(input) {
-  const reading = readSloping(input),
+function slopingLayout(input, openings = []) {
+  const reading = readSloping(input, openings),
     { box, cuts, regions, problem } = reading;
   return {
     box,
     cuts,
+    openings: openings.map(({ points }) => points),
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
     elements: problem
@@ -575,8 +595,8 @@ function sharpPoints({ net }) {
   });
   return [...ways].filter(([, own]) => own.length !== 2 || dotOf(...own) > -Math.cos(CURVE)).map(([n]) => [net.x[n], net.y[n]]); // prettier-ignore
 }
-function slopingDetail(input) {
-  const reading = readSloping(input),
+function slopingDetail(input, openings = []) {
+  const reading = readSloping(input, openings),
     { net, box, units, pointOf, regions, problem } = reading;
   if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
   const { list: flanks, loose, runs } = slopingFlanks(reading, input.plan),

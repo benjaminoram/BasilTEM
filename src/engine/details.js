@@ -6,6 +6,7 @@
 //   plan        seen from above, so that every surface is upright
 //   cuts        { left, right, bottom, top }: whether the elements go on beyond that side. A missing one is worked out
 //   airs        [{ at: [x, y] in mm, kind }]: what the air there is, 'room', 'outdoors' or 'gap' for still air
+//   openings    false: the airs were named before openings were closed, see openings.js
 //   stillAir    [{ at, k }]: λ of a closed gap in W/mK, where studs cross it. Otherwise it follows from its thickness
 //   wall        any design in the right place and room, for the climate
 
@@ -13,12 +14,20 @@ const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
   JOINT = 0.025, // m by which a layer may stop short of a cut
   PAST_STUD = 0.005, // m by which a layer is carried past a stud that stands in it right at a cut
   LEAST_CUT = 0.1, // m of one shape at a side, less is only a sill or a coping that ends there
+  LEAST_SPACE = 0.3, // m, a closed space at least so wide can be a room
+  THIN_WALL = 0.045, // m, such a shape goes on at a side all the same if it is as long as
+  LONG_WALL = 0.6, // m, longer than sills and copings are deep
   WIDEST_GAP = 0.15, // m, a wider space that reaches a cut is not taken as a cavity
   VENTILATED = { air: 0, R: 0.13 };
 const DETAIL_SIDES = { right: ['p', 0], left: ['p', 1], bottom: ['q', 0], top: ['q', 1] };
 const AIR_KINDS = ['outdoors', 'room', 'gap'];
+// What a drawn shape is made of. shape: its number
+const partOfShape = ({ name, k, cat }, shape) =>
+  k > 0 ? { ...solid(name, k, cat), shape } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }; // prettier-ignore
 const isAir = part => part.air != null;
 
+// A partition or a sheet that runs into a side, by the depth and the width of a strip of it. unit: how many of their units are a metre
+const isLongAndThin = unit => ({ depth, width }) => width >= THIN_WALL * unit && depth >= Math.max(8 * width, LONG_WALL * unit); // prettier-ignore
 // Coordinates that almost agree are one line. Returns the line of any of them
 function commonLines(values) {
   const lines = [],
@@ -70,18 +79,21 @@ function readSide(shapes, [axis, end], box) {
     }),
     goingOn = widthOf(running) + sum(studs.map(({ from, to }) => to - from));
   return {
-    runs: hasFrame || (2 * goingOn > widthOf(strips) && (layers.size > 1 || goingOn >= LEAST_CUT)),
+    runs:
+      hasFrame ||
+      (2 * goingOn > widthOf(strips) && (layers.size > 1 || goingOn >= LEAST_CUT || running.some(isLongAndThin(1)))),
     studs,
   };
 }
 
 // What the drawing says before anything is calculated: its cells, its cuts and the air in it
-function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }) {
-  const inMetres = drawn.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM])),
-    lineOf = [0, 1].map(axis => commonLines(inMetres.flat().map(point => point[axis]))),
+// openings: bands across them, see openings.js
+function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }, openings = []) {
+  const [inMetres, bands] = [drawn, openings].map(list => list.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM]))), // prettier-ignore
+    lineOf = [0, 1].map(axis => commonLines([...inMetres, ...bands].flat().map(point => point[axis]))),
     shapes = drawn.map(({ name, k, cat }, n) => ({
       points: inMetres[n].map(point => point.map((v, axis) => lineOf[axis](v))),
-      part: k > 0 ? { ...solid(name, k, cat), shape: n } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }, // prettier-ignore
+      part: partOfShape({ name, k, cat }, n),
     })),
     corners = shapes.flatMap(s => s.points),
     box = Object.fromEntries(['p', 'q'].map((axis, a) => [axis, [Math.min(...corners.map(c => c[a])), Math.max(...corners.map(c => c[a]))]])), // prettier-ignore
@@ -90,7 +102,8 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
     window = { p: [...box.p], q: [...box.q] };
   for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES))
     if (!cuts[side]) window[axis][end] += end ? AIR_BEYOND : -AIR_BEYOND;
-  const rects = shapes.flatMap(({ points, part }) => rectsOf(points, part)),
+  const inOpenings = openings.map(({ like, ...band }, n) => ({ points: bands[n].map(point => point.map((v, axis) => lineOf[axis](v))), part: shapes[like]?.part ?? partOfShape(band) })), // prettier-ignore
+    rects = [...inOpenings, ...shapes].flatMap(({ points, part }) => rectsOf(points, part)),
     joints = {};
   // what goes on beyond a cut is the layer, not the stud that happens to stand there
   for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES)) {
@@ -148,7 +161,7 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
         ownK = stillAir.find(isInside)?.k,
         usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
         middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
-      return { group, inside, spans, ownK, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
+      return { group, inside, isOpen: group.some(cell => open.has(cell)), isWide: Math.min(...spans) > LEAST_SPACE, spans, ownK, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
     });
   for (const [index, { kind, usual, thickness, group, ownK }] of regions.entries()) {
     const
@@ -286,12 +299,14 @@ function flanksOf(reading, plan) {
 // What the page shows before there is a result. All in mm. elements: the plain ones, see flanksOf(). problem: 'full' no air at all, 'room' none is marked as a room,
 // 'joined' the room is joined to all other air
 function detailLayout(input) {
-  if (needsNet(input)) return slopingLayout(input);
-  const reading = readDetail(input),
+  const openings = openingsOf(input);
+  if (needsNet({ shapes: [...input.shapes, ...openings] })) return slopingLayout(input, openings);
+  const reading = readDetail(input, openings),
     { window, cuts, regions, problem } = reading;
   return {
     box: [-window.p[1], -window.p[0], window.q[0], window.q[1]].map(v => v * MM),
     cuts,
+    openings: openings.map(({ points }) => points),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
     elements: problem
@@ -306,8 +321,9 @@ const DETAIL_PROBLEMS = {
 };
 // Heat flow and coldest surface of a detail, as junction() returns them. psi is null if a side has no U-value of its own
 function detail(input) {
-  if (needsNet(input)) return slopingDetail(input);
-  const reading = readDetail(input),
+  const openings = openingsOf(input);
+  if (needsNet({ shapes: [...input.shapes, ...openings] })) return slopingDetail(input, openings);
+  const reading = readDetail(input, openings),
     { ps, qs, cells, cuts, window, regions, problem } = reading;
   if (problem) throw new Error(DETAIL_PROBLEMS[problem]);
   const nQ = qs.length - 1,

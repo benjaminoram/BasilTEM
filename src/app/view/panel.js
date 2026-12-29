@@ -45,9 +45,9 @@ function panelHeat() {
     old = message ? ' class="old" inert' : '',
     toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
     hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. Tap a triangle where a wall, roof or floor goes on.</p>' : ''; // prettier-ignore
-  if (!result) return `<div id="panel-map"></div>${hint}`;
+  if (!result) return `<div id="panel-map"></div>${hint}${aboutOpenings()}`;
   const { status, title, text } = judgeJunction(result);
-  return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}
+  return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}${aboutOpenings()}
   <div${old}>
     <div class="switch">${toggle('temperature', 'Temperature')}${toggle('materials', 'Materials')}</div>
     ${view === 'materials' ? junctionKeyLine(result.map) : ''}
@@ -59,6 +59,12 @@ function panelHeat() {
       <p class="note">Steady heat flow in two dimensions (BS EN ISO 10211). Use it to compare options. It is not a value for SAP or building control.</p>
     </details>
   </div>`; // prettier-ignore
+}
+// Bands that hold the room and the outdoor air apart, where nothing is drawn
+function aboutOpenings() {
+  const count = panel.layout?.openings.length;
+  if (!count) return '';
+  return `<p class="note">${count === 1 ? 'An opening is' : count + ' openings are'} closed with a gray band, as by a window or door frame that is left out of the calculation. Draw the frame to have it in its real place. Where a wall goes on instead, tap the triangle of that side.</p>`; // prettier-ignore
 }
 function panelFacts(result) {
   if (panel.junction) return [
@@ -128,7 +134,8 @@ function drawPanelSketch(box, height) {
     scale = Math.min(box.clientWidth / (right - left), height / (top - bottom)),
     [W, H] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
     at = (x, y) => `${((x - left) * scale).toFixed(1)} ${((top - y) * scale).toFixed(1)}`,
-    paths = panel.shapes.map(({ points, ...m }) => `<path d="M${pairs(points).map(([x, y]) => at(x, y)).join('L')}Z" style="fill:${partColour(m)}" fill-rule="evenodd" stroke="var(--ink)" stroke-opacity=".7"/>`), // prettier-ignore
+    bands = panel.layout.openings.map(points => ({ points, cat: 'Frame' })),
+    paths = [...bands, ...panel.shapes].map(({ points, ...m }) => `<path d="M${pairs(points).map(([x, y]) => at(x, y)).join('L')}Z" style="fill:${partColour(m)}" fill-rule="evenodd" stroke="var(--ink)" stroke-opacity=".7"/>`), // prettier-ignore
     holder = document.createElement('div');
   holder.style.cssText = `position:relative;width:${W}px;height:${H}px;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-sizing:content-box`;
   holder.innerHTML = svg(W, H, 'Shapes of the drawing', paths.join(''), `width="${W}" style="display:block"`);

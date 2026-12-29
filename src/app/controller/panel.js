@@ -28,7 +28,7 @@ function startPanel() {
   state.set = newSet(newDesign(PANEL_WALL));
   const main = document.createElement('main');
   main.id = 'panel';
-  main.innerHTML = `<div id="panel-head"></div><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilTEM v${$('version-number').textContent}</p>`;
+  main.innerHTML = `<div id="panel-head"></div><div id="panel-scroll"><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilTEM v${$('version-number').textContent}</p></div>`;
   document.body.prepend(main);
   addEventListener('message', ({ source, origin, data }) => {
     if (source !== parent || !Object.hasOwn(PANEL_KINDS, String(data?.kind))) return;
@@ -110,21 +110,22 @@ function showPanel() {
 
 // ---------- buttons ----------
 let scrolledTo = 0; // of the build-up, while something is chosen
+const scrollPanel = top => ($('panel-scroll').scrollTop = top);
 function openPicking(picking) {
-  if (!panel.picking) scrolledTo = scrollY;
+  if (!panel.picking) scrolledTo = $('panel-scroll').scrollTop;
   panel.picking = picking;
   showPanel();
-  scrollTo(0, 0);
+  scrollPanel(0);
 }
 function closePicking() {
   panel.picking = null;
   showPanel();
-  scrollTo(0, scrolledTo);
+  scrollPanel(scrolledTo);
 }
 function changePicked(change) {
   panel.picking = null;
   const shown = changeDetail(change);
-  scrollTo(0, scrolledTo);
+  scrollPanel(scrolledTo);
   return shown;
 }
 function chooseMaterial(value) {
@@ -146,7 +147,7 @@ const PANEL_ACTIONS = {
   panelTab(tab) {
     Object.assign(panel, { tab, picking: null });
     showPanel();
-    scrollTo(0, 0);
+    scrollPanel(0);
   },
   panelBack: () => closePicking(),
   panelPick(value) {
@@ -195,7 +196,7 @@ const PANEL_ACTIONS = {
       if (id) membranes[key] = id;
       else delete membranes[key];
     });
-    scrollTo(0, scrolledTo);
+    scrollPanel(scrolledTo);
   },
   panelStuds: () => openPicking({ kind: 'studs' }),
   panelMoisture: () => checkMoisture(),

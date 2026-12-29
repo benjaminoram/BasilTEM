@@ -2120,9 +2120,6 @@ button.entry-name[aria-current] {
 #panel.busy-now::before {
   background: var(--acc);
 }
-#panel-head {
-  border-bottom: 1px solid var(--line);
-}
 #panel-body {
   padding: 10px 12px 4px;
 }
@@ -2163,19 +2160,87 @@ button.entry-name[aria-current] {
 #panel .figures i {
   font-style: normal;
 }
+#panel .figures > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+#panel .figures span {
+  grid-column: 1 / -1;
+}
+#panel .info {
+  position: relative;
+  min-height: 0;
+  margin-left: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mut);
+  line-height: 0;
+  vertical-align: -3px;
+}
+/* room for a finger */
+#panel .info::after {
+  content: '';
+  position: absolute;
+  inset: -14px -12px;
+}
+#panel .info svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#panel .about {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 4px 18px #0006;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#panel .about h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+#panel .about p {
+  margin: 6px 0 0;
+}
+/* a line along the foot of all tabs, thicker below the open one, from which the yellow fades upwards. It is faint behind the name, to read it well */
 #panel .tabs {
   display: flex;
   padding: 0 4px;
+  box-shadow: inset 0 -1px var(--acc);
 }
 #panel .tab {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-bottom: 3px solid transparent;
+  border-bottom: 4px solid transparent;
 }
 #panel .tab.on {
-  border-color: var(--pick);
+  border-color: var(--acc);
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(
+      color-mix(in srgb, var(--acc) 0%, transparent),
+      color-mix(in srgb, var(--acc) 25%, transparent) 62%,
+      color-mix(in srgb, var(--acc) 65%, transparent) 86%,
+      color-mix(in srgb, var(--acc) 90%, transparent)
+    )
+    padding-box;
 }
 #panel .tab > button {
   border: 0;
@@ -2310,6 +2375,10 @@ button.entry-name[aria-current] {
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
+}
+#panel .partname > span {
+  flex: none;
+  white-space: nowrap;
 }
 #panel .partname > span,
 #panel .end {
@@ -2708,6 +2777,17 @@ figure.studs-at {
     animation-duration: 4s;
   }
 }
+@media (max-width: 290px) {
+  #panel .figures i {
+    display: none;
+  }
+  #panel .figures b {
+    font-size: 15px;
+  }
+  #panel .info {
+    margin-left: 3px;
+  }
+}
 /* a low palette, as on a phone: one line of figures */
 @media (max-height: 420px) {
   #panel .strip {
@@ -2718,9 +2798,14 @@ figure.studs-at {
   }
   #panel .figures > div {
     display: flex;
-    flex-direction: row-reverse;
-    align-items: baseline;
+    align-items: center;
     gap: 5px;
+  }
+  #panel .figures span {
+    order: -1;
+  }
+  #panel .info {
+    margin-left: 0;
   }
   #panel .figures b {
     font-size: 15px;
@@ -2735,14 +2820,27 @@ figure.studs-at {
     padding-top: 6px;
   }
 }
+/* and no room for the symbols there: the whole figure is the button */
+@media (max-height: 420px) and (max-width: 440px) {
+  #panel .figures > div {
+    position: relative;
+  }
+  #panel .figures .info {
+    position: absolute;
+    inset: 0;
+  }
+  #panel .figures .info svg {
+    display: none;
+  }
+}
 </style></head><body>
 <header>
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvMk1UY3daRFkwTXkxa1lXUTRMVFJoTnpBdFlqQmpOaTFoTmprMVptVTVOekZqWXpNQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFGaGc3Y3pZVHZmOXg2MGIwb0lQVmhBQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaFptUXlZVFZpTXkxaU1UTmtMVFF4WkdZdFlUQTFNeTAxT0RSaU16TmpORFUzTWpSc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vVHh5RW1NWTdiME5BQmpOQ0VCZXFXUUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZzBLQ3VzZ0xVSTZGUzl3VXEzR1QzWlF2eW9HT3pHN0puT2tvdmxoY1Q0bmlrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFCZHd0U3NOZnlYU1M2UVlJM2h2UDlrQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUVWZmQ0RlNrL0lhbnpIWnRNTDhqM1NYa3RLaE1YVDdlYnFsTHZLcWowWk9aRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1JwNlpteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pZeE56QmtOalF6TFdSaFpEZ3ROR0UzTUMxaU1HTTJMV0UyT1RWbVpUazNNV05qTXk5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FNE16Wm1NemxsTFRkak9URXROR0l6TmkwNU5XRTNMVEl3TlRoaU9ETmpOekF3Wm5KamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0RRb0s2eUF0UWpvVkwzQlNyY1pQZGxDL0tnWTdNYnNtYzZTaStXRnhQaWVLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2dMWGtkWkZIbUtmSmZvU0NyMG03MDFnL2F4VFNkMXhGeVpVR3pFSXZJek1xaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ1gvYmh2NHdneFFDR0FndGVDYkZ4UnRCanBQYVBJM2ZnVlgvNVN3MWs2OVIwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOVTdVVWN6QkgxcGI2RWFBZzBvY09qc1NzaE1zd3UybXNqNVB0ZFlsV09WRDBCdmtIbDh0dkU2Q0pHSkRZMXlvekJuTHkyTDBUNlRONmpOVmxvSnZUaz08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilTEM</h1>
-      <div id="ver" title="BasilTEM version 61, updated 29 Dec 2026">
-        <b>v<span id="version-number">61</span></b
+      <div id="ver" title="BasilTEM version 62, updated 29 Dec 2026">
+        <b>v<span id="version-number">62</span></b
         ><span class="vd"> updated 29 Dec 2026</span>
       </div>
     </div>
@@ -17965,15 +18063,15 @@ function panelChange({ psi, factor }) {
 }
 function panelHead(moisture) {
   const { result, message, tab } = panel,
-    figure = (value, name, change) =>
-      `<div><b>${value}</b><span>${name}${change ? ` <em>${change}</em>` : ''}</span></div>`,
+    figure = (value, name, change, id, about) =>
+      `<div><b>${value}</b>${result ? infoButton(id, about) : ''}<span>${name}${change ? ` <em>${change}</em>` : ''}</span></div>`,
     [psi, factor] = result ? panelChange(result) : [];
   // figures of an earlier drawing are faded
   return `<div class="strip${message ? ' old' : ''}">${result ? icon(judgeJunction(result).status) : ''}<div class="figures">
-      ${figure(result?.psi == null ? '–' : formatNumber(result.psi, 3), psi ? 'ψ' : 'ψ<i>, W/mK</i>', psi)}
-      ${figure(result ? formatNumber(result.factor, 2) : '–', 'Factor', factor)}
-      ${figure(result ? `${formatNumber(coldestOf(result), 1)} °C` : '–', 'Coldest<i> surface</i>')}
-    </div></div>
+      ${figure(result?.psi == null ? '–' : formatNumber(result.psi, 3), psi ? 'ψ' : 'ψ<i>, W/mK</i>', psi, 'psi', 'ψ')}
+      ${figure(result ? formatNumber(result.factor, 2) : '–', 'Factor', factor, 'factor', 'the factor')}
+      ${figure(result ? `${formatNumber(coldestOf(result), 1)} °C` : '–', 'Coldest<i> surface</i>', null, 'coldest', 'the coldest surface')}
+    </div></div>${result ? aboutFigures(result, psi) : ''}
   <div class="tabs">${Object.entries(PANEL_TABS).map(([key, name]) => `<div class="tab${key === tab ? ' on' : ''}">${button(name, 'panelTab', { value: key, pressed: key === tab })}${key === 'moisture' ? moistureMark(moisture) : ''}</div>`).join('')}</div>`; // prettier-ignore
 }
 const coldestOf = ({ climate, factor }) => climate.outside + factor * (climate.inside - climate.outside);
@@ -18094,6 +18192,59 @@ function drawPanelSketch(box, height) {
   holder.innerHTML = svg(W, H, 'Shapes of the drawing', paths.join(''), `width="${W}" style="display:block"`);
   box.replaceChildren(holder);
 }
+// ---------- explanations of the figures in the live panel ----------
+// A button beside a figure and its text, which the browser opens and closes (popover). The text stands apart from the button, so that it does not
+// take the style of the figures
+const INFO_SYMBOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></svg>'; // prettier-ignore
+const infoButton = (id, name) =>
+  `<button class="info" popovertarget="info-${id}" aria-label="About ${escapeHtml(name)}">${INFO_SYMBOL}</button>`;
+const infoText = (id, title, paragraphs) =>
+  `<div class="about" id="info-${id}" popover><h4>${title}</h4>${paragraphs.filter(Boolean).map(text => `<p>${text}</p>`).join('')}</div>`; // prettier-ignore
+
+function aboutFigures(result, psiChange) {
+  const { psi, climate } = result,
+    { status, title, text } = judgeJunction(result),
+    month = MONTHS[climate.month];
+  return [
+    infoText('psi', 'ψ: extra heat loss at the junction', [
+      'The heat that is lost here on top of what the plain walls, roofs and floors beside it lose, for each metre of the junction. Lower is better. It can be below zero, because the plain areas are measured inside the room.',
+      psi === null
+        ? 'It is not known for this drawing. “About this result” on the Heat tab says why.'
+        : `${formatNumber(psi, 3)} W/mK means ${formatNumber(psi.toFixed(3) * 20, 1)} W for each metre when the room is 20 °C warmer than outside.`,
+      psiChange && `The small ${psiChange} is the change from your edits to the drawing. “Compare from here” on the Heat tab starts it again.`, // prettier-ignore
+    ]),
+    infoText('factor', 'Temperature factor', [
+      'How warm the coldest room surface stays: 0 is as cold as outside, 1 is as warm as the room. Higher is better. It depends on the construction and not on the weather, so it is the figure to compare options with.',
+      `${icon(status)} <b>${title}.</b> ${text}`,
+      'The mark at the left of the figures is this verdict.',
+    ]),
+    infoText('coldest', 'Coldest surface', [
+      `The temperature of the coldest spot on the room surfaces in ${month}, the coldest month, with ${formatNumber(climate.outside, 1)} °C outside and ${formatNumber(climate.inside, 1)} °C in the room on average. A ring marks the spot in the picture on the Heat tab.`,
+      'The colder a surface, the damper the air against it. Mould can start at 80% humidity there, before any water condenses.',
+    ]),
+  ].join('');
+}
+const aboutU = (id, kind, U, studs) =>
+  infoText(id, `U-value of this ${kind}`, [
+    'The heat that passes through each square metre, for each degree between the room and outside. Lower is better.',
+    `${formatNumber(U, 2)} W/m²K means ${formatNumber(U.toFixed(2) * 20, 1)} W for each square metre when the room is 20 °C warmer than outside.`,
+    `It is for the plain ${kind} with the layers listed here${studs ? `, the ${STUD_NAMES[kind].toLowerCase()} included` : ''}. The extra loss at the junction is in ψ.`,
+  ]);
+
+// Below its figure, or above it in the lower half of the palette
+const INFO_WIDTH = 300; // px, as in app.css
+function placeInfo(pressed) {
+  const { left } = pressed.getBoundingClientRect(),
+    { top, bottom } = pressed.parentElement.getBoundingClientRect(),
+    { style } = $(pressed.getAttribute('popovertarget')),
+    isAbove = top + bottom > innerHeight,
+    room = isAbove ? top : innerHeight - bottom;
+  style.left = clamp(left - INFO_WIDTH / 2, 8, Math.max(8, innerWidth - INFO_WIDTH - 8)) + 'px';
+  style.top = isAbove ? 'auto' : bottom + 6 + 'px';
+  style.bottom = isAbove ? innerHeight - top + 6 + 'px' : 'auto';
+  style.maxHeight = room - 14 + 'px';
+}
+const closeInfo = () => document.querySelector('.about:popover-open')?.hidePopover();
 // ---------- the picture of the Heat tab: the section with free space round it, where the names of the airs stand ----------
 // Each name has an arrow that ends in its air. Between the names and the section are the triangles of the sides
 const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
@@ -18770,7 +18921,7 @@ function partList(part, n) {
   const bracket = crossedRows.length
     ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1};${margins}" data-action="panelStuds" data-value="[${part.elements}]" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
     : '';
-  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(spots)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
+  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(spots)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K${infoButton(`U-${n}`, `the U-value of this ${kind}`)}</span>` : ''}</div>${U ? aboutU(`U-${n}`, kind, U, studs) : ''}
     ${kind === 'roof' && element !== 'pitch' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
     ${studs && !crossedRows.length ? `<p class="note">The ${STUD_NAMES[kind].toLowerCase()} do not show, because the layers they cross are not in the drawing now.</p>` : ''}
     <p class="end">${ends[0]}${element === 'loft' ? '. Concrete tiles, a breather membrane and a ventilated loft are added' : !needsSheet ? '' : element === 'pitch' ? '. Concrete tiles, a ventilated batten space and a breather membrane are added, because no waterproof layer is drawn' : '. An EPDM sheet is added, because no waterproof layer is drawn'}</p>
@@ -20802,6 +20953,12 @@ function startPanel() {
     holderOrigin = origin === 'null' ? '*' : origin;
     takeLiveDrawing(data);
   });
+  main.addEventListener('click', ({ target }) => {
+    const pressed = target.closest('.info');
+    if (pressed) placeInfo(pressed);
+  });
+  addEventListener('blur', closeInfo); // a press in basilcad
+  $('panel-scroll').addEventListener('scroll', closeInfo, { passive: true });
   let width = 0;
   new ResizeObserver(() => {
     if (Math.abs(main.clientWidth - width) <= 2) return;

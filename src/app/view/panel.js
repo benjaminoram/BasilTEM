@@ -13,15 +13,15 @@ function panelChange({ psi, factor }) {
 }
 function panelHead(moisture) {
   const { result, message, tab } = panel,
-    figure = (value, name, change) =>
-      `<div><b>${value}</b><span>${name}${change ? ` <em>${change}</em>` : ''}</span></div>`,
+    figure = (value, name, change, id, about) =>
+      `<div><b>${value}</b>${result ? infoButton(id, about) : ''}<span>${name}${change ? ` <em>${change}</em>` : ''}</span></div>`,
     [psi, factor] = result ? panelChange(result) : [];
   // figures of an earlier drawing are faded
   return `<div class="strip${message ? ' old' : ''}">${result ? icon(judgeJunction(result).status) : ''}<div class="figures">
-      ${figure(result?.psi == null ? '–' : formatNumber(result.psi, 3), psi ? 'ψ' : 'ψ<i>, W/mK</i>', psi)}
-      ${figure(result ? formatNumber(result.factor, 2) : '–', 'Factor', factor)}
-      ${figure(result ? `${formatNumber(coldestOf(result), 1)} °C` : '–', 'Coldest<i> surface</i>')}
-    </div></div>
+      ${figure(result?.psi == null ? '–' : formatNumber(result.psi, 3), psi ? 'ψ' : 'ψ<i>, W/mK</i>', psi, 'psi', 'ψ')}
+      ${figure(result ? formatNumber(result.factor, 2) : '–', 'Factor', factor, 'factor', 'the factor')}
+      ${figure(result ? `${formatNumber(coldestOf(result), 1)} °C` : '–', 'Coldest<i> surface</i>', null, 'coldest', 'the coldest surface')}
+    </div></div>${result ? aboutFigures(result, psi) : ''}
   <div class="tabs">${Object.entries(PANEL_TABS).map(([key, name]) => `<div class="tab${key === tab ? ' on' : ''}">${button(name, 'panelTab', { value: key, pressed: key === tab })}${key === 'moisture' ? moistureMark(moisture) : ''}</div>`).join('')}</div>`; // prettier-ignore
 }
 const coldestOf = ({ climate, factor }) => climate.outside + factor * (climate.inside - climate.outside);

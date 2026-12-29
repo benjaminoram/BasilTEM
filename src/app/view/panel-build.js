@@ -125,7 +125,7 @@ function partList(part, n) {
   const bracket = crossedRows.length
     ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1};${margins}" data-action="panelStuds" data-value="[${part.elements}]" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
     : '';
-  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(spots)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
+  return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(spots)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K${infoButton(`U-${n}`, `the U-value of this ${kind}`)}</span>` : ''}</div>${U ? aboutU(`U-${n}`, kind, U, studs) : ''}
     ${kind === 'roof' && element !== 'pitch' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
     ${studs && !crossedRows.length ? `<p class="note">The ${STUD_NAMES[kind].toLowerCase()} do not show, because the layers they cross are not in the drawing now.</p>` : ''}
     <p class="end">${ends[0]}${element === 'loft' ? '. Concrete tiles, a breather membrane and a ventilated loft are added' : !needsSheet ? '' : element === 'pitch' ? '. Concrete tiles, a ventilated batten space and a breather membrane are added, because no waterproof layer is drawn' : '. An EPDM sheet is added, because no waterproof layer is drawn'}</p>

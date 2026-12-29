@@ -36,6 +36,12 @@ function startPanel() {
     holderOrigin = origin === 'null' ? '*' : origin;
     takeLiveDrawing(data);
   });
+  main.addEventListener('click', ({ target }) => {
+    const pressed = target.closest('.info');
+    if (pressed) placeInfo(pressed);
+  });
+  addEventListener('blur', closeInfo); // a press in basilcad
+  $('panel-scroll').addEventListener('scroll', closeInfo, { passive: true });
   let width = 0;
   new ResizeObserver(() => {
     if (Math.abs(main.clientWidth - width) <= 2) return;

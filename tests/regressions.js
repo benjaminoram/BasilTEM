@@ -1,7 +1,17 @@
 // One browser check for each fault that has been fixed, so that it cannot come back unnoticed.
 // Usage: node tests/regressions.js [part of a check's name]
 const assert = require('assert');
-const { runBrowserChecks, current, stored, show, showDays, type, settled, screenshot } = require('./browser.js');
+const {
+  runBrowserChecks,
+  openPalette,
+  current,
+  stored,
+  show,
+  showDays,
+  type,
+  settled,
+  screenshot,
+} = require('./browser.js');
 
 const CHECKS = {
   // ui.js opened a bracket wall by its internal id, so it never followed the routes a person takes to find one.
@@ -184,6 +194,65 @@ const CHECKS = {
       { room, roomTemperature, startHumidity },
       { room: before.room, roomTemperature: before.roomTemperature, startHumidity: before.startHumidity },
     );
+  },
+  async 'a long value in the checks goes under its title'(page) {
+    const overlaps = () =>
+      page.$$eval('.chk > div', rows =>
+        rows
+          .filter(row => {
+            const box = element => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              return range.getBoundingClientRect(); // of the text, which can be wider than its element
+            };
+            const [title, value] = [box(row.querySelector('h3')), box(row.querySelector('b'))];
+            return title.right > value.left && title.bottom > value.top + 1 && value.bottom > title.top + 1;
+          })
+          .map(row => row.innerText),
+      );
+    await page.$$eval('.chk > div', rows => {
+      rows[0].querySelector('h3').textContent = 'Change in total water, whole wall';
+      rows[0].querySelector('b').textContent = 'Still rising slowly, by 10 g/m² a year';
+    });
+    for (const width of [1100, 1280, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.deepEqual(await overlaps(), [], `at ${width} px`);
+      const lines = await page.$eval(
+        '.chk h3',
+        h => h.getClientRects()[0].height / parseFloat(getComputedStyle(h).fontSize),
+      );
+      assert.ok(lines < 3, `the title is squeezed at ${width} px`);
+    }
+    await screenshot(page, 'checks_long_value');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPalette(page, 'checks');
+    assert.deepEqual(await overlaps(), [], 'on a phone');
+    await screenshot(page, 'checks_long_value_phone');
+  },
+  async 'the page stays where it is when another chart is chosen'(page) {
+    const tabs = await page.$$eval('[data-action=showChart]', all => all.map(tab => tab.dataset.value));
+    const place = () =>
+      page.evaluate(() => [scrollY, document.querySelector('#palette-charts .palette-body').scrollTop].map(Math.round));
+    const visitAll = async () => {
+      const before = await place();
+      for (const tab of [...tabs, ...tabs.toReversed()]) {
+        await page.$eval(`[data-action=showChart][data-value=${tab}]`, button => button.click());
+        await page.waitForTimeout(50);
+        assert.equal(await page.getAttribute(`[data-action=showChart][data-value=${tab}]`, 'aria-selected'), 'true');
+        assert.equal(await page.locator('[data-action=showChart][aria-selected=true]').count(), 1);
+        assert.deepEqual(await place(), before, tab);
+      }
+    };
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.$eval('#palette-charts', box => box.scrollIntoView({ block: 'start' }));
+    assert.ok((await place())[0] > 100, 'the page is not scrolled');
+    await visitAll();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await visitAll();
+    await page.setViewportSize({ width: 390, height: 600 });
+    await openPalette(page, 'charts');
+    await page.$eval('#palette-charts .palette-body', body => (body.scrollTop = 60));
+    await visitAll();
   },
 };
 

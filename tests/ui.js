@@ -1291,7 +1291,7 @@ const CHECKS = {
     assert.equal(await page.evaluate(() => window.heard.at(-1).kind), 'basiltem-panel');
     await screenshot(page, 'panel');
     // the picture and the tables for a sheet, once without and once with the moisture check
-    const { detail } = await page.evaluate(() => window.heard.filter(m => m.detail).at(-1)),
+    const latest = await page.evaluate(() => window.heard.findLast(m => m.detail).detail),
       reports = await page.evaluate(
         async message => {
           const before = window.heard.length,
@@ -1300,7 +1300,14 @@ const CHECKS = {
           while (!list().length || list().at(-1).report.busy) await new Promise(resolve => setTimeout(resolve, 50));
           return list();
         },
-        { id: 'c', drawing: own, detail, selected: [], theme: 'light', wants: { key: 'sheet', moisture: true } },
+        {
+          id: 'c',
+          drawing: own,
+          detail: latest,
+          selected: [],
+          theme: 'light',
+          wants: { key: 'sheet', moisture: true },
+        },
       ),
       [first, last] = reports.map(m => m.report);
     assert.deepEqual(

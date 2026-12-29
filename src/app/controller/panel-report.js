@@ -21,7 +21,8 @@ async function tellReport(asked) {
     withMoisture = asked.moisture && plainParts().length > 0;
   tell({ ...heat, busy: withMoisture });
   if (!withMoisture) return;
-  await checkMoisture();
+  const done = panel.moisture; // kept from before when this detail comes back
+  if (!done || done.running || done.error || done.key !== moistureKey(plainParts())) await checkMoisture();
   if (panel.id !== id || panel.result !== result || panel.moisture?.running) return; // another drawing came
   const { checked } = moistureOf(plainParts()),
     problem = panel.moisture?.error;

@@ -655,7 +655,7 @@ const CHECKS = {
       // 9 mm beside the wall
       door = [frame(1854, 1563, 1887, 1662), frame(1887, 1563, 2622, 1662), frame(2622, 1563, 2655, 1662)],
       read = (objects, airs, more = {}) => {
-        const drawing = { format: 'basil-drawing', version: 10, types: [{ name: 'Brick' }, { name: 'Door frame' }], layers: [], objects }; // prettier-ignore
+        const drawing = { format: 'basil-drawing', version: 10, types: [{ name: 'Brick' }, { name: 'Door frame' }, { name: 'Glass' }], layers: [], objects }; // prettier-ignore
         app.openInPanel({ id: 'plan', drawing, detail: { plan: true, airs: airs.map(([x, y]) => ({ at: [x, -y], kind: 'room' })), ...more } }); // prettier-ignore
         app.readForPanel(drawing);
         return panel.layout;
@@ -679,6 +679,31 @@ const CHECKS = {
     near(HX.detail(panel.input).psi / psi, 1, 0.35, 'with a door');
     // a door shuts off the hall, whatever the airs were called before that
     assert.equal(read([splayed, plain], [], { cuts: { bottom: true } }).regions.length, 3);
+
+    // windows drawn from the edge of the drawing to the pier and on to the splayed wall, and the jambs of the door: the walls go on
+    // in them, so only the doorway is closed. No band runs from a splay across the room or the open air
+    const diagonal = (from, to, half) => [[from, -half], [to, -half], [to, half], [from, half]].map(([s, t]) => [733 + (s - t) * Math.SQRT1_2, 543 + (s + t) * Math.SQRT1_2]), // prettier-ignore
+      windowsOf = pane => [
+        frame(567, 456, 627, 516),
+        poly(pane, [[100, 474], [567, 474], [567, 498], [100, 498]]), // prettier-ignore
+        poly('Door frame', diagonal(0, 60, 30)),
+        poly(pane, diagonal(60, 594, 12)),
+        poly('Door frame', diagonal(594, 654, 30)),
+      ],
+      // glass that is left out like a frame, and glass that counts as a material
+      cases = ['Door frame', 'Glass'].flatMap(pane => [[], [door[0], door[2]]].flatMap(jambs => [[room], [room, hall]].map(rooms => [pane, jambs, rooms]))); // prettier-ignore
+    for (const [pane, jambs, rooms] of cases) {
+      layout = read([pier, splayed, plain, ...windowsOf(pane), ...jambs], rooms);
+      assert.equal(panel.message, null);
+      const boxes = layout.openings.map(points => [0, 1].map(axis => points.filter((_, n) => n % 2 === axis)).map(list => [Math.min(...list), Math.max(...list)])), // prettier-ignore
+        // but for the 3 mm beside a frame
+        wide = boxes.filter(([x]) => x[1] - x[0] > 100),
+        inDoorway = wide.filter(([x]) => x[0] > 1800 && x[1] < 2700),
+        inWindow = wide.filter(([x, y]) => x[1] < 627 && y[0] > -517 && y[1] < -455);
+      assert.equal(inDoorway.length, 1);
+      assert.equal(inDoorway.length + inWindow.length, wide.length, `a band beside the walls: ${JSON.stringify(wide)}`);
+      assert.deepEqual([...new Set(layout.regions.map(r => r.kind))].sort(), ['outdoors', 'room']);
+    }
 
     // each wall alone, and a hairline gap between two pieces of one
     for (const wall of [pier, splayed, plain]) {

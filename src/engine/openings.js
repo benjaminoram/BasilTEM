@@ -13,6 +13,8 @@ const BAND = 60, // mm, as thick as a frame
   LEAST_OPENING = 300, // mm, a smaller one stays open where something can be calculated without it
   FITTING_GAP = 25, // mm round a frame
   THICKEST_WALL = 600, // mm
+  CUT_OFF = 0.5, // of the length of the end beside it
+  LEAST_SLIM = 0.3, // times its width that a wall goes back behind an end, less is the side of a pane
   LEAST_TURN = (120 * Math.PI) / 180,
   OPENING = { name: 'Opening, closed here', k: null, cat: 'Frame' };
 
@@ -65,6 +67,19 @@ function endFacesOf(points) {
     const turns = [turn(edges.at(n - 1), edge), turn(edge, edges[(n + 1) % edges.length])];
     return farApart(...edge) <= THICKEST_WALL && turns.every(angle => angle > CURVE) && sum(turns) > LEAST_TURN;
   });
+}
+// The frames that lie against an edge and lead on, as a window does: with others and glass to another wall, or to a side where the
+// drawing is cut. Not a lone jamb. reaches(points): whether a shape is at such a side
+function hasWindow(edge, shapes, reaches) {
+  const isAt = ({ points }) => points.filter(p => farApart(p, nearestOn(edge, p)) <= FITTING_GAP).length > 1,
+    parts = shapes.filter(s => s.isFrame),
+    chain = parts.filter(isAt),
+    isNear = (one, other) => boxesApart(extentOf(one.points), extentOf(other.points)) <= FITTING_GAP && (waysBetween(one.points, other.points).far <= FITTING_GAP || doMeet(one.points, other.points)); // prettier-ignore
+  for (const own of chain) {
+    if (reaches(own.points)) return true;
+    chain.push(...parts.filter(s => !chain.includes(s) && isNear(own, s)));
+  }
+  return chain.some(own => !isAt(own) && shapes.some(s => !s.isFrame && isNear(own, s)));
 }
 // Shapes that touch, as lists of their numbers
 function bodiesOf(shapes) {
@@ -126,7 +141,7 @@ function openingsOf(input) {
         inner = [along(a, way, 0.01), along(a, way, 0.99)];
       return shapes.every(({ points, number }) => except.includes(number) || (!isWithin(points, middleOf(a, b)) && !edgesOf(points).some(edge => edgesCross(inner, edge)))); // prettier-ignore
     },
-    links = [];
+    links = []; // spots: where the way starts and ends, the middle of a face
   // from each body to those that it needs to hang together with all others, by the shortest ways
   const pairs = [];
   bodies.forEach((body, n) => {
@@ -151,11 +166,11 @@ function openingsOf(input) {
     if (pair.far > LINE_UP && !isFree(a, b, [pair.one.number, pair.other.number])) continue;
     group.forEach((own, n) => own === from && (group[n] = to));
     const isUsual = pair.far <= SLIVER || pair.far >= LEAST_OPENING || (pair.far <= FITTING_GAP && (pair.one.isFrame || pair.other.isFrame)); // prettier-ignore
-    links.push({ bodies: pair.bodies, bands, ways: [minus(b, a), minus(a, b)], spots: [a, b] });
+    links.push({ bodies: pair.bodies, bands, ways: [minus(b, a), minus(a, b)], spots: [0, 1].map(i => extentOf(pair.ways.map(way => way[i])).map(ends => sum(ends) / 2)) }); // prettier-ignore
     if (!isUsual && !joinsAll) links.at(-1).bands = [];
   }
   const bands = links.flatMap(link => link.bands);
-  if (joinsAll) bodies.forEach((body, n) => bands.push(...endsOf(n, body)));
+  if (joinsAll) bodies.forEach((body, n) => bands.push(...endsOf(n, body).map(band => ({ ...band, isEnd: true }))));
   return usefulOf(bands);
 
   // Closes the way round the free ends of a body: to the next one if that is near, or else to the edge of the drawing
@@ -189,19 +204,35 @@ function openingsOf(input) {
       if (Number.isFinite(far)) return [];
       return [bandBetween(from, along(middle, normal, 2 * size), half, { middle: along(middle, normal, 1) })];
     };
-    // a wall that goes on beyond the drawing and has an opening beside it can end somewhere else too
-    if (held.length > 1) {
+    if (held.length) {
       const isTaken = ([a, b], point) => farApart(point, nearestOn([a, b], point)) < LINE_UP,
-        taken = own.flatMap(({ points }) => edgesOf(points)).filter(edge => links.some(({ spots }) => spots.some(spot => isTaken(edge, spot)))), // prettier-ignore
-        ends = own
-          .filter(({ isFrame }) => !isFrame)
-          .flatMap(({ points }) => endFacesOf(points))
+        reaches = points => faces.some(({ normal, at }) => points.some(p => at - dotOf(p, normal) <= JOINT * MM + LINE_UP)), // prettier-ignore
+        walls = own.filter(({ isFrame }) => !isFrame),
+        // how far the wall goes back behind an end, against its width there
+        slimness = end => {
+          const inwards = normalOf(end).map(v => -v),
+            from = along(middleOf(...end), inwards, LINE_UP);
+          return Math.min(...walls.flatMap(({ points }) => meets(points, from, inwards).filter(s => s > 0))) / farApart(...end); // prettier-ignore
+        },
+        endsOfWalls = walls.map(({ points }) => endFacesOf(points).filter(end => slimness(end) > LEAST_SLIM)),
+        taken = [
+          ...own.flatMap(({ points }) => edgesOf(points)).filter(edge => links.some(({ spots }) => spots.some(spot => isTaken(edge, spot)))), // prettier-ignore
+          ...endsOfWalls.flat().filter(edge => hasWindow(edge, shapes, reaches)),
+        ],
+        // a corner that is cut off beside an end is none itself
+        isCutOff = (end, all) => all.some(edge => farApart(...end) < CUT_OFF * farApart(...edge) && end.some(point => isTaken(edge, point))), // prettier-ignore
+        ends = endsOfWalls
+          .flatMap(all => all.filter(end => !isCutOff(end, all)))
           .filter(end => faces.every(({ normal, at }) => end.some(p => at - dotOf(p, normal) > JOINT * MM + LINE_UP)))
-          .sort((p, q) => farApart(...q) - farApart(...p)),
+          .sort((p, q) => slimness(q) - slimness(p)),
         chosen = [];
-      // of edges that share a corner the longest is the end
+      // of edges that share a corner the end is the one that the wall leads up to, not its side
       for (const end of ends) if (![...taken, ...chosen].some(edge => end.some(point => isTaken(edge, point)))) chosen.push(end); // prettier-ignore
-      return chosen.flatMap(pastEnd);
+      // a wall that goes on beyond the drawing and has an opening beside it can end somewhere else too
+      if (held.length > 1) return chosen.flatMap(pastEnd);
+      const facing = end => -dotOf(normalOf(end), held[0]),
+        opposite = chosen.filter(end => facing(end) > 0.5);
+      if (opposite.length) return pastEnd(opposite.reduce((p, q) => (facing(q) > facing(p) ? q : p)));
     }
     const longest = hull.reduce((p, q) => (farApart(...q) > farApart(...p) ? q : p)),
       way = unitOf(minus(longest[1], longest[0])),
@@ -216,13 +247,16 @@ function openingsOf(input) {
   }
   // Those with different air on their two sides. Where something can be calculated without them, only those that shut off a space
   function usefulOf(list) {
+    const hasRoom = (input.airs ?? []).some(air => air.kind === 'room');
     let kept = list;
     for (;;) {
       if (!kept.length) return [];
       const { regions: now } = needsNet({ shapes: [...input.shapes, ...kept] }) ? readSloping(input, kept) : readDetail(input, kept), // prettier-ignore
-        next = kept.filter(({ like, middle, across, half }) => {
+        next = kept.filter(({ like, middle, across, half, isEnd }) => {
           if (like !== undefined) return true;
           const sides = [1, -1].map(sign => now.find(r => isInRegion(r, along(middle, across, sign * (half + 1)))));
+          // a band out in the open is of no use
+          if (isEnd && hasRoom && sides.every(r => r?.isOpen && r.kind === 'outdoors')) return false;
           return sides[0] !== sides[1] && sides.every(Boolean) && (joinsAll || sides.some(r => !r.isOpen));
         });
       if (next.length === kept.length) return kept;

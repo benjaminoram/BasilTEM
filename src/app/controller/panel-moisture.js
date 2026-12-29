@@ -1,12 +1,12 @@
 // ---------- the moisture check and changes that could help, in the live panel ----------
 // Simulates the plain parts in all their conditions. panel.moisture is then
-//   { key, running, parts, error }     parts: for each of plainParts() its cases, worst first. key: of the designs checked
-// A check goes on while the drawing is edited. Its result is then shown as out of date
-const moistureStops = new Set();
+//   { key, running, parts, error, stops }     parts: for each of plainParts() its cases, worst first. key: of the designs checked
+// A check goes on while the drawing is edited. Its result is then shown as out of date. It also goes on while another detail
+// is shown: it fills its own object, which keepPanel() holds until its detail is shown again
 function stopMoisture() {
-  moistureStops.forEach(stop => stop());
-  moistureStops.clear();
   if (!panel.moisture?.running) return;
+  panel.moisture.stops.forEach(stop => stop());
+  panel.moisture.running = false;
   const { key, parts } = panel.moisture;
   parts?.forEach(([worst]) => worst.studs && (worst.studs = 'failed'));
   panel.moisture = parts ? { key, parts, running: false, error: null } : null;
@@ -15,11 +15,13 @@ async function checkMoisture() {
   stopMoisture();
   const parts = plainParts(),
     before = panel.moisture,
-    run = { key: before?.key, parts: before?.parts, running: true, error: null },
-    isLatest = () => panel.moisture === run,
+    run = { key: before?.key, parts: before?.parts, running: true, error: null, stops: new Set() },
+    isLatest = () => run.running, // not stopped
+    isShown = () => panel.moisture === run,
+    showIfOpen = () => isShown() && showPanel(),
     cases = parts.flatMap(({ design }, part) => casesOf(design).map(c => ({ ...c, part, of: partKey(parts[part]) }))),
-    start = (kind, input, report) => runJob(kind, [input], report, stop => moistureStops.add(stop)),
-    say = text => isLatest() && $('panel-progress') && ($('panel-progress').textContent = text);
+    start = (kind, input, report) => runJob(kind, [input], report, stop => run.stops.add(stop)),
+    say = text => isShown() && $('panel-progress') && ($('panel-progress').textContent = text);
   panel.moisture = run;
   panel.fixes = null;
   showPanel();
@@ -42,7 +44,7 @@ async function checkMoisture() {
     // a section across a stud takes twenty times as long, so only the worst condition of each part gets one
     const framed = run.parts.map(([worst]) => worst).filter(c => c.analysis.input.studs);
     framed.forEach(c => (c.studs = 'running'));
-    if (framed.length) showPanel();
+    if (framed.length) showIfOpen();
     await forEachCase(
       framed,
       async (c, report) => {
@@ -52,7 +54,7 @@ async function checkMoisture() {
         if (!isLatest()) return;
         addStuds(c, studs);
         c.studs = null;
-        showPanel();
+        showIfOpen();
       },
       share => say(`Checking along the studs or joists, ${percent(share)}`),
     );
@@ -63,8 +65,8 @@ async function checkMoisture() {
     for (const c of cases) if (c.studs === 'running') c.studs = 'failed';
   }
   run.running = false;
-  moistureStops.clear();
-  showPanel();
+  run.stops.clear();
+  showIfOpen();
 }
 // Something that only the moisture check uses. A check that was done is done again
 function changeMoisture(change) {

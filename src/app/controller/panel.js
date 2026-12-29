@@ -17,8 +17,7 @@ const PANEL_KINDS = { 'basiltem-live': 'basiltem-panel', 'basilwet-live': 'basil
 let holderOrigin = null,
   answerKind = 'basiltem-panel',
   stopPanelRun = () => {},
-  panelRun = 0,
-  calculatedKey = '';
+  panelRun = 0;
 
 const MOST_SELECTED = 2000,
   MEMBRANE_COLOUR = '#2563c9'; // of the lines
@@ -55,7 +54,8 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme, wants })
   }
   if (drawing) {
     if (id !== panel.id || !!panel.junction !== !!notesOf(drawing)?.set) {
-      stopMoisture();
+      if (id === panel.id) stopMoisture(); // nothing goes back to that one
+      stopCalculation();
       openInPanel({ id, drawing, detail });
     } else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
     panel.drawing = drawing;
@@ -68,6 +68,12 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme, wants })
     showPanel();
   }
 }
+// What is calculated for one drawing must not arrive in another
+function stopCalculation() {
+  panelRun++;
+  stopPanelRun();
+  $('panel').classList.remove('busy-now');
+}
 // Reads the drawing again and calculates it if anything that counts has changed
 async function updatePanel() {
   readForPanel(panel.drawing);
@@ -76,20 +82,20 @@ async function updatePanel() {
   panel.isNew = false;
   const { input } = panel,
     key = JSON.stringify([panel.id, input]);
-  if (input && key === calculatedKey && panel.result) {
+  if (input && key === panel.calculatedKey && panel.result) {
     panel.first ??= { psi: panel.result.psi, factor: panel.result.factor };
     return showPanel();
   }
   const number = ++panelRun;
   stopPanelRun();
-  calculatedKey = '';
+  panel.calculatedKey = '';
   if (!input) return showPanel();
   if (panel.tab !== 'heat') showPanel(); // the picture belongs to the result
   $('panel').classList.add('busy-now');
   try {
     const [result] = await runJob(panel.junction ? 'junctions' : 'detail', [input], undefined, stop => (stopPanelRun = stop)); // prettier-ignore
     if (number !== panelRun) return;
-    calculatedKey = key;
+    panel.calculatedKey = key;
     panel.result = result;
     panel.first ??= { psi: result.psi, factor: result.factor };
   } catch (error) {

@@ -1220,6 +1220,38 @@ const CHECKS = {
     await frame.click('#months button >> nth=1');
     assert.equal(await frame.locator('#months svg').count(), 1);
     await frame.waitForSelector('.tab .ic.ok');
+    // another detail and back: the results are still there, and not out of date. A detail that has changed meanwhile says so
+    const checkedPart = await frame.innerText('.part'),
+      { detail } = await page.evaluate(() => window.heard.findLast(m => m.detail)),
+      go = (id, sent, about) => page.evaluate(m => window.send({ selected: [], ...m }), { id, drawing: sent, detail: about }); // prettier-ignore
+    await go('c', own, null);
+    await frame.waitForSelector('text=Which side is the room?');
+    await go('b', own, detail);
+    await frame.waitForSelector('.part .st', { timeout: 5000 });
+    assert.equal(await frame.innerText('.part'), checkedPart);
+    assert.equal(await frame.locator('.run, .part.old').count(), 0);
+    assert.equal(await figure(), usual);
+    await go('c', own, null);
+    await frame.waitForSelector('.part', { state: 'detached' });
+    await go('b', own, { ...detail, airtightness: 10 });
+    await frame.waitForSelector('.part.old');
+    await go('b', own, detail);
+    await frame.waitForSelector('.part:not(.old)');
+    // with studs the check takes longer, and it goes on while another detail is shown
+    const wool = structuredClone(own),
+      studs = { wall: { layer: 'Mineral wool, 0.035', material: 'timber', spacing: 400 } };
+    wool.types[0].name = wool.objects[0].type = 'Mineral wool';
+    await go('d', wool, { ...detail, studs });
+    await tab('moisture');
+    await frame.click('.run [data-action=panelMoisture]');
+    await frame.waitForSelector('text=The check along them follows');
+    await go('b', own, detail);
+    await frame.waitForSelector('text=/Shown: facing/');
+    assert.equal(await frame.innerText('.part'), checkedPart);
+    await go('d', wool, { ...detail, studs });
+    await frame.waitForSelector('text=/Checked along the studs too/', { timeout: 60000 });
+    assert.equal(await frame.locator('.run, .part.old').count(), 0);
+    await go('b', own, detail);
     await tab('setup');
     assert.equal(await frame.locator('.again').count(), 0);
     await frame.selectOption('#panel-airtightness', { index: 1 });

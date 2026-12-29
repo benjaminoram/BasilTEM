@@ -1,5 +1,4 @@
 // ---------- the live panel in basilcad ----------
-const AIR_NAMES = { room: 'Room', outdoors: 'Outdoors', gap: 'Still air' };
 const SIDE_NAMES = { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' };
 const signed = (value, digits) => (value > 0 ? '+' : '') + formatNumber(value, digits).replace('-', '−');
 
@@ -45,7 +44,7 @@ function panelHeat() {
   const { result, message, view, layout } = panel,
     old = message ? ' class="old" inert' : '',
     toggle = (key, name) => button(name, 'panelView', { value: key, pressed: view === key }),
-    hint = layout ? '<p class="note">Tap the name of an air to change it. Tap an arrow where a wall, roof or floor goes on.</p>' : ''; // prettier-ignore
+    hint = layout ? '<p class="note">Tap a name to change what the air at its arrow is. Tap a triangle where a wall, roof or floor goes on.</p>' : ''; // prettier-ignore
   if (!result) return `<div id="panel-map"></div>${hint}`;
   const { status, title, text } = judgeJunction(result);
   return `<div id="panel-map"${message && !layout ? ' class="old"' : ''}></div>${hint}
@@ -108,26 +107,25 @@ function drawPanel() {
 }
 
 // ---------- picture ----------
-const PANEL_MAP = { width: 560, height: 420, least: 260, rest: 200 }; // px. rest: what stays in view beside the picture
+const PANEL_MAP = { width: 560, height: 540, least: 300, rest: 200 }; // px. rest: what stays in view beside the picture
 const panelMapHeight = () => clamp(innerHeight - PANEL_MAP.rest, PANEL_MAP.least, PANEL_MAP.height);
 function drawPanelMap() {
   const box = $('panel-map'),
     { result, layout, message, view } = panel;
   if (!box?.clientWidth) return;
-  if (result && !message)
-    drawSectionMap(box, result, { name: 'Detail', view, noAirNames: !!layout, height: panelMapHeight() });
-  else if (layout) drawPanelSketch(box);
-  else if (result) return drawSectionMap(box, result, { name: 'Detail', view, height: panelMapHeight() });
-  else return box.replaceChildren();
-  if (layout) {
-    nameAirs(box.firstChild);
-    nameSides(box.firstChild);
-  }
+  const drawResult = (holder, height) =>
+      drawSectionMap(holder, result, { name: 'Detail', view, noAirNames: true, height }),
+    height = panelMapHeight();
+  if (layout)
+    drawWithMarkers(box, { edges: layout.box, regions: layout.regions, cuts: layout.cuts, height, drawMap: result && !message ? drawResult : drawPanelSketch }); // prettier-ignore
+  else if (result)
+    drawWithMarkers(box, { edges: result.map.box.map(v => v * 1000), regions: airsOfSection(result.map), cuts: null, height, drawMap: drawResult }); // prettier-ignore
+  else box.replaceChildren();
 }
 // The shapes alone, while there is no result
-function drawPanelSketch(box) {
+function drawPanelSketch(box, height) {
   const [left, right, bottom, top] = panel.layout.box,
-    scale = Math.min(Math.min(box.clientWidth, PANEL_MAP.width) / (right - left), panelMapHeight() / (top - bottom)),
+    scale = Math.min(box.clientWidth / (right - left), height / (top - bottom)),
     [W, H] = [(right - left) * scale, (top - bottom) * scale].map(Math.round),
     at = (x, y) => `${((x - left) * scale).toFixed(1)} ${((top - y) * scale).toFixed(1)}`,
     paths = panel.shapes.map(({ points, ...m }) => `<path d="M${pairs(points).map(([x, y]) => at(x, y)).join('L')}Z" style="fill:${partColour(m)}" fill-rule="evenodd" stroke="var(--ink)" stroke-opacity=".7"/>`), // prettier-ignore
@@ -135,68 +133,4 @@ function drawPanelSketch(box) {
   holder.style.cssText = `position:relative;width:${W}px;height:${H}px;border:1px solid var(--line);border-radius:4px;overflow:hidden;box-sizing:content-box`;
   holder.innerHTML = svg(W, H, 'Shapes of the drawing', paths.join(''), `width="${W}" style="display:block"`);
   box.replaceChildren(holder);
-}
-// An arrow at every side, filled where the building goes on
-const SIDE_ARROWS = { left: 'M15 5l-8 7 8 7z', right: 'M9 5l8 7-8 7z', top: 'M5 15l7-8 7 8z', bottom: 'M5 9l7 8 7-8z' };
-function nameSides(holder) {
-  for (const [side, path] of Object.entries(SIDE_ARROWS)) {
-    const goesOn = !!panel.layout.cuts[side];
-    holder.insertAdjacentHTML('beforeend', `<button class="side ${side}" data-action="panelCut" data-value="${side}" aria-pressed="${goesOn}" aria-label="${SIDE_NAMES[side]}: the building goes on" title="${goesOn ? 'The building goes on here' : 'Nothing goes on here'}">${symbol(path)}</button>`); // prettier-ignore
-  }
-}
-// A button on every space, which changes what the air there is. Narrow gaps have none, but can be tapped all the same
-const LEAST_BUTTON = 26, // px
-  ARROW = 30, // px from the edge
-  ARROW_REACH = 24; // px on each side of its middle
-function nameAirs(holder) {
-  const [left, right, , top] = panel.layout.box,
-    scale = holder.clientWidth / (right - left);
-  panel.layout.regions.forEach((region, n) => {
-    const [a, b, c, d] = region.rectangles ? largestRectangle(region.rectangles) : squareIn(region),
-      size = Math.min(c - a, d - b) * scale;
-    if (size < LEAST_BUTTON && region.usual === 'gap') return;
-    const name = document.createElement('button');
-    Object.assign(name, { type: 'button', className: 'air ' + region.kind, textContent: AIR_NAMES[region.kind] });
-    Object.assign(name.dataset, { action: 'panelAir', value: n });
-    name.title = 'Tap to change what this air is';
-    holder.append(name);
-    const { clientWidth: W, clientHeight: H } = holder,
-      [w, h] = [name.offsetWidth, name.offsetHeight],
-      // clear of the arrows, so somewhere along the space if not in its middle
-      places = [0.5, 0.25, 0.75].map(share => [
-        clamp((a + (c - a) * share - left) * scale - w / 2, 2, Math.max(2, W - w - 2)),
-        clamp((top - (d - (d - b) * share)) * scale - h / 2, 2, Math.max(2, H - h - 2)),
-      ]),
-      isClear = ([x, y]) => {
-        const beside = (from, size, all) => Math.abs(from + size / 2 - all / 2) < size / 2 + ARROW_REACH;
-        return !((x < ARROW || x + w > W - ARROW) && beside(y, h, H)) && !((y < ARROW || y + h > H - ARROW) && beside(x, w, W)); // prettier-ignore
-      },
-      [x, y] = places.find(isClear) ?? places[0];
-    name.style.left = x + 'px';
-    name.style.top = y + 'px';
-  });
-}
-// The square in the widest part of a space between sloping or curved edges
-const squareIn = ({ at: [x, y], reach }) => [x - reach * Math.SQRT1_2, y - reach * Math.SQRT1_2, x + reach * Math.SQRT1_2, y + reach * Math.SQRT1_2]; // prettier-ignore
-// The cells of a space are cut by every line of the drawing. This joins those that make up the roundest free rectangle
-function largestRectangle(rectangles) {
-  const xs = [...new Set(rectangles.flatMap(([a, , c]) => [a, c]))].sort((a, b) => a - b),
-    ys = [...new Set(rectangles.flatMap(([, b, , d]) => [b, d]))].sort((a, b) => a - b),
-    index = (list, v) => list.indexOf(v),
-    free = new Set(rectangles.map(([a, b]) => index(xs, a) + ',' + index(ys, b)));
-  let best = rectangles[0],
-    most = 0;
-  for (const key of free) {
-    const [i, j] = key.split(',').map(Number);
-    let highest = Infinity;
-    for (let m = i; free.has(m + ',' + j); m++) {
-      let n = j;
-      while (n < highest && free.has(m + ',' + n)) n++;
-      highest = n;
-      const [w, h] = [xs[m + 1] - xs[i], ys[highest] - ys[j]],
-        score = Math.min(w, h) + Math.sqrt(w * h) / 100;
-      if (score > most) [most, best] = [score, [xs[i], ys[j], xs[m + 1], ys[highest]]];
-    }
-  }
-  return best;
 }

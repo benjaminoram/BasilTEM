@@ -166,7 +166,7 @@ function readDetailForPanel(drawing) {
   else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
-  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on, with its arrow in the picture.' }, // prettier-ignore
+  full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on, with its triangle in the picture.' }, // prettier-ignore
   room: {
     title: 'Which side is the room?',
     text: 'Tap “Outdoors” in the picture where a heated room is. Mark every room.',

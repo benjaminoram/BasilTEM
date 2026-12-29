@@ -2533,17 +2533,29 @@ figure.studs-at {
 #panel-map {
   margin: 0 0 6px;
 }
-#panel-map > div {
-  margin: 0 auto;
+#panel-map .stage {
+  position: relative;
+}
+#panel-map .map,
+#panel-map .arrows,
+#panel-map .air,
+#panel-map .side {
+  position: absolute;
+}
+#panel-map .arrows {
+  inset: 0;
+  pointer-events: none;
 }
 #panel-map .air {
-  position: absolute;
+  display: grid;
+  place-items: center;
   min-height: 32px;
   padding: 2px 9px;
   font-size: 13px;
+  border: 1px solid var(--mut);
   border-radius: 16px;
   white-space: nowrap;
-  border-color: var(--mut);
+  background: var(--bg);
 }
 #panel-map .air.room {
   background: var(--t);
@@ -2551,37 +2563,12 @@ figure.studs-at {
   color: #1d0d02;
 }
 #panel-map .side {
-  position: absolute;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 44px;
   min-height: 0;
   padding: 0;
   border: 0;
   background: none;
-}
-#panel-map .side.top,
-#panel-map .side.bottom {
-  width: 44px;
-  height: 28px;
-  left: calc(50% - 22px);
-}
-#panel-map .side.left,
-#panel-map .side.right {
-  top: calc(50% - 22px);
-}
-#panel-map .side.left {
-  left: 0;
-}
-#panel-map .side.right {
-  right: 0;
-}
-#panel-map .side.top {
-  top: 0;
-}
-#panel-map .side.bottom {
-  bottom: 0;
 }
 #panel-map .side svg {
   width: 26px;

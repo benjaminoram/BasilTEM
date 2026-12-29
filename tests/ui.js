@@ -1176,12 +1176,29 @@ const CHECKS = {
     await page.evaluate(d => window.send({ id: 'b', drawing: d, selected: [], theme: 'light' }), own);
     await frame.waitForSelector('text=Which side is the room?');
     for (let n = 0; n < 2; n++) {
-      const right = await frame.$$eval('.air.outdoors', list => list.findIndex(b => parseFloat(b.style.left) > 130));
+      const right = await frame.$$eval('.air.outdoors', list => {
+        const places = list.map(b => parseFloat(b.style.left));
+        return places.indexOf(Math.max(...places));
+      });
       await frame.click(`.air.outdoors >> nth=${right}`);
       await page.waitForTimeout(300);
     }
     await frame.waitForFunction(() => +document.querySelector('.figures b').textContent > 0.1);
     assert.equal(await page.evaluate(() => window.heard.at(-1).detail.airs.length), 2);
+    // every name stands clear of the picture and of the others, and has an arrow that ends in the picture
+    const { boxes, map, tips } = await frame.evaluate(() => {
+      const edges = e => (({ left, top, right, bottom }) => [left, top, right, bottom])(e.getBoundingClientRect());
+      return {
+        boxes: [...document.querySelectorAll('.air')].map(edges),
+        map: edges(document.querySelector('#panel-map .map')),
+        tips: [...document.querySelectorAll('.arrows path[fill="var(--ink)"]')].map(edges),
+      };
+    });
+    const meet = ([a, b, c, d], [e, f, g, h]) => a < g && e < c && b < h && f < d;
+    assert.equal(boxes.length, 4);
+    assert.equal(tips.length, 4);
+    assert.ok(boxes.every((box, n) => [map, ...boxes.slice(n + 1)].every(other => !meet(box, other))));
+    assert.ok(tips.every(tip => meet(tip, map)));
     // the materials come from the names, and can be changed for the type
     await tab('build');
     assert.match(await frame.innerText('.layer >> nth=0'), /^Facing brick, clay\s+Brick wall, 1 shape/);

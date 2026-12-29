@@ -484,6 +484,59 @@ const CHECKS = {
     assert.deepEqual(parapet.cuts, { right: true, left: false, bottom: true, top: false });
     assert.deepEqual(parapet.elements.map(e => [e.kind, e.layers.map(l => l.name)]), [['roof', ['Felt', 'Insulation', 'Deck']], ['wall', ['Wall']]]); // prettier-ignore
   },
+  'a joist right at the edge of a drawing does not end the roof'() {
+    const rect = (name, k, x1, y1, x2, y2) => ({ name, k, cat: 'Boards', points: [x1, y1, x2, y1, x2, y2, x1, y2] }),
+      { wall, highIndoor } = app.junctionInput(app.junctionContext(usual('parapet', 'w_new_full', 'f_warm'))),
+      // a flat roof with joists every 400 mm, of which the first may stand right at the left side
+      roof = (insulation, joists, cuts = {}) => ({
+        shapes: [
+          rect('Insulation', 0.044, 0, 0, 1770, insulation),
+          ...joists.map(x => rect('Joist', 0.12, x, 0, x + 38, 100)),
+          rect('Plasterboard', 0.21, 0, -13, 1770, 0),
+        ],
+        cuts: { top: false, bottom: false, ...cuts },
+        airs: [{ at: [900, -50], kind: 'room' }],
+        wall,
+        highIndoor,
+      }),
+      inner = [400, 800, 1200, 1600];
+    for (const insulation of [101, 150, 169, 221]) {
+      const { cuts, problem, elements } = HX.detailLayout(roof(insulation, [0, ...inner]));
+      assert.equal(problem, null, `${insulation} mm`);
+      assert.deepEqual(cuts, { right: true, left: true, bottom: false, top: false });
+      // the roof that goes on is the plain one, not one of solid timber
+      for (const { layers } of elements)
+        assert.deepEqual(
+          layers.map(l => l.name),
+          ['Insulation', 'Plasterboard'],
+        );
+      assert.equal(elements.length, 2);
+    }
+    // each joist adds the same heat loss, wherever it stands
+    const psi = joists => HX.detail(roof(169, joists)).psi;
+    near(psi([0, ...inner]) / 5, psi(inner) / 4, 0.0001, 'ψ of one joist');
+    assert.equal(HX.detailLayout(roof(169, [0, ...inner], { left: false })).problem, 'joined');
+    // brick in front of a slab with an upstand behind it lies along the side, though the slab runs into it
+    const upstand = HX.detailLayout({
+      shapes: [
+        rect('Brick', 0.77, 0, 0, 100, 1000),
+        { ...rect('Slab', 2), points: [0, -200, 1500, -200, 1500, 0, 300, 0, 300, 1000, 100, 1000, 100, 0, 0, 0] },
+      ],
+      airs: [{ at: [800, 500], kind: 'room' }],
+    });
+    assert.equal(upstand.cuts.left, false);
+    // so does the head plate of a parapet between two boards that reach the top
+    const parapet = HX.detailLayout({
+      shapes: [
+        rect('Wool', 0.035, 12, 0, 152, 962),
+        rect('Plate', 0.13, 12, 962, 152, 1000),
+        rect('Board', 0.13, 0, 0, 12, 1000),
+        rect('Board', 0.13, 152, 0, 164, 1000),
+      ],
+      airs: [{ at: [200, 500], kind: 'room' }],
+    });
+    assert.equal(parapet.cuts.top, false);
+  },
   'the moisture check reads the build-up beside a detail'() {
     const { panel } = app,
       // a build-up as closed shapes: walls upright with the room on the right, roofs with the room below, floors with it above

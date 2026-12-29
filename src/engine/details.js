@@ -11,6 +11,7 @@
 
 const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
   JOINT = 0.025, // m by which a layer may stop short of a cut
+  PAST_STUD = 0.005, // m by which a layer is carried past a stud that stands in it right at a cut
   LEAST_CUT = 0.1, // m of one shape at a side, less is only a sill or a coping that ends there
   WIDEST_GAP = 0.15, // m, a wider space that reaches a cut is not taken as a cavity
   VENTILATED = { air: 0, R: 0.13 };
@@ -30,15 +31,18 @@ function commonLines(values) {
 }
 // Whether elements run into this side of the box, or only lie along it. Looked at in strips that go inwards from the side: what
 // comes first in a strip, no more than a joint behind the edge, runs into it if it is deeper there than it is wide along the
-// side. So a sheet that laps past the layers below it does not hide them, and a capping over the head of a parapet lies along
-function runsInto(shapes, [axis, end], box) {
+// side. So a sheet that laps past the layers below it does not hide them, and a capping over the head of a parapet lies along.
+// A stud or joist right at the side lies along it too, but where a shape that runs in passes behind it, the element goes on.
+// Returns { runs, studs: [{ from, to, shape }] }: whether they do, and the strips with such a stud, each with the shape behind it
+function readSide(shapes, [axis, end], box) {
   const [along, across] = axis === 'p' ? [0, 1] : [1, 0],
     edge = box[axis][end],
     isAtEdge = point => sameLine(point[along], edge);
-  if (shapes.some(({ points, part }) => (part.frame || part.cat === 'Pane') && points.some((a, n) => isAtEdge(a) && isAtEdge(points[(n + 1) % points.length])))) return true; // prettier-ignore
-  const lines = [...new Set(shapes.flatMap(({ points }) => points.map(point => point[across])))].sort((a, b) => a - b),
+  const hasFrame = shapes.some(({ points, part }) => (part.frame || part.cat === 'Pane') && points.some((a, n) => isAtEdge(a) && isAtEdge(points[(n + 1) % points.length]))), // prettier-ignore
+    lines = [...new Set(shapes.flatMap(({ points }) => points.map(point => point[across])))].sort((a, b) => a - b),
     strips = lines.slice(1).flatMap((to, n) => {
-      const middle = (lines[n] + to) / 2;
+      const middle = (lines[n] + to) / 2,
+        reaches = [];
       let first = null;
       shapes.forEach(({ points }, shape) => {
         const [gap, back] = points
@@ -47,15 +51,28 @@ function runsInto(shapes, [axis, end], box) {
             return a[across] > middle !== b[across] > middle ? Math.abs((a[along] + b[along]) / 2 - edge) : [];
           })
           .sort((a, b) => a - b);
+        if (back !== undefined) reaches.push({ shape, back });
         // the later shape covers the earlier one
         if (gap <= JOINT && (!first || gap <= first.gap))
-          first = { shape, gap, depth: back - gap, width: to - lines[n] };
+          first = { shape, gap, depth: back - gap, width: to - lines[n], from: lines[n], to, reaches };
       });
       return first ?? [];
     }),
     widthOf = list => sum(list.map(({ width }) => width)),
-    running = strips.filter(({ shape, depth }) => depth > 1.001 * widthOf(strips.filter(s => s.shape === shape)));
-  return 2 * widthOf(running) > widthOf(strips) && (new Set(running.map(s => s.shape)).size > 1 || widthOf(running) >= LEAST_CUT); // prettier-ignore
+    widthAtSide = shape => widthOf(strips.filter(s => s.shape === shape)),
+    running = strips.filter(({ shape, depth }) => depth > 1.001 * widthAtSide(shape)),
+    layers = new Set(running.map(s => s.shape)),
+    studs = strips.flatMap(strip => {
+      if (running.includes(strip)) return [];
+      const { shape, gap, depth, from, to, reaches } = strip,
+        behind = reaches.findLast(r => layers.has(r.shape) && r.back - gap - depth > 1.001 * widthAtSide(shape));
+      return behind ? { from, to, shape: behind.shape } : [];
+    }),
+    goingOn = widthOf(running) + sum(studs.map(({ from, to }) => to - from));
+  return {
+    runs: hasFrame || (2 * goingOn > widthOf(strips) && (layers.size > 1 || goingOn >= LEAST_CUT)),
+    studs,
+  };
 }
 
 // What the drawing says before anything is calculated: its cells, its cuts and the air in it
@@ -68,12 +85,25 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
     })),
     corners = shapes.flatMap(s => s.points),
     box = Object.fromEntries(['p', 'q'].map((axis, a) => [axis, [Math.min(...corners.map(c => c[a])), Math.max(...corners.map(c => c[a]))]])), // prettier-ignore
-    cuts = Object.fromEntries(Object.entries(DETAIL_SIDES).map(([side, at]) => [side, given[side] ?? runsInto(shapes, at, box)])), // prettier-ignore
+    sides = Object.fromEntries(Object.entries(DETAIL_SIDES).map(([side, at]) => [side, readSide(shapes, at, box)])),
+    cuts = Object.fromEntries(Object.keys(sides).map(side => [side, given[side] ?? sides[side].runs])),
     window = { p: [...box.p], q: [...box.q] };
   for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES))
     if (!cuts[side]) window[axis][end] += end ? AIR_BEYOND : -AIR_BEYOND;
   const rects = shapes.flatMap(({ points, part }) => rectsOf(points, part)),
-    [ps, qs] = ['p', 'q'].map(axis => linesWithin(window, axis, rects)),
+    joints = {};
+  // what goes on beyond a cut is the layer, not the stud that happens to stand there
+  for (const [side, [axis, end]] of Object.entries(DETAIL_SIDES)) {
+    const studs = cuts[side] ? sides[side].studs : [],
+      edge = box[axis][end];
+    joints[side] = JOINT + (studs.length ? PAST_STUD : 0);
+    if (!studs.length) continue;
+    window[axis][end] += end ? PAST_STUD : -PAST_STUD;
+    const beyond = [edge, window[axis][end]].sort((a, b) => a - b);
+    for (const { from, to, shape } of studs)
+      rects.push({ [axis]: beyond, [axis === 'p' ? 'q' : 'p']: [from, to], part: shapes[shape].part });
+  }
+  const [ps, qs] = ['p', 'q'].map(axis => linesWithin(window, axis, rects)),
     [nP, nQ] = [ps.length - 1, qs.length - 1],
     EMPTY = {},
     { parts, content } = paintCells(ps, qs, [{ p: window.p, q: window.q, part: EMPTY }, ...rects]),
@@ -92,7 +122,7 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] 
     const axis = DETAIL_SIDES[side][0] === 'p' ? 0 : 1;
     for (const lane of lanes[side]) {
       const first = lane.findIndex(cell => cells[cell] !== EMPTY);
-      if (first > 0 && sum(lane.slice(0, first).map(cell => sizeOf(cell)[axis])) <= JOINT)
+      if (first > 0 && sum(lane.slice(0, first).map(cell => sizeOf(cell)[axis])) <= joints[side] + 1e-9)
         lane.slice(0, first).forEach(cell => (cells[cell] = cells[lane[first]]));
     }
   }

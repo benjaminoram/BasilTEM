@@ -25,6 +25,7 @@ function placeName(position, design) {
   if (right == null) return `at the inner face of the ${name(left)}`;
   if (isAir(left)) return `on the outer face of the ${name(right)}`;
   if (isAir(right)) return `on the inner face of the ${name(left)}`;
+  if (name(left) === name(right)) return `inside the ${name(left)}`;
   return `between the ${name(left)} and the ${name(right)}`;
 }
 const placeTitle = (position, design) => capitalise(placeName(position, design));

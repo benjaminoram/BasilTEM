@@ -1,11 +1,12 @@
 // ---------- studs and joists in the plain parts beside a detail ----------
 // A section between two studs does not show them, so the user says in the panel which insulation or still air they cross. They are kept in
 // detail.studs, for each kind of element ('wall', 'roof', 'floor'):
-//   { layer, material, width, spacing, thickness, share, depth }
+//   { layer, material, width, spacing, thickness, share, depth, cold }
 //   layer                         keys of the layers that they cross, from outside to the room, see studKeys(). They touch
 //   material ... share            as stud and frameShare of a design
 //   depth                         mm from the room side of these layers, or null for all of them. Joists are often lower than
 //                                 the insulation of a loft
+//   cold                          mm from the cold side of these layers to the studs, or null for as far as the depth leaves
 // Heat: spread evenly through these layers, as in the junctions, so that the plain part gets the U-value with its studs.
 // Moisture: simulated in a section across one of them.
 const STUD_SETTINGS = {
@@ -16,14 +17,13 @@ const STUD_SETTINGS = {
   share: 'frameShare',
 };
 const USUAL_SHARE = { wall: 0.15, roof: 0.1, floor: 0.1 };
-const LEAST_DEPTH = 10, // mm
-  LOFT_JOISTS = 100, // mm
+const LOFT_JOISTS = 100, // mm
   MAX_LAYER_KEYS = 500,
   DEEP_INSULATION = 150; // mm in a loft, from which it usually covers the joists
 
 function usualStudsFor(kind, layer, material = 'timber') {
   const { width, spacing } = STUD_MATERIALS[material][kind === 'wall' ? 'wall' : 'other'];
-  return { layer, material, width, spacing, thickness: 1.6, share: USUAL_SHARE[kind], depth: null };
+  return { layer, material, width, spacing, thickness: 1.6, share: USUAL_SHARE[kind], depth: null, cold: null };
 }
 function cleanStuds(data) {
   const clean = {};
@@ -34,6 +34,7 @@ function cleanStuds(data) {
       usual = usualStudsFor(kind, own.layer.slice(0, MAX_LAYER_KEYS), material);
     for (const [key, path] of Object.entries(STUD_SETTINGS)) usual[key] = cleanSetting(path, own[key], usual[key]);
     if (own.depth != null) usual.depth = toNumber(own.depth, null, LEAST_DEPTH, LAYER_LIMITS.d[1]);
+    if (own.cold != null) usual.cold = toNumber(own.cold, null, 0, LAYER_LIMITS.d[1]);
     clean[kind] = usual;
   }
   return clean;
@@ -52,23 +53,19 @@ function studChoices(layers) {
   return choices.sort((a, b) => a.to - a.from - (b.to - b.from));
 }
 const chosenLayers = (layers, { layer }) => studChoices(layers).find(({ key }) => key === layer);
-// How deep the studs stand in each layer, in mm: from the room side
-function crossedDepths(layers, studs) {
-  const chosen = chosenLayers(layers, studs),
-    depths = layers.map(() => 0);
-  if (!chosen) return depths;
-  let left = studs.depth ?? Infinity;
-  for (let n = chosen.to; n >= chosen.from && left > 0; n--) {
-    depths[n] = Math.min(left, layers[n].d);
-    left -= depths[n];
-  }
-  return depths;
+const depthOfLayers = layers => layers.reduce((total, { d }) => total + d, 0);
+// Where studs of { cold, depth } sit in layers of that whole depth
+function placeOfStuds(whole, studs) {
+  const room = studs.cold === null ? 0 : Math.min(studs.cold, whole - Math.min(LEAST_DEPTH, whole)),
+    depth = Math.min(studs.depth ?? Infinity, whole - room);
+  return { whole, cold: studs.cold === null ? whole - depth : room, depth };
 }
-const LEAST_REST = 1; // mm of a layer above the studs
-function splitByStuds(layer, crossed) {
-  const above = Math.round((layer.d - crossed) * 10) / 10;
-  if (!(crossed > 0)) return [layer];
-  return above < LEAST_REST ? [{ ...layer, bridged: 1 }] : [{ ...layer, d: above }, { ...layer, d: Math.round(crossed * 10) / 10, bridged: 1 }]; // prettier-ignore
+// The part of each layer that is on the cold side of the studs, between them and on their room side, in mm
+function partsAcrossStuds(layers, studs) {
+  const chosen = chosenLayers(layers, studs),
+    crossed = chosen ? layers.slice(chosen.from, chosen.to + 1) : [],
+    parts = layersAcrossStuds(crossed, placeOfStuds(depthOfLayers(crossed), studs));
+  return layers.map(({ d }, n) => parts[n - chosen?.from] ?? { above: d, crossed: 0, below: 0 });
 }
 function setStuds(design, { material, width, spacing, thickness, share }) {
   design.stud = { material, width, spacing, thickness };
@@ -119,7 +116,7 @@ function heatWithStuds(shapes) {
 function partOfStuds(kind, layer) {
   for (const part of plainParts()) {
     const chosen = part.kind === kind && chosenLayers(part.drawn, { layer });
-    if (chosen) return { part, whole: part.drawn.slice(chosen.from, chosen.to + 1).reduce((total, { d }) => total + d, 0) }; // prettier-ignore
+    if (chosen) return { part, whole: depthOfLayers(part.drawn.slice(chosen.from, chosen.to + 1)) }; // prettier-ignore
   }
   return null;
 }
@@ -129,15 +126,18 @@ function chooseStuds(detail, kind, layer) {
   const found = partOfStuds(kind, layer),
     usual = usualStudsFor(kind, layer);
   if (found?.part.element === 'loft' && found.whole >= DEEP_INSULATION) usual.depth = LOFT_JOISTS;
-  detail.studs[kind] = { ...usual, ...detail.studs[kind], layer, depth: usual.depth };
+  detail.studs[kind] = { ...usual, ...detail.studs[kind], layer, depth: usual.depth, cold: null };
 }
 function changeStuds(detail, kind, key, value) {
   const studs = detail.studs[kind],
     whole = partOfStuds(kind, studs.layer)?.whole ?? Infinity;
-  if (key === 'material') Object.assign(studs, usualStudsFor(kind, studs.layer, value), { depth: studs.depth });
+  if (key === 'material')
+    Object.assign(studs, usualStudsFor(kind, studs.layer, value), { depth: studs.depth, cold: studs.cold }); // prettier-ignore
+  else if (key === 'cold') studs.cold = value === '' ? null : toNumber(value, studs.cold, 0, LAYER_LIMITS.d[1]);
   else if (key === 'depth') {
     const depth = toNumber(value, null, LEAST_DEPTH, LAYER_LIMITS.d[1]);
     studs.depth = depth === null || depth > whole - 1 ? null : depth;
+    if (studs.cold !== null && depth !== null) studs.cold = Math.min(studs.cold, Math.max(0, whole - depth)); // moves out to make room
   } else
     studs[key] = cleanSetting(STUD_SETTINGS[key], key === 'share' && value !== '' ? value / 100 : value, studs[key]);
 }

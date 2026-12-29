@@ -52,13 +52,17 @@ function partList(part, n) {
     studs = panel.detail.studs[kind],
     U = panel.result?.flanks?.find(({ side }) => side === sides[0])?.U,
     rows = [],
-    crossedRows = [];
+    crossedRows = [],
+    crossedParts = [];
   drawn.forEach((layer, i) => {
     const { key, name, d, like, crossed, id } = layers[i],
       sheet = MATERIALS[membranes[key]]?.name;
     if (key && (sheet || isAdding)) rows.push(line => `<button class="sheet" style="grid-row:${line}" data-action="panelJoint" data-value="${escapeHtml(JSON.stringify([key, layers[i - 1].name, name]))}">${sheet ? `<b>${escapeHtml(sheet)}</b><small>Membrane</small>` : '<b>Add it here</b>'}</button>`); // prettier-ignore
     const size = `${formatNumber(d, d % 1 ? 1 : 0)} mm`;
-    if (crossed) crossedRows.push(rows.length + 1);
+    if (crossed) {
+      crossedRows.push(rows.length + 1);
+      crossedParts.push({ ...crossed, d });
+    }
     if (id === 'air')
       rows.push(line =>
         layerButton({
@@ -78,8 +82,11 @@ function partList(part, n) {
       rows.push(line => layerButton({ line, size, swatch: swatchOf(layer), name, more: `${typeAndCount(types, name, ids.length)}${like ? `. Moisture as ${like}` : ''}`, action: 'panelPick', value: pickValue(own[0]?.typeName ?? null, ids), isPicked: isPickedInDrawing(ids) })); // prettier-ignore
     }
   });
+  // it starts and ends within a layer where the studs do
+  const share = (part, side) => `calc(var(--row) * ${((part?.[side] ?? 0) / (part?.d || 1)).toFixed(2)})`,
+    margins = `margin:${share(crossedParts[0], 'above')} 0 ${share(crossedParts.at(-1), 'below')}`;
   const bracket = crossedRows.length
-    ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1}" data-action="panelStuds" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
+    ? `<button class="bracket" style="grid-row:${crossedRows[0]}/${crossedRows.at(-1) + 1};${margins}" data-action="panelStuds" aria-label="${STUD_TITLES[kind]}: ${studs.width} mm wide at ${studs.spacing} mm"><b>${STUD_NAMES[kind]}</b><span>${formatNumber(studs.width)} mm</span><span>at ${formatNumber(studs.spacing)}</span></button>` // prettier-ignore
     : '';
   return `<div class="partlist"><div class="partname"><h3>${partName(part)}${sidesText(sides)}</h3>${U ? `<span>U ${formatNumber(U, 2)} W/m²K</span>` : ''}</div>
     ${kind === 'roof' ? field(`panel-roof-${n}`, 'Above it', `<select id="panel-roof-${n}" data-panel="roof">${optionTags([['', `${PART_NAMES[element]}${roof ? '' : ' (from the layers)'}`], ...ROOF_KINDS.map(key => [key, PART_NAMES[key]])].slice(roof ? 1 : 0), roof ?? '')}</select>`) : ''}
@@ -87,6 +94,7 @@ function partList(part, n) {
     <p class="end">Outside${element === 'loft' ? '. Concrete tiles, a breather membrane and a ventilated loft are added' : needsSheet ? '. An EPDM sheet is added, because no waterproof layer is drawn' : ''}</p>
     <div class="layers${bracket ? ' framed' : ''}">${rows.map((row, i) => row(i + 1)).join('')}${bracket}</div>
     <div class="actions"><span class="end">Room</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { link: true })}</div>
+    ${bracket ? `<button class="studs-at" data-action="panelStuds">${panelStudPicture(part)}</button>` : ''}
     <a class="open" data-part="${n}" target="basilwet" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilWET</a>
   </div>`; // prettier-ignore
 }

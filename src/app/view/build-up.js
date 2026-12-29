@@ -105,6 +105,7 @@ function buildUpPage() {
     <section>
       ${heading(heatLossTitle(design))}
       <div class="form">
+        ${studPosition(design)}
         ${studFields(fields)}
         ${bridges.join('')}
         ${design.element === 'wall' ? bracketWallsButton() : ''}

@@ -27,15 +27,33 @@ function studsOfKind(kind, parts) {
 }
 function studSizes(kind, studs) {
   const isSteel = !!STUD_MATERIALS[studs.material].steel,
-    { whole } = partOfStuds(kind, studs.layer),
+    { part, whole } = partOfStuds(kind, studs.layer),
+    place = placeOfStuds(whole, studs),
     number = (key, label, unit, value) =>
       field(`panel-stud-${kind}-${key}`, label, withUnit(`<input type="number" inputmode="decimal" step="any" id="panel-stud-${kind}-${key}" data-panel="stud" data-type="${kind}|${key}" value="${formatNumber(value, value % 1 ? 1 : 0).replace(/,/g, '')}">`, unit)), // prettier-ignore
     material = field(`panel-stud-${kind}-material`, 'Material', `<select id="panel-stud-${kind}-material" data-panel="stud" data-type="${kind}|material">${optionTags(Object.entries(STUD_MATERIALS).map(([id, { name }]) => [id, name]), studs.material)}</select>`); // prettier-ignore
-  return `<div class="sizes">${material}
+  return `<div class="studs-at">${panelStudPicture(part)}</div><div class="sizes">${material}
+    ${number('cold', 'From the cold side', 'mm', tenths(place.cold))}${number('depth', kind === 'wall' ? 'Depth' : 'Depth of the joists', 'mm', tenths(place.depth))}
     ${number('width', 'Width', 'mm', studs.width)}${number('spacing', 'Centre to centre', 'mm', studs.spacing)}
-    ${number('depth', kind === 'wall' ? 'Depth' : 'Depth of the joists', 'mm', Math.round(Math.min(studs.depth ?? whole, whole) * 10) / 10)}
     ${isSteel ? number('thickness', 'Steel thickness', 'mm', studs.thickness) : number('share', 'Timber share', '%', studs.share * 100)}</div>
     ${isSteel ? '' : '<p class="note">The timber share is for heat loss. It counts plates and noggins too.</p>'}`; // prettier-ignore
+}
+// Where the studs of a plain part sit in it
+function panelStudPicture({ kind, drawn }) {
+  const studs = panel.detail.studs[kind],
+    chosen = studs && chosenLayers(drawn, studs);
+  if (!chosen) return '';
+  return studPicture({
+    layers: drawn.map(layer => ({
+      d: layer.d,
+      colour: layer.ventilated || layer.cat === 'Air' ? 'transparent' : partColour(layer),
+    })),
+    from: depthOfLayers(drawn.slice(0, chosen.from)),
+    place: placeOfStuds(depthOfLayers(drawn.slice(chosen.from, chosen.to + 1)), studs),
+    width: studs.width,
+    isSteel: !!STUD_MATERIALS[studs.material].steel,
+    name: STUD_NAMES[kind].slice(0, -1).toLowerCase(),
+  });
 }
 // For the facts about a result
 const spreadFacts = () =>

@@ -50,7 +50,7 @@ function designOfElement({ kind, layers: drawn }, detail) {
     put = [],
     origins = [], // number of the drawn layer that each of put comes from
     studs = detail.studs[kind],
-    crossed = studs ? crossedDepths(drawn, studs) : [];
+    crossed = studs ? partsAcrossStuds(drawn, studs) : [];
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
@@ -69,9 +69,9 @@ function designOfElement({ kind, layers: drawn }, detail) {
       if (like.name !== name) shown.like = like.name;
     }
     if (membrane) put.push({ id: membrane, d: 0 });
-    put.push(...splitByStuds(layer, crossed[n]));
+    put.push(...(studs ? splitByStuds(layer, crossed[n]) : [layer]));
     while (origins.length < put.length) origins.push(n);
-    layers.push({ ...shown, id: layer.id, crossed: crossed[n] > 0 });
+    layers.push({ ...shown, id: layer.id, crossed: crossed[n]?.crossed >= LEAST_REST ? crossed[n] : null });
   });
   const outermost = material(put[0].id, design),
     element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,

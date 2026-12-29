@@ -36,6 +36,7 @@ document.addEventListener('change', ({ target }) => {
   else if (target.dataset.junction) changeJunction(target.dataset.junction, target.value);
   else if (target.dataset.option) setOptionThickness(+target.dataset.option, target.value);
   else if (target.id === 'set-name') renameSet(target.value);
+  else if (target.dataset.studs) commit(design => placeStuds(design, target.dataset.studs, target.value));
   else if (setting) commit(design => changeSetting(design, setting, target.value));
   else if (layer) {
     const value = target.type === 'checkbox' ? target.checked : target.value;

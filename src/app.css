@@ -2377,6 +2377,20 @@ button.entry-name[aria-current] {
   border-radius: 0 8px 8px 0;
   background: none;
 }
+figure.studs-at {
+  grid-column: 1 / -1;
+  max-width: 460px;
+  margin: 0;
+}
+#panel .studs-at {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
 #panel .actions {
   display: flex;
   align-items: center;

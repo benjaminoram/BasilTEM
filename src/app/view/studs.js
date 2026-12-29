@@ -9,6 +9,72 @@ const STUD_FIELDS = design => [
 const studFields = ({ design, setting }) =>
   hasStuds(design) ? STUD_FIELDS(design).map(path => setting(path)).join('') : ''; // prettier-ignore
 
+// ---------- where the studs sit ----------
+const POSITION = { width: 320, wall: 64, margin: 52 }; // px
+// One stud in the whole build-up, seen from above or from its end, with its distances. Outside is on the left.
+// layers: [{ d, colour }] in mm, from outside. from: mm from their outer face to the layers that the stud stands in
+function studPicture({ layers: all, from: start, place: { whole, cold, depth }, width, isSteel, name }) {
+  // layers that are thicker than those of the studs are drawn no thicker, so that the distances can be read
+  const layers = [];
+  let depthNow = 0,
+    from = 0;
+  for (const { d, colour } of all) {
+    const isBeside = depthNow + d <= start + 0.1 || depthNow >= start + whole - 0.1,
+      drawn = isBeside ? Math.min(d, Math.max(whole, 60)) : d;
+    if (depthNow + d <= start + 0.1) from += drawn;
+    layers.push({ d: drawn, colour });
+    depthNow += d;
+  }
+  const { width: W, wall: H, margin } = POSITION,
+    total = layers.reduce((sum, { d }) => sum + d, 0),
+    scale = (W - 2 * margin) / total,
+    x = mm => margin + mm * scale,
+    half = Math.min(H / 2 - 4, Math.max(3, (width * scale) / 2)),
+    [a, b, middle] = [x(from + cold), x(from + cold + depth), H / 2],
+    steps = [
+      [cold, from + cold / 2],
+      [depth, from + cold + depth / 2],
+      [whole - cold - depth, from + (whole + cold + depth) / 2],
+    ].filter(([mm]) => mm >= LEAST_REST),
+    text = `${capitalise(name)}s ${formatNumber(depth)} mm deep, ${formatNumber(cold)} mm from the cold side`;
+  let at = 0;
+  const bands = layers.map(({ d, colour }) => {
+    const band = `<rect x="${x(at)}" y="0" width="${d * scale}" height="${H}" style="fill:${colour}" stroke="var(--ink)" stroke-opacity=".45"/>`;
+    at += d;
+    return band;
+  });
+  const shape = isSteel
+      ? `<path d="M${a + 1.5} ${middle + half}V${middle - half}H${b - 1.5}V${middle + half}" fill="none" style="stroke:${STEEL_COLOUR}" stroke-width="3"/>`
+      : `<rect x="${a}" y="${middle - half}" width="${b - a}" height="${half * 2}" style="fill:${TIMBER_COLOUR}" stroke="#4a2f10" stroke-width="1.5"/><path d="M${a} ${middle - half}L${b} ${middle + half}M${a} ${middle + half}L${b} ${middle - half}" stroke="#4a2f10" stroke-opacity=".5"/>`,
+    ends = [0, cold, cold + depth, whole].map(mm => x(from + mm)),
+    ticks = `<path d="${[...new Set(ends)].map(end => `M${end} ${H + 5}v8`).join('')}M${ends[0]} ${H + 9}H${ends[3]}" stroke="var(--mut)" fill="none"/>`;
+  // short distances stand beside each other
+  const labels = steps.map(([mm, middleOf]) => ({ text: formatNumber(mm), x: x(middleOf) }));
+  for (let n = 1; n < labels.length; n++) labels[n].x = Math.max(labels[n].x, labels[n - 1].x + 30);
+  return svg(
+    W,
+    H + 32,
+    text,
+    `${bands.join('')}${shape}${ticks}${labels.map(label => svgText(label.x, H + 27, label.text, 'text-anchor="middle"')).join('')}
+    ${svgText(margin - 6, middle + 4, 'Outside', 'class="m" text-anchor="end"')}${svgText(W - margin + 6, middle + 4, 'Room', 'class="m"')}`,
+    'class="stud-picture"',
+  );
+}
+const studPositionInput = (id, value, attributes) =>
+  withUnit(`<input type="number" inputmode="decimal" step="any" min="0" id="${id}" value="${tenths(value)}" ${attributes}>`, 'mm'); // prettier-ignore
+// The picture and its two distances, on the Build-up page
+function studPosition(design) {
+  const place = studPlace(design);
+  if (!place) return '';
+  const drawn = design.layers.map(l => ({ d: l.d, colour: materialColour(material(l.id, design)) })),
+    name = studName(design),
+    from = design.layers.slice(0, place.first).reduce((sum, { d }) => sum + d, 0);
+  return `<figure class="studs-at">${studPicture({ layers: drawn, from, place, width: design.stud.width, isSteel: isSteelFrame(design), name })}
+    <figcaption class="note">Where the ${name}s sit in the build-up, in mm.</figcaption></figure>
+    ${field('stud-cold', 'From the cold side', studPositionInput('stud-cold', place.cold, 'data-studs="cold"'), `From the outer face of the layers that they stand in to the ${name}s.`)}
+    ${field('stud-depth', 'Depth of each one', studPositionInput('stud-depth', place.depth, 'data-studs="depth"'), `Out of ${formatNumber(place.whole)} mm. A layer that they cross only partly is split in the list above.`)}`; // prettier-ignore
+}
+
 // Position of the plain area at the same place as a position beside the stud, if there is one
 function plainCounterpart(position, positions) {
   if (position.kind === 'studSurface') return positions.find(p => p.kind === 'surface');

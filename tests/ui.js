@@ -340,6 +340,15 @@ async function studs(open, device) {
   assert.notEqual(await page.innerText('#film-day-label'), day);
   const U = async () => +(await page.innerText('.form p b'));
   const timber = await U();
+  // studs that start inside the insulation
+  const deep = +(await page.inputValue('#stud-depth'));
+  await type(page, '#stud-cold', '20');
+  await type(page, '#stud-depth', String(deep - 50));
+  assert.equal(await page.inputValue('#stud-cold'), '20');
+  assert.match(await page.getAttribute('.stud-picture', 'aria-label'), /mm deep, 20 mm from the cold side/);
+  await screenshot(page, `studs-position-${device}`, { fullPage: true });
+  await type(page, '#stud-depth', '');
+  assert.deepEqual([await page.inputValue('#stud-cold'), await page.inputValue('#stud-depth')], ['0', String(deep)]);
   await page.selectOption('#stud-material', 'steel');
   assert.equal(await page.inputValue('#stud-width'), '50');
   assert.equal(await page.locator('#frameShare').count(), 0);
@@ -1074,6 +1083,10 @@ const CHECKS = {
     await frame.fill('#panel-stud-wall-spacing', '400');
     await frame.press('#panel-stud-wall-spacing', 'Tab');
     await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.spacing === 400);
+    await frame.fill('#panel-stud-wall-cold', '20');
+    await frame.press('#panel-stud-wall-cold', 'Tab');
+    await page.waitForFunction(() => window.heard.at(-1).detail?.studs.wall.cold === 20);
+    assert.match(await frame.getAttribute('.stud-picture', 'aria-label'), /20 mm from the cold side/);
     assert.equal(await isWide(), 340);
     await tab('heat');
     await frame.click('details[data-kept=more] summary');

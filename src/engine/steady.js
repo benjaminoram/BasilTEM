@@ -1,10 +1,19 @@
 // ---------- steady state: resistances, U-value and the monthly dew-point method ----------
 // Gives every air layer its equivalent conductivity, and finds the innermost ventilated layer (-1 if none).
 function resolveAirLayers(design) {
-  const layers = design.layers.map(L => {
+  const isStill = L => L?.m.air && !(L.airChanges > 0);
+  // Two still layers of the same air that touch are one air space, which studs reach only partly into
+  function airSpace(i) {
+    const same = n => isStill(design.layers[n]) && design.layers[n].m.refl === design.layers[i].m.refl;
+    let total = design.layers[i].d;
+    if (same(i)) for (const step of [-1, 1]) for (let n = i + step; same(n); n += step) total += design.layers[n].d;
+    return total / 1000;
+  }
+  const layers = design.layers.map((L, i) => {
     if (!L.m.air) return { ...L };
     const d = L.d / 1000,
-      still = airLayerR(d, design.flow, L.m.refl),
+      whole = airSpace(i),
+      still = (airLayerR(whole, design.flow, L.m.refl) * d) / whole,
       R = L.airChanges > 0 ? Math.min(still, 0.18) : still;
     return {
       ...L,

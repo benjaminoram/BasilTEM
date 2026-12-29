@@ -156,6 +156,31 @@ const CHECKS = {
       );
     }
   },
+  'studs can start inside a layer and stop before its room side'() {
+    const design = newDesign('w_tf_brick'),
+      { first, last, whole, cold, depth } = app.studPlace(design),
+      { id } = design.layers[first],
+      pieces = () => design.layers.filter(l => l.id === id).map(l => [l.d, !!l.bridged]),
+      plainU = () => HX.steady(engineInput(design)).plainU,
+      before = plainU(),
+      count = design.layers.length;
+    assert.deepEqual([first, cold, depth], [last, 0, whole]);
+    app.placeStuds(design, 'cold', '20');
+    assert.deepEqual(pieces(), [[20, false], [whole - 20, true]]); // prettier-ignore
+    app.placeStuds(design, 'depth', '60');
+    assert.deepEqual(pieces(), [[20, false], [60, true], [whole - 80, false]]); // prettier-ignore
+    assert.ok(Math.abs(plainU() - before) < 1e-9);
+    assert.deepEqual([app.studPlace(design).cold, app.studPlace(design).whole], [20, whole]);
+    const { balanceError, failedSteps, places } = HX.assessStuds(engineInput(design, null, { years: 1 }));
+    assert.ok(balanceError < 0.5 && failedSteps === 0, `balance ${balanceError}%`);
+    assert.ok(places.some(p => p.kind === 'studInside' && design.layers[p.right].id === id));
+    assert.deepEqual(cleanDesign(design).layers, design.layers);
+    // out of reach, and back to the whole layer
+    app.placeStuds(design, 'cold', '9999');
+    assert.deepEqual(pieces(), [[whole - 10, false], [10, true]]); // prettier-ignore
+    app.placeStuds(design, 'depth', '');
+    assert.deepEqual([pieces(), design.layers.length], [[[whole, true]], count]);
+  },
   'studs follow the construction, the element and older files'() {
     const steel = newDesign('w_lsf');
     assert.deepEqual(steel.stud, { material: 'steel', width: 50, thickness: 1.6, spacing: 600 });

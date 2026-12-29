@@ -591,6 +591,25 @@ const CHECKS = {
     // the depth is measured from the room, so low studs may stand in the air alone
     app.changeStuds(panel.detail, 'wall', 'depth', '45');
     assert.deepEqual(app.plainParts()[0].design.layers.filter(l => l.d === 20 || l.d === 25 || l.d === 30).map(l => [l.id, l.d, !!l.bridged]), [['pir_f', 30, false], ['pir_f', 20, true], ['air', 25, true]]); // prettier-ignore
+    // and the distance from the cold side, which leaves a rest of a layer on both sides. Split air keeps its resistance
+    const pieces = () =>
+      app
+        .plainParts()[0]
+        .design.layers.filter(l => ['pir_f', 'air'].includes(l.id) && !l.airChanges)
+        .map(l => [l.id, l.d, !!l.bridged]);
+    app.changeStuds(panel.detail, 'wall', 'cold', '20');
+    assert.deepEqual(pieces(), [['pir_f', 20, false], ['pir_f', 30, true], ['air', 15, true], ['air', 10, false]]); // prettier-ignore
+    const { plainU: split } = HX.steady(app.engineInput(app.plainParts()[0].design));
+    app.changeStuds(panel.detail, 'wall', 'depth', '');
+    assert.deepEqual(pieces(), [['pir_f', 20, false], ['pir_f', 30, true], ['air', 25, true]]); // prettier-ignore
+    near(split, HX.steady(app.engineInput(app.plainParts()[0].design)).plainU, 1e-9, 'U with split air');
+    // studs that no longer fit move out, and 0 is flush with the cold side
+    app.changeStuds(panel.detail, 'wall', 'depth', '65');
+    assert.equal(panel.detail.studs.wall.cold, 10);
+    app.changeStuds(panel.detail, 'wall', 'depth', '30');
+    app.changeStuds(panel.detail, 'wall', 'cold', '0');
+    assert.deepEqual(pieces(), [['pir_f', 30, true], ['pir_f', 20, false], ['air', 25, false]]); // prettier-ignore
+    assert.deepEqual(app.cleanDetail(panel.detail).studs, panel.detail.studs);
 
     // a wall that a floor cuts in two counts once, and all its pieces and gaps get the studs
     const part = (type, a, b, c, d) => ({ kind: 'rect', type, start: [a, b], end: [c, d] }),

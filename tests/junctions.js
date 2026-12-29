@@ -464,6 +464,20 @@ const CHECKS = {
     own.objects.push({ kind: 'poly', closed: 1, type: 'Slab, λ 2', points: [0, 0, 100, 50, 0, 80] });
     app.readForPanel(own);
     assert.match(panel.message.text, /sloping/);
+    // a parapet whose felt laps 10 mm past the roof below it and covers the head: the roof goes on, the parapet does not
+    const rect = (name, x1, y1, x2, y2) => ({ name, k: 1, cat: 'Boards', points: [x1, y1, x2, y1, x2, y2, x1, y2] }),
+      parapet = HX.detailLayout({
+        shapes: [
+          rect('Wall', 0, 0, 200, 900),
+          rect('Deck', 200, 400, 1500, 600),
+          rect('Insulation', 200, 600, 1500, 750),
+          rect('Felt', 200, 750, 1510, 760),
+          { ...rect('Capping'), points: [0, 900, 200, 900, 200, 760, 210, 760, 210, 910, 0, 910] },
+        ],
+        airs: [{ at: [800, 200], kind: 'room' }],
+      });
+    assert.deepEqual(parapet.cuts, { right: true, left: false, bottom: true, top: false });
+    assert.deepEqual(parapet.elements.map(e => [e.kind, e.layers.map(l => l.name)]), [['roof', ['Felt', 'Insulation', 'Deck']], ['wall', ['Wall']]]); // prettier-ignore
   },
   'the moisture check reads the build-up beside a detail'() {
     const { panel } = app,

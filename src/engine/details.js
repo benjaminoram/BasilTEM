@@ -28,28 +28,34 @@ function commonLines(values) {
   }
   return v => lineOf.get(v);
 }
-// Whether a layer runs into this side of the box, or only lies along it
+// Whether elements run into this side of the box, or only lie along it. Looked at in strips that go inwards from the side: what
+// comes first in a strip, no more than a joint behind the edge, runs into it if it is deeper there than it is wide along the
+// side. So a sheet that laps past the layers below it does not hide them, and a capping over the head of a parapet lies along
 function runsInto(shapes, [axis, end], box) {
   const [along, across] = axis === 'p' ? [0, 1] : [1, 0],
-    edge = box[axis][end];
-  let running = 0,
-    lying = 0,
-    count = 0;
-  for (const { points, part } of shapes) {
-    const touching = points.reduce((total, a, n) => {
-        const b = points[(n + 1) % points.length];
-        return sameLine(a[along], edge) && sameLine(b[along], edge) ? total + Math.abs(b[across] - a[across]) : total;
-      }, 0),
-      values = points.map(point => point[along]),
-      reach = Math.max(...values) - Math.min(...values);
-    if (!touching) continue;
-    if (part.frame || part.cat === 'Pane') return true;
-    if (reach > touching * 1.001) {
-      running += touching;
-      count++;
-    } else lying += touching;
-  }
-  return running > lying && (count > 1 || running >= LEAST_CUT);
+    edge = box[axis][end],
+    isAtEdge = point => sameLine(point[along], edge);
+  if (shapes.some(({ points, part }) => (part.frame || part.cat === 'Pane') && points.some((a, n) => isAtEdge(a) && isAtEdge(points[(n + 1) % points.length])))) return true; // prettier-ignore
+  const lines = [...new Set(shapes.flatMap(({ points }) => points.map(point => point[across])))].sort((a, b) => a - b),
+    strips = lines.slice(1).flatMap((to, n) => {
+      const middle = (lines[n] + to) / 2;
+      let first = null;
+      shapes.forEach(({ points }, shape) => {
+        const [gap, back] = points
+          .flatMap((a, m) => {
+            const b = points[(m + 1) % points.length];
+            return a[across] > middle !== b[across] > middle ? Math.abs((a[along] + b[along]) / 2 - edge) : [];
+          })
+          .sort((a, b) => a - b);
+        // the later shape covers the earlier one
+        if (gap <= JOINT && (!first || gap <= first.gap))
+          first = { shape, gap, depth: back - gap, width: to - lines[n] };
+      });
+      return first ?? [];
+    }),
+    widthOf = list => sum(list.map(({ width }) => width)),
+    running = strips.filter(({ shape, depth }) => depth > 1.001 * widthOf(strips.filter(s => s.shape === shape)));
+  return 2 * widthOf(running) > widthOf(strips) && (new Set(running.map(s => s.shape)).size > 1 || widthOf(running) >= LEAST_CUT); // prettier-ignore
 }
 
 // What the drawing says before anything is calculated: its cells, its cuts and the air in it

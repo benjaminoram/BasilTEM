@@ -90,10 +90,10 @@ function heatWithStuds(shapes) {
   const changed = new Map(),
     stillAir = new Map();
   for (const { part, layers } of partsWithStuds()) {
-    const axis = ['left', 'right'].includes(part.sides[0]) ? 1 : 0,
+    const depthIn = ([x, y]) => x * part.out[0] + y * part.out[1],
       extentOf = values => [Math.min(...values), Math.max(...values)],
-      ofShape = ({ points }) => extentOf(pairs(points).map(point => point[axis])),
-      ofRegion = ({ rectangles }) => extentOf(rectangles.flatMap(r => [r[axis], r[axis + 2]])),
+      ofShape = ({ points }) => extentOf(pairs(points).map(depthIn)),
+      ofRegion = ({ rectangles, triangles }) => extentOf((rectangles ?? triangles).flatMap(pairs).map(depthIn)),
       isInLine = (own, spans) => spans.some(span => span.every((v, i) => Math.abs(v - own[i]) < 1)),
       { regions } = panel.layout;
     for (const { layer, k } of layers) {

@@ -10,7 +10,8 @@ const DRAWING_FORMAT = 'basil-drawing',
   MAX_SHAPES = 400,
   MAX_SHAPE_NUMBERS = 2000,
   MAX_DRAWN = 100000, // mm from the room corner
-  LEVEL = 0.1; // mm by which an edge may be out of level
+  LEVEL = 0.1, // mm by which an edge may be out of level
+  CIRCLE_EDGES = 64;
 // Library materials that the drawing offers as types besides its own
 const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel', 'steel_s']; // prettier-ignore
 
@@ -102,7 +103,14 @@ const pairs = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [n
 // ---------- from basilcad ----------
 const isPair = p => Array.isArray(p) && p.length >= 2 && p.slice(0, 2).every(v => Number.isFinite(v) && Math.abs(v) <= MAX_DRAWN); // prettier-ignore
 // Corners of a closed object, or null for one that is no area
-function cornersOf({ kind, start, end, points, closed }) {
+function cornersOf({ kind, start, end, points, closed, centre, radius }) {
+  if (kind === 'circle') {
+    if (!isPair(centre) || !(radius > 0 && radius <= MAX_DRAWN)) return null;
+    // as wide as the circle on average, so that it holds the same area
+    const turn = (2 * Math.PI) / CIRCLE_EDGES,
+      own = radius * Math.sqrt(turn / Math.sin(turn));
+    return Array.from({ length: CIRCLE_EDGES }, (_, n) => [centre[0] + own * Math.cos(n * turn), centre[1] + own * Math.sin(n * turn)]); // prettier-ignore
+  }
   if (kind === 'rect') {
     if (!isPair(start) || !isPair(end)) return null;
     const [[a, b], [c, d]] = [start, end];
@@ -114,6 +122,16 @@ function cornersOf({ kind, start, end, points, closed }) {
   if (list.length < 3 || !list.every(isPair)) return null;
   const meets = Math.abs(first[0] - last[0]) < LEVEL && Math.abs(first[1] - last[1]) < LEVEL;
   return closed || meets ? list.map(([x, y]) => [x, y]) : null;
+}
+// Whether an outline has a curve: three edges in a row that turn a little each time
+const CURVE_TURN = 0.4; // radians
+function isCurved(corners) {
+  const turns = corners.map(([x, y], n) => {
+    const [a, b] = [corners.at(n - 1), corners[(n + 1) % corners.length]],
+      turn = Math.atan2(b[1] - y, b[0] - x) - Math.atan2(y - a[1], x - a[0]);
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+  });
+  return turns.some((_, n) => [0, 1, 2].every(k => { const turn = turns[(n + k) % turns.length]; return turn > 1e-4 && turn < CURVE_TURN; })); // prettier-ignore
 }
 // Points of a line or an open polyline, or null
 function openLineOf({ kind, start, end, points }) {
@@ -165,8 +183,8 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 });
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
-// Everything in a file of basilcad that could be a material: { shapes: [{ id, typeName, material, points }], sloping: [{ typeName,
-// material }], lines: [{ id, typeName, points: [[x, y]] }] open ones with a type, walls }. Throws a message for the user if it is no drawing
+// Everything in a file of basilcad that could be a material: { shapes: [{ id, typeName, material, points }], sloping: [{ id, typeName,
+// material, points, isCurved }] those with an edge that is neither level nor upright, lines: [{ id, typeName, points: [[x, y]] }] open ones with a type, walls }. Throws a message for the user if it is no drawing
 function readShapes(data) {
   if (data?.format !== DRAWING_FORMAT || !Array.isArray(data.objects))
     throw new Error('This is not a drawing saved by basilcad. In basilcad choose File ▸ Save, or Save a copy (.json).');
@@ -183,28 +201,25 @@ function readShapes(data) {
     if (object.wall && object.kind === 'line') walls++;
     const type = types.get(object.typeId ?? object.type) ?? [...types.values()].find(t => t.name === object.type),
       typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
-    if (object.kind === 'circle') sloping.push({ typeName, material: materialOfType(typeName, type) });
     const corners = cornersOf(object);
     if (!corners) {
       const points = object.wall ? null : openLineOf(object);
       if (points && typeName) lines.push({ id: object.id, typeName, points });
       continue;
     }
-    const squared = squaredOf(corners);
-    if (!squared) {
-      sloping.push({ typeName, material: materialOfType(typeName, type) });
-      continue;
-    }
-    const points = squared.flat();
+    const squared = squaredOf(corners),
+      points = (squared ?? corners).flat();
     if (points.length > MAX_SHAPE_NUMBERS) throw new Error('A shape in the drawing has too many corners.');
-    shapes.push({ id: object.id, typeName, material: materialOfType(typeName, type), points });
+    const shape = { id: object.id, typeName, material: materialOfType(typeName, type), points };
+    if (squared) shapes.push(shape);
+    else sloping.push({ ...shape, isCurved: isCurved(corners) });
   }
   return { shapes, sloping, lines, walls };
 }
 function refuseSloping(sloping) {
   if (!sloping.length) return;
   const names = [...new Set(sloping.map(s => s.typeName).filter(Boolean))].slice(0, 3).join(', ');
-  throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${names && ` (${names})`}. Only level and upright edges can be calculated for now.`); // prettier-ignore
+  throw new Error(`${sloping.length === 1 ? 'One shape has' : sloping.length + ' shapes have'} sloping or curved edges${names && ` (${names})`}. A junction from BasilTEM can only have level and upright edges.`); // prettier-ignore
 }
 function refuseTooMany(shapes) {
   if (shapes.length > MAX_SHAPES) throw new Error(`The drawing has ${shapes.length} shapes. At most ${MAX_SHAPES} can be calculated.`); // prettier-ignore

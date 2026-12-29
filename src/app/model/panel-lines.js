@@ -21,7 +21,30 @@ function membraneOfWords(name) {
   return known?.id ?? MEMBRANE_PHRASES.find(([pattern]) => pattern.test(words))?.[1] ?? null;
 }
 // Where a line runs along the depth of an element: [{ at: mm from its room surface outwards, share: of its length }]
-function runsAlong(points, { across, surface, outwards, along: [from, to] }) {
+const LINE_TILT = 0.15; // sine of the angle by which a line can be off a sloping or curved surface
+// The same beside a surface that is given as points, see place in engine/sloping.js
+function runsBeside(points, { path, out }) {
+  const lengthOf = ([a, b], [c, d]) => Math.hypot(c - a, d - b),
+    whole = path.slice(1).reduce((total, p, n) => total + lengthOf(p, path[n]), 0),
+    [first, second] = path,
+    turn = Math.sign((second[1] - first[1]) * out[0] - (second[0] - first[0]) * out[1]); // on which side the outside is
+  return path.slice(1).flatMap((q, n) => {
+    const p = path[n],
+      own = lengthOf(p, q),
+      [u, v] = [(q[0] - p[0]) / own, (q[1] - p[1]) / own],
+      local = ([x, y]) => [(x - p[0]) * u + (y - p[1]) * v, ((x - p[0]) * v - (y - p[1]) * u) * turn];
+    if (!(own > 0)) return [];
+    return points.slice(1).flatMap((b, i) => {
+      const [[s, at], [t, end]] = [points[i], b].map(local),
+        [from, to] = [Math.max(0, Math.min(s, t)), Math.min(own, Math.max(s, t))];
+      if (!(to > from) || Math.abs(end - at) > LINE_TILT * Math.abs(t - s)) return [];
+      return { at: at + ((end - at) * ((from + to) / 2 - s)) / (t - s), share: (to - from) / whole };
+    });
+  });
+}
+function runsAlong(points, place) {
+  if (place.path) return place.path.length > 1 ? runsBeside(points, place) : [];
+  const { across, surface, outwards, along: [from, to] } = place; // prettier-ignore
   const runs = new Map();
   points.slice(1).forEach((b, n) => {
     const a = points[n],

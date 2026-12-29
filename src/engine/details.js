@@ -286,6 +286,7 @@ function flanksOf(reading, plan) {
 // What the page shows before there is a result. All in mm. elements: the plain ones, see flanksOf(). problem: 'full' no air at all, 'room' none is marked as a room,
 // 'joined' the room is joined to all other air
 function detailLayout(input) {
+  if (needsNet(input)) return slopingLayout(input);
   const reading = readDetail(input),
     { window, cuts, regions, problem } = reading;
   return {
@@ -305,6 +306,7 @@ const DETAIL_PROBLEMS = {
 };
 // Heat flow and coldest surface of a detail, as junction() returns them. psi is null if a side has no U-value of its own
 function detail(input) {
+  if (needsNet(input)) return slopingDetail(input);
   const reading = readDetail(input),
     { ps, qs, cells, cuts, window, regions, problem } = reading;
   if (problem) throw new Error(DETAIL_PROBLEMS[problem]);

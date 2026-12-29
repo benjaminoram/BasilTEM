@@ -118,9 +118,7 @@ function matchMaterials(shapes) {
   panel.matched = types.filter(({ id }) => id);
   panel.leftOut = types.filter(({ id }) => !id).map(({ typeName, count }) => ({ typeName, count }));
   const materialOf = ({ typeName, material }) => material ?? materialForShape(choices.get(typeName));
-  panel.pieces = shapes
-    .filter(shape => shape.points) // not the sloping ones
-    .map(shape => ({ id: shape.id, typeName: shape.typeName, material: materialOf(shape), choice: choices.get(shape.typeName) ?? null, isOwn: !!shape.material })); // prettier-ignore
+  panel.pieces = shapes.map(shape => ({ id: shape.id, typeName: shape.typeName, material: materialOf(shape), choice: choices.get(shape.typeName) ?? null, isOwn: !!shape.material })); // prettier-ignore
   return materialOf;
 }
 function readJunctionForPanel(drawing) {
@@ -137,12 +135,14 @@ function readJunctionForPanel(drawing) {
   Object.assign(panel, { junction: context, input });
 }
 function readDetailForPanel(drawing) {
-  const { shapes, sloping, lines, walls } = readShapes(drawing),
+  const { shapes: square, sloping, lines, walls } = readShapes(drawing),
     { detail } = panel,
-    materialOf = matchMaterials([...shapes, ...sloping]),
-    known = shapes.filter(materialOf);
-  // the swing of a door is no part of the section, but its type may name a door
-  refuseSloping(sloping.filter(shape => shape.material || materialOf(shape)?.k));
+    // in the order of the drawing, because later shapes cover earlier ones
+    order = new Map((drawing.objects ?? []).map(({ id }, n) => [id, n])),
+    shapes = sloping.length ? [...square, ...sloping].sort((a, b) => order.get(a.id) - order.get(b.id)) : square,
+    materialOf = matchMaterials(shapes),
+    // the swing of a door is no part of the section, but its type may name a door
+    known = shapes.filter(shape => materialOf(shape) && !(shape.isCurved && !(materialOf(shape).k > 0)));
   refuseTooMany(known);
   panel.lines = lines
     .map(line => ({ ...line, membrane: membraneOfWords(line.typeName) }))
@@ -171,8 +171,9 @@ const PANEL_PROBLEMS = {
   joined: { title: 'The room is joined to the outdoor air', text: 'Close the gap between them. If a wall, roof or floor goes on at a side of the drawing, switch that side on in the picture.' }, // prettier-ignore
 };
 // The air of one space of a detail
-function setAir({ at, usual, rectangles }, kind) {
-  const isInside = ({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d),
+function setAir(region, kind) {
+  const isInside = air => HX.isInRegion(region, air.at),
+    { at, usual } = region,
     { detail } = panel;
   detail.airs = detail.airs.filter(air => !isInside(air));
   if (kind !== usual) detail.airs.push({ at: at.map(v => Math.round(v * 10) / 10), kind });

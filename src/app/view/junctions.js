@@ -316,22 +316,24 @@ const partShades = ({ cat }) => ({ Frame: FRAME_COLOURS, Pane: PANE_COLOURS })[c
 const partColour = part => `light-dark(${partShades(part)[0]},${partShades(part)[1]})`;
 const rgbOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-// Cell and temperature factor at every pixel of a drawing. Each cell is split into two triangles
-function rasterCells({ xy, T, columns, content }, [left, , , top], scale, W, H) {
+// The nodes at the corners of a cell of a solved section: of a grid with columns, or of a net of triangles
+function cornersOfCell({ triangles, columns }, cell) {
+  if (triangles) return triangles.subarray(3 * cell, 3 * cell + 3);
+  const node = Math.floor(cell / (columns - 1)) * columns + (cell % (columns - 1));
+  return [node, node + columns, node + columns + 1, node + 1];
+}
+const HALVES = [[0, 1, 2], [0, 2, 3]]; // prettier-ignore
+// Cell and temperature factor at every pixel of a drawing. Each cell of a grid is split into two triangles
+function rasterCells(map, [left, , , top], scale, W, H) {
   const cellAt = new Int32Array(W * H).fill(-1),
     factorAt = new Float32Array(W * H).fill(NaN),
-    rows = columns - 1; // cells in each column of the grid
+    { xy, T, content } = map;
   content.forEach((_, c) => {
-    const i = Math.floor(c / rows),
-      node = i * columns + (c % rows),
-      corners = [node, node + columns, node + columns + 1, node + 1],
+    const corners = [...cornersOfCell(map, c)],
       X = corners.map(n => (xy[2 * n] - left) * scale - 0.5),
       Y = corners.map(n => (top - xy[2 * n + 1]) * scale - 0.5);
     if (Math.max(...X) < 0 || Math.min(...X) > W || Math.max(...Y) < 0 || Math.min(...Y) > H) return;
-    for (const [a, b, d] of [
-      [0, 1, 2],
-      [0, 2, 3],
-    ]) {
+    for (const [a, b, d] of map.triangles ? HALVES.slice(0, 1) : HALVES) {
       const area = (X[b] - X[a]) * (Y[d] - Y[a]) - (X[d] - X[a]) * (Y[b] - Y[a]);
       if (Math.abs(area) < 1e-9) continue;
       const at = [a, b, d],
@@ -353,34 +355,41 @@ function rasterCells({ xy, T, columns, content }, [left, , , top], scale, W, H) 
   });
   return { cellAt, factorAt };
 }
-// Path along the edges between unlike parts, and paths of equal temperature
-function junctionLines({ xy, T, columns, content, parts }, toX, toY, levels) {
-  const rows = columns - 1,
+// Path along the edges between unlike parts, and paths of equal temperature. A net of triangles brings its edges with it
+function junctionLines(map, toX, toY, levels) {
+  const { xy, T, columns, content, parts, lines } = map,
+    rows = columns - 1,
     count = content.length / rows,
     point = n => [toX(xy[2 * n]), toY(xy[2 * n + 1])],
     line = (a, b) => `M${a.map(v => v.toFixed(1)).join(' ')}L${b.map(v => v.toFixed(1)).join(' ')}`,
     nameOf = c => parts[c].name ?? `air ${parts[c].air}`,
     edges = [],
     isotherms = [];
-  for (let i = 0; i < count; i++)
-    for (let j = 0; j < rows; j++) {
-      const own = content[i * rows + j],
-        n = i * columns + j;
-      if (i + 1 < count && nameOf(content[(i + 1) * rows + j]) !== nameOf(own)) edges.push(line(point(n + columns), point(n + columns + 1))); // prettier-ignore
-      if (j + 1 < rows && nameOf(content[i * rows + j + 1]) !== nameOf(own)) edges.push(line(point(n + 1), point(n + columns + 1))); // prettier-ignore
-      if (!(parts[own].k > 0)) continue;
-      const corners = [n, n + columns, n + columns + 1, n + 1];
-      for (const level of levels) {
-        const crossed = corners.flatMap((a, side) => {
-          const b = corners[(side + 1) % 4];
-          if (T[a] < level === T[b] < level) return [];
-          const share = (level - T[a]) / (T[b] - T[a]),
-            [p, q] = [point(a), point(b)];
-          return [[p[0] + share * (q[0] - p[0]), p[1] + share * (q[1] - p[1])]];
-        });
-        for (let k = 0; k + 1 < crossed.length; k += 2) isotherms.push(line(crossed[k], crossed[k + 1]));
+  if (lines)
+    for (let n = 0; n < lines.length; n += 4) edges.push(line([toX(lines[n]), toY(lines[n + 1])], [toX(lines[n + 2]), toY(lines[n + 3])])); // prettier-ignore
+  else
+    for (let i = 0; i < count; i++)
+      for (let j = 0; j < rows; j++) {
+        const own = content[i * rows + j],
+          n = i * columns + j;
+        if (i + 1 < count && nameOf(content[(i + 1) * rows + j]) !== nameOf(own)) edges.push(line(point(n + columns), point(n + columns + 1))); // prettier-ignore
+        if (j + 1 < rows && nameOf(content[i * rows + j + 1]) !== nameOf(own)) edges.push(line(point(n + 1), point(n + columns + 1))); // prettier-ignore
       }
+  content.forEach((part, cell) => {
+    if (!(parts[part].k > 0)) return;
+    const corners = cornersOfCell(map, cell);
+    for (const level of levels) {
+      const crossed = [];
+      corners.forEach((a, side) => {
+        const b = corners[(side + 1) % corners.length];
+        if (T[a] < level === T[b] < level) return;
+        const share = (level - T[a]) / (T[b] - T[a]),
+          [p, q] = [point(a), point(b)];
+        crossed.push([p[0] + share * (q[0] - p[0]), p[1] + share * (q[1] - p[1])]);
+      });
+      for (let k = 0; k + 1 < crossed.length; k += 2) isotherms.push(line(crossed[k], crossed[k + 1]));
     }
+  });
   return { edges: edges.join(''), isotherms: isotherms.join('') };
 }
 // The temperatures of the lines, as factors

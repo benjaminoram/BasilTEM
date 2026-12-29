@@ -53,6 +53,8 @@ function panelStudPicture({ kind, drawn }) {
     width: studs.width,
     isSteel: !!STUD_MATERIALS[studs.material].steel,
     name: STUD_NAMES[kind].slice(0, -1).toLowerCase(),
+    isStacked: kind !== 'wall',
+    roomOnTop: kind === 'floor',
   });
 }
 // For the facts about a result

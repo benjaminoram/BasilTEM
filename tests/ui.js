@@ -690,10 +690,10 @@ const CHECKS = {
   async 'roofs and floors are drawn the way they are built'(open) {
     const page = await openWithoutWelcome(open, 'desktop');
     // what the readout says near the top and near the bottom of a drawing
-    const ends = async selector => {
+    const ends = async (selector, [below, above] = [34, 30]) => {
       const { x, y, width, height } = await page.locator(selector).boundingBox(),
         texts = [];
-      for (const at of [y + 34, y + height - 30]) {
+      for (const at of [y + below, y + height - above]) {
         await page.mouse.move(x + width * 0.5, at);
         texts.push(await page.innerText('#tip b'));
       }
@@ -711,6 +711,11 @@ const CHECKS = {
       await showDays(page);
       await page.locator('#section-drawing').scrollIntoViewIfNeeded();
       assert.deepEqual(await ends('#section-drawing svg'), [first, last]);
+      await openPalette(page, 'charts');
+      await press(page, 'showChart', 'humidity');
+      const readout = (await ends('#chart-humidity canvas', [5, 5])).map(name => name.split(',')[0]),
+        names = { f_warm_sp: 'PVC single-ply membrane', g_slab: 'Ceramic or porcelain tile' };
+      assert.equal(readout[0], names[id]);
       await screenshot(page, `stacked-${id}`, { fullPage: true });
       await press(page, 'showDrawing', 'months');
     }

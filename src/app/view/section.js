@@ -41,13 +41,16 @@ function besideStud({ design, result: { studs } }) {
 // ---------- roofs, ceilings and floors ----------
 const isStacked = design => ELEMENT(design).flow !== 'side';
 const hasRoomOnTop = design => ELEMENT(design).flow === 'down';
+const topAndBottom = design =>
+  hasRoomOnTop(design)
+    ? 'The room is at the top, outside at the bottom.'
+    : 'Outside is at the top, the room at the bottom.';
 const topText = design => (hasRoomOnTop(design) ? 'room at the top' : 'outside at the top');
 // Lays a graph drawn like that of a wall on its side: depth then runs down from outside, or up from outside in a floor, and
-// higher values are further right. deep: its width as a wall, base: y of its lowest value, x and y: where its corner goes.
+// higher values are further right. up: whether the room is at the top, deep: its width as a wall, base: y of its lowest value, x and y: where its corner goes.
 // place: a point of the wall graph in the turned one. depthAt: the reverse, for the height of the pointer
-function turned(design, { deep, base, x, y }) {
-  const up = hasRoomOnTop(design),
-    from = up ? y + deep : y,
+function turned({ up, deep, base, x, y }) {
+  const from = up ? y + deep : y,
     sign = up ? -1 : 1;
   return {
     place: (px, py) => [x + base - py, from + sign * px],
@@ -293,7 +296,7 @@ function stackedSection(analysis, W) {
     let x = names;
     row.forEach(({ share, text, graph }, i) => {
       const width = (free * share) / shares,
-        frame = turned(design, { deep, base: width, x, y: top }),
+        frame = turned({ up: hasRoomOnTop(design), deep, base: width, x, y: top }),
         { content, marks, data, middles } = graph(0, width),
         below = top + deep + 16;
       if (!i) parts.push(stackNames(design, spans, frame, { deep, air, left: 0, right: names - 8 }));

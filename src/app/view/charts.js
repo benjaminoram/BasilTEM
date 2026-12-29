@@ -174,7 +174,7 @@ function growthConditionsChart() {
 
 const HALO_STYLE = 'style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"',
   HALO_TEXT = `font-weight="700" ${HALO_STYLE}`;
-// Humidity in every layer through the final year. Outside is at the top.
+// Humidity in every layer through the final year. Outside is at the top, or the room in a floor.
 const HUMIDITY_COLOURS = {
   light: ['#f4f8fd', '#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'],
   dark: ['#16222e', '#0e3d7e', '#0f4a96', '#1b64be', '#257de0', '#519ced', '#84b9f3', '#cce3fd'],
@@ -211,6 +211,13 @@ function cellsByRow(result, spans, height) {
     return cell;
   });
 }
+// The layers down a drawing with outside at the top, or the room in a floor: the edges of each, and the cell in each row of pixels
+function layersDown(design, result, height) {
+  const spans = layerSpans(design, height),
+    rows = cellsByRow(result, spans, height);
+  if (!hasRoomOnTop(design)) return { spans, rows };
+  return { spans: spans.map(([from, to]) => [height - to, height - from]), rows: rows.reverse() };
+}
 function humidityChart() {
   const box = $('chart-humidity');
   if (!box?.clientWidth) return;
@@ -218,8 +225,7 @@ function humidityChart() {
     { film, startMonth } = result,
     W = box.clientWidth,
     H = 260,
-    spans = layerSpans(design, H),
-    rows = cellsByRow(result, spans, H),
+    { spans, rows } = layersDown(design, result, H),
     colourOf = humidityScale();
 
   const canvas = document.createElement('canvas');

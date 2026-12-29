@@ -152,7 +152,7 @@ function drawMonths() {
     height = stacked ? W - stacked.names - stacked.side : isOne ? MONTH_GRAPH.alone : MONTH_GRAPH.height,
     air = stacked ? stacked.air : Math.max(9, W * 0.08), // width of the air on each side
     end = stacked ? stacked.deep + 2 * air : W - 1,
-    frame = stacked && turned(design, { deep: end, base: height, x: stacked.names, y: 2 }),
+    frame = stacked && turned({ up: hasRoomOnTop(design), deep: end, base: height, x: stacked.names, y: 2 }),
     H = stacked ? end + (isOne ? 22 : 16) : height + top + bottom,
     from = left + air,
     to = end - air,

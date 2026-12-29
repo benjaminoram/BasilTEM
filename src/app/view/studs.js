@@ -10,10 +10,21 @@ const studFields = ({ design, setting }) =>
   hasStuds(design) ? STUD_FIELDS(design).map(path => setting(path)).join('') : ''; // prettier-ignore
 
 // ---------- where the studs sit ----------
-const POSITION = { width: 320, wall: 64, margin: 52 }; // px
-// One stud in the whole build-up, seen from above or from its end, with its distances. Outside is on the left.
+const POSITION = { width: 320, wall: 64, margin: 52, apart: 30 }, // px
+  POSITION_STACKED = { width: 320, wall: 150, deep: 170, name: 18, apart: 15 };
+// One stud in the whole build-up, seen from above or from its end, with its distances. Walls have outside on the
+// left. Roofs and floors (isStacked) have it at the top, or the room with roomOnTop.
 // layers: [{ d, colour }] in mm, from outside. from: mm from their outer face to the layers that the stud stands in
-function studPicture({ layers: all, from: start, place: { whole, cold, depth }, width, isSteel, name }) {
+function studPicture({
+  layers: all,
+  from: start,
+  place: { whole, cold, depth },
+  width,
+  isSteel,
+  name,
+  isStacked: stacked,
+  roomOnTop,
+}) {
   // layers that are thicker than those of the studs are drawn no thicker, so that the distances can be read
   const layers = [];
   let depthNow = 0,
@@ -25,9 +36,16 @@ function studPicture({ layers: all, from: start, place: { whole, cold, depth }, 
     layers.push({ d: drawn, colour });
     depthNow += d;
   }
-  const { width: W, wall: H, margin } = POSITION,
+  const {
+      width: W,
+      wall: H,
+      margin = 0,
+      deep = W - 2 * margin,
+      apart,
+      name: above,
+    } = stacked ? POSITION_STACKED : POSITION,
     total = layers.reduce((sum, { d }) => sum + d, 0),
-    scale = (W - 2 * margin) / total,
+    scale = deep / total,
     x = mm => margin + mm * scale,
     half = Math.min(H / 2 - 4, Math.max(3, (width * scale) / 2)),
     [a, b, middle] = [x(from + cold), x(from + cold + depth), H / 2],
@@ -50,7 +68,21 @@ function studPicture({ layers: all, from: start, place: { whole, cold, depth }, 
     ticks = `<path d="${[...new Set(ends)].map(end => `M${end} ${H + 5}v8`).join('')}M${ends[0]} ${H + 9}H${ends[3]}" stroke="var(--mut)" fill="none"/>`;
   // short distances stand beside each other
   const labels = steps.map(([mm, middleOf]) => ({ text: formatNumber(mm), x: x(middleOf) }));
-  for (let n = 1; n < labels.length; n++) labels[n].x = Math.max(labels[n].x, labels[n - 1].x + 30);
+  for (let n = 1; n < labels.length; n++) labels[n].x = Math.max(labels[n].x, labels[n - 1].x + apart);
+  if (stacked) {
+    const left = (W - H) / 2,
+      frame = turned({ up: roomOnTop, deep, base: H, x: left, y: above }),
+      ends = roomOnTop ? ['Room', 'Outside'] : ['Outside', 'Room'],
+      heights = [above - 6, above + deep + 14];
+    return svg(
+      W,
+      deep + 2 * above,
+      `${text}, ${roomOnTop ? 'room' : 'outside'} at the top`,
+      `${frame.draw(bands.join('') + shape + ticks)}${labels.map(label => svgText(left - 18, frame.place(label.x, 0)[1] + 4, label.text, 'text-anchor="end"')).join('')}
+      ${ends.map((end, n) => svgText(W / 2, heights[n], end, 'class="m" text-anchor="middle"')).join('')}`,
+      'class="stud-picture"',
+    );
+  }
   return svg(
     W,
     H + 32,
@@ -69,7 +101,7 @@ function studPosition(design) {
   const drawn = design.layers.map(l => ({ d: l.d, colour: materialColour(material(l.id, design)) })),
     name = studName(design),
     from = design.layers.slice(0, place.first).reduce((sum, { d }) => sum + d, 0);
-  return `<figure class="studs-at">${studPicture({ layers: drawn, from, place, width: design.stud.width, isSteel: isSteelFrame(design), name })}
+  return `<figure class="studs-at">${studPicture({ layers: drawn, from, place, width: design.stud.width, isSteel: isSteelFrame(design), name, isStacked: isStacked(design), roomOnTop: hasRoomOnTop(design) })}
     <figcaption class="note">Where the ${name}s sit in the build-up, in mm.</figcaption></figure>
     ${field('stud-cold', 'From the cold side', studPositionInput('stud-cold', place.cold, 'data-studs="cold"'), `From the outer face of the layers that they stand in to the ${name}s.`)}
     ${field('stud-depth', 'Depth of each one', studPositionInput('stud-depth', place.depth, 'data-studs="depth"'), `Out of ${formatNumber(place.whole)} mm. A layer that they cross only partly is split in the list above.`)}`; // prettier-ignore
@@ -108,7 +140,7 @@ function studPanel(analysis) {
     <div class="two" style="gap:28px 44px;margin-bottom:24px">
       <div>
         <h3>Humidity around one ${name}</h3>
-        <p class="note">Seen from above or from its end. Outside is at the top, the room at the bottom.${drawnAs}</p>
+        <p class="note">Seen from above or from its end. ${topAndBottom(design)}${drawnAs}</p>
         ${humidityKey()}
         <div id="stud-map"></div>
         <div class="time">${button(state.playing ? 'Pause' : 'Play year', 'togglePlay', { id: 'stud-play' })}<input type="range" id="stud-day" min="0" max="${result.film.length - 1}" value="${state.filmDay}" aria-label="Day of the year, ${name}"><b id="stud-day-label"></b></div>
@@ -148,8 +180,7 @@ function drawStudMap() {
     day = studs.film[state.filmDay] || studs.film[0],
     W = Math.round(box.clientWidth),
     H = 260,
-    drawnSpans = layerSpans(design, H),
-    rows = cellsByRow(sectionRows(studs, design), drawnSpans, H),
+    { spans: drawnSpans, rows } = layersDown(design, sectionRows(studs, design), H),
     reach = Math.min(
       STUD_MAP_REACH,
       widths.reduce((a, b) => a + b),
@@ -176,7 +207,8 @@ function drawStudMap() {
 
   // outline of the stud
   const { first, last } = HX.studZone(layersWithMaterials(design)),
-    [upper, lower] = [drawnSpans[first][0], drawnSpans[last][1]],
+    edges = [...drawnSpans[first], ...drawnSpans[last]],
+    [upper, lower] = [Math.min(...edges), Math.max(...edges)],
     half = (design.stud.width / 2000 / reach) * (W / 2),
     middle = W / 2,
     outline = isSteelFrame(design)

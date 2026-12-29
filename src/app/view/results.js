@@ -77,7 +77,7 @@ function chartViews({ design, input, result }) {
       'Growth zone',
       `<p class="chart-note" id="chart-growth-text"></p>${positions}<div id="chart-growth"></div>`,
     ],
-    humidity: ['Humidity', say('Outside is at the top, the room at the bottom. Tap a date to show it in the drawing.') + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
+    humidity: ['Humidity', say(`${topAndBottom(design)} Tap a date to show it in the drawing.`) + humidityKey() + '<div id="chart-humidity"></div>'], // prettier-ignore
     water: ['Water', say('Water held in the construction. A level or falling yearly cycle is healthy.') + '<div id="chart-water"></div>'], // prettier-ignore
     ...(result.timber.length && {
       timber: ['Timber', say('Wettest 10 mm of the timber, by mass.') + chartKey(result.timber.map((t, i) => [SERIES_COLOURS[i], escapeHtml(capitalise(timberName(t, design)))])) + '<div id="chart-timber"></div>'], // prettier-ignore

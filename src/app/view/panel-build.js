@@ -14,7 +14,7 @@ function panelBuildUp(parts) {
     loose = linesElsewhere(parts);
   return `${selectionRow()}
   ${needed.length ? `<h3>${needed.length === 1 ? 'This type needs' : 'These types need'} a material</h3><div class="stack">${needed.map(otherRow).join('')}</div>` : ''}
-  ${parts.map((part, n) => (part.drawn ? partList(part, n) : `<h3>${escapeHtml(part.name)}</h3><p class="note">This build-up came from BasilWET. Change its layers there.</p>`)).join('')}
+  ${parts.map((part, n) => (part.drawn ? partList(part, n) : `<h3>${escapeHtml(part.name)}</h3><p class="note">This build-up came from BasilTEM. Change its layers there.</p>`)).join('')}
   ${loose.length ? `<h3>Membranes that do not count</h3><p class="note">These lines do not run along a face of the layers of a plain part, or cover less than half of it.</p><div class="stack">${loose.map(({ typeName, membrane, ids }) => sheetRow({ membrane, ids, more: `${typeText(typeName)}, ${lineCount(ids.length)}` })).join('')}</div>` : ''}
   ${others.length ? `<h3>${parts.some(({ drawn }) => drawn) ? 'Elsewhere in the detail' : 'Materials in the drawing'}</h3><div class="stack">${others.map(otherRow).join('')}</div>` : ''}`; // prettier-ignore
 }
@@ -37,7 +37,7 @@ function selectionRow() {
   return `<div class="chosen"><span><b>${shapeCount(chosen.length)} selected</b><small>${escapeHtml(isOneType ? typeText(typeName) : 'Several types')}</small></span>${button('Set material', 'panelPick', { value: pickValue(isOneType ? typeName : null, chosen.map(({ id }) => id), isOneType && chosen.length === piecesOfType(typeName).length), primary: true })}</div>${selectedLinesRow()}`; // prettier-ignore
 }
 const lineCount = count => (count === 1 ? '1 line' : `${count} lines`);
-// The lines that are selected in the drawing. A junction from BasilWET has its membranes there
+// The lines that are selected in the drawing. A junction from BasilTEM has its membranes there
 function selectedLinesRow() {
   const { selectedLines: ids, lines } = panel;
   if (!ids.length || !panel.detail) return '';
@@ -129,7 +129,7 @@ function partList(part, n) {
     <div class="layers${bracket ? ' framed' : ''}">${rows.map(({ row }, i) => row(i + 1)).join('')}${bracket}</div>
     <div class="actions"><span class="end">${ends[1]}</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { link: true })}</div>
     ${bracket ? `<button class="studs-at" data-action="panelStuds">${panelStudPicture(part)}</button>` : ''}
-    <a class="open" data-part="${n}" target="basilwet" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilWET</a>
+    <a class="open" data-part="${n}" target="basiltem" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilTEM</a>
   </div>`; // prettier-ignore
 }
 

@@ -20,7 +20,7 @@ function pageWithOneCondition() {
 }
 const AT_ONCE = 3; // checks that run side by side
 
-const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage['basilwet.' + k]), key);
+const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage['basiltem.' + k]), key);
 const current = async page => {
   const { buildUps, current: index } = await stored(page, 'set');
   return buildUps[index].design;

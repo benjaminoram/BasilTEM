@@ -67,7 +67,7 @@ function parseDrawing(text) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('This is not a drawing from basilcad. There, choose Send to BasilWET, or File ▸ Save.');
+    throw new Error('This is not a drawing from basilcad. There, choose Send to BasilTEM, or File ▸ Save.');
   }
 }
 async function readDrawingFile(file) {
@@ -96,7 +96,7 @@ async function takeDrawing(data, { sent } = {}) {
       return { ok: !error, message: error ?? '' };
     }
     showDrawingPart();
-    return { ok: true, message: 'BasilWET asks which materials some of the shapes are.' };
+    return { ok: true, message: 'BasilTEM asks which materials some of the shapes are.' };
   } catch (error) {
     if (sent) notify(error.message, 8000);
     else {

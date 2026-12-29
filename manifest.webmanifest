@@ -1,6 +1,6 @@
 {
-  "name": "BasilWET hygrothermal analysis",
-  "short_name": "BasilWET",
+  "name": "BasilTEM hygrothermal analysis",
+  "short_name": "BasilTEM",
   "description": "Heat, moisture and mould growth through walls, roofs and floors.",
   "start_url": "./",
   "scope": "./",

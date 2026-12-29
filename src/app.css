@@ -936,7 +936,7 @@ button.entry-name[aria-current] {
 }
 .rep table {
   font-size: 14px;
-} /* ===== basilcad's layout and controls in the colours of BasilWET (tokens in app.css) ===== */
+} /* ===== basilcad's layout and controls in the colours of BasilTEM (tokens in app.css) ===== */
 /* header: basilcad's slim bar, over the weather */
 header button {
   border-radius: 5px;

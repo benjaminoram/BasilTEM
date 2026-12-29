@@ -322,7 +322,7 @@ const ACTIONS = {
   },
   importText: () => importText($('import-text').value),
   exportSet: () => downloadJson(fileName(state.set, '.json'), setRecordOf(state.set, APP_NAME)),
-  exportAll: () => downloadJson('basilwet-sets.json', savedSets()),
+  exportAll: () => downloadJson('basiltem-sets.json', savedSets()),
   exportJson: () => downloadJson(fileName(state.design, '.json'), currentRecord()),
   exportCsv: () => download(fileName(state.analysis.design, '.csv'), dailyCsv(state.analysis), 'text/csv'),
   exportReport: () =>

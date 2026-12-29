@@ -1,7 +1,7 @@
 // ---------- saved and exported sets and analyses ----------
 const METHOD = 'BS EN 15026:2023',
-  SCHEMA = 'basilwet.hygrothermal/2'; // version 1 used short keys in "input". Both can be imported
-const SET_SCHEMA = 'basilwet.set/1'; // its buildUps are analyses in the schema above
+  SCHEMA = 'basiltem.hygrothermal/2'; // version 1 used short keys in "input". Both can be imported
+const SET_SCHEMA = 'basiltem.set/1'; // its buildUps are analyses in the schema above
 const STATUSES = ['ok', 'warn', 'fail'];
 
 const savedSets = () => store.get('sets', []);

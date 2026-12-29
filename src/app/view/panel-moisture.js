@@ -87,5 +87,5 @@ function panelFixes(part, { id, analysis }) {
   if (!fixes.list) return `${title}<p class="run"><span id="panel-fixes-progress">Testing each change…</span></p>`;
   const { studs } = analysis.input;
   return `${title}<p class="note">Each change was simulated on its own in the condition shown. Best first.${studs ? ` This compares the area between the ${studName(analysis.design)}s.` : ''}</p>
-    ${fixes.list.map((fix, n) => `<div class="fix">${icon(fix.analysis.judgement.status)}<div><b>${escapeHtml(fix.title)}</b><small>${escapeHtml(fix.why)}</small><small>Mould index ${formatNumber(fix.analysis.judgement.mouldIndex, 1)}, U ${formatNumber(fix.analysis.result.U, 2)}</small></div>${fix.use ? button('Use', 'panelUseFix', { value: n }) : `<small>${part.kind === 'design' ? 'Change it in BasilWET' : 'Change the drawing'}</small>`}</div>`).join('')}`; // prettier-ignore
+    ${fixes.list.map((fix, n) => `<div class="fix">${icon(fix.analysis.judgement.status)}<div><b>${escapeHtml(fix.title)}</b><small>${escapeHtml(fix.why)}</small><small>Mould index ${formatNumber(fix.analysis.judgement.mouldIndex, 1)}, U ${formatNumber(fix.analysis.result.U, 2)}</small></div>${fix.use ? button('Use', 'panelUseFix', { value: n }) : `<small>${part.kind === 'design' ? 'Change it in BasilTEM' : 'Change the drawing'}</small>`}</div>`).join('')}`; // prettier-ignore
 }

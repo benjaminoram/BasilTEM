@@ -1015,6 +1015,94 @@ const CHECKS = {
     const still = await open({ ...DESKTOP, reducedMotion: 'reduce' });
     assert.equal(await still.evaluate(() => SKY.on), false);
   },
+  // Until version 43 the app was called BasilWET, and stored entries, drawings and messages said so
+  async 'what BasilWET stored in the browser is kept'(open) {
+    const page = await open(DESKTOP);
+    await show(page, 'junctions');
+    await press(page, 'addUsualJunctions');
+    await settled(page);
+    await page.click('#save');
+    const entries = await page.evaluate(() => {
+      const kept = Object.entries(localStorage).map(([key, value]) => [key.replace('basiltem.', 'basilwet.'), value]);
+      localStorage.clear();
+      for (const [key, value] of kept) localStorage[key] = value;
+      return kept;
+    });
+    assert.ok(entries.length > 3 && entries.every(([key]) => key.startsWith('basilwet.')));
+    await page.reload();
+    await settled(page);
+    assert.equal(await isOpen(page), false, 'the welcome note is shown again');
+    assert.equal(
+      await page.locator('#caution[open], #caution:not([hidden]):visible').count(),
+      0,
+      'the caution is back',
+    );
+    const after = await page.evaluate(() => ({ ...localStorage }));
+    for (const [key, value] of entries) {
+      assert.equal(after[key], value, `${key} was changed`);
+      assert.deepEqual(JSON.parse(after[key.replace('basilwet.', 'basiltem.')]), JSON.parse(value), key);
+    }
+  },
+  async 'a full browser storage moves what BasilWET stored'(open) {
+    const page = await open(DESKTOP);
+    await page.click('#save');
+    const sets = await page.evaluate(() => {
+      const sets = localStorage['basiltem.sets'],
+        set = localStorage['basiltem.set'];
+      localStorage.clear();
+      Object.assign(localStorage, { 'basilwet.sets': sets, 'basilwet.set': set, 'basilwet.cautionAccepted': '1' });
+      let room = 6e6; // fill what is left
+      for (let n = 0; room >= 1; n++)
+        try {
+          localStorage['other' + n] = 'x'.repeat(room);
+        } catch {
+          room = Math.floor(room / 2);
+        }
+      return sets;
+    });
+    await page.reload();
+    await settled(page);
+    const after = await page.evaluate(() => ({ ...localStorage }));
+    assert.equal(after['basiltem.sets'], sets);
+    assert.equal(after['basilwet.sets'], undefined);
+  },
+  async 'a basilcad that still says BasilWET is understood'(open) {
+    const page = await open(DESKTOP);
+    await show(page, 'junctions');
+    await press(page, 'addUsualJunctions');
+    await settled(page);
+    const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'exportDrawing')]),
+      drawing = JSON.parse(fs.readFileSync(await download.path(), 'utf8')),
+      psi = await page.innerText('#junction-result b'),
+      app = page.url().split('#')[0],
+      holder = app.replace('index.html', 'holder.html');
+    assert.deepEqual(drawing['x-basilwet'], drawing['x-basiltem']);
+    delete drawing['x-basiltem'];
+    for (const type of drawing.types) {
+      type['x-basilwet'] = type['x-basiltem'];
+      delete type['x-basiltem'];
+    }
+    await page.route(holder, route =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<iframe src="${app}#panel" style="width:340px;height:800px"></iframe>
+          <script>window.heard = []; addEventListener('message', ({ data }) => heard.push(data));</script>`,
+      }),
+    );
+    await page.goto(holder);
+    await page.waitForFunction(() => window.heard.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.heard.map(m => m.ready && m.kind)), [
+      'basiltem-panel',
+      'basilwet-panel',
+    ]);
+    await page.evaluate(d => frames[0].postMessage({ kind: 'basilwet-live', id: 'a', drawing: d, selected: [] }, '*'), drawing); // prettier-ignore
+    const frame = page.frames()[1];
+    await frame.waitForFunction(value => document.querySelector('.figures b')?.textContent === value, psi);
+    await frame.click('[data-action=panelTab][data-value=heat]'); // so that it has the focus
+    await frame.press('body', 'Control+z');
+    await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
+    assert.equal(await page.evaluate(() => window.heard.at(-1).kind), 'basilwet-panel');
+  },
   async 'the panel in basilcad calculates each drawing it is sent'(open) {
     const page = await open(DESKTOP);
     await show(page, 'junctions');
@@ -1032,7 +1120,7 @@ const CHECKS = {
         body: `<body style="margin:0"><iframe src="${app}#panel" style="border:0;width:340px;height:800px"></iframe>
           <script>window.heard = [];
           addEventListener('message', ({ data }) => heard.push(data));
-          window.send = message => frames[0].postMessage({ kind: 'basilwet-live', ...message }, '*');</script>`,
+          window.send = message => frames[0].postMessage({ kind: 'basiltem-live', ...message }, '*');</script>`,
       }),
     );
     await page.goto(holder);
@@ -1142,6 +1230,7 @@ const CHECKS = {
     const link = await frame.getAttribute('a.open:not([hidden])', 'href');
     await frame.press('body', 'Control+z');
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
+    assert.equal(await page.evaluate(() => window.heard.at(-1).kind), 'basiltem-panel');
     await screenshot(page, 'panel');
     await page.goto('about:blank');
     await page.goto(link);

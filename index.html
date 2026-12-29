@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if(location.hash==="#panel"&&parent!==window)document.documentElement.className="in-panel"</script>
-<title>BasilWET hygrothermal analysis</title>
+<title>BasilTEM hygrothermal analysis</title>
 <meta name="claude:search" content="A single-page tool that simulates heat, moisture and mould growth hour by hour through walls, roofs and floors, following BS EN 15026:2023. A guided wizard sets up the construction, climate and room use from a large preset library. Results show a coloured section drawing with temperature, dew point and humidity, a mould index and ranked fixes. Also called a condensation, dew point, Glaser or hygrothermal calculator.">
 <link rel="icon" type="image/png" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e4753">
 <style>
@@ -943,7 +943,7 @@ button.entry-name[aria-current] {
 }
 .rep table {
   font-size: 14px;
-} /* ===== basilcad's layout and controls in the colours of BasilWET (tokens in app.css) ===== */
+} /* ===== basilcad's layout and controls in the colours of BasilTEM (tokens in app.css) ===== */
 /* header: basilcad's slim bar, over the weather */
 header button {
   border-radius: 5px;
@@ -2695,9 +2695,9 @@ figure.studs-at {
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvMk1UY3daRFkwTXkxa1lXUTRMVFJoTnpBdFlqQmpOaTFoTmprMVptVTVOekZqWXpNQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFGaGc3Y3pZVHZmOXg2MGIwb0lQVmhBQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaFptUXlZVFZpTXkxaU1UTmtMVFF4WkdZdFlUQTFNeTAxT0RSaU16TmpORFUzTWpSc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vVHh5RW1NWTdiME5BQmpOQ0VCZXFXUUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZzBLQ3VzZ0xVSTZGUzl3VXEzR1QzWlF2eW9HT3pHN0puT2tvdmxoY1Q0bmlrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFCZHd0U3NOZnlYU1M2UVlJM2h2UDlrQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUVWZmQ0RlNrL0lhbnpIWnRNTDhqM1NYa3RLaE1YVDdlYnFsTHZLcWowWk9aRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1JwNlpteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pZeE56QmtOalF6TFdSaFpEZ3ROR0UzTUMxaU1HTTJMV0UyT1RWbVpUazNNV05qTXk5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FNE16Wm1NemxsTFRkak9URXROR0l6TmkwNU5XRTNMVEl3TlRoaU9ETmpOekF3Wm5KamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0RRb0s2eUF0UWpvVkwzQlNyY1pQZGxDL0tnWTdNYnNtYzZTaStXRnhQaWVLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2dMWGtkWkZIbUtmSmZvU0NyMG03MDFnL2F4VFNkMXhGeVpVR3pFSXZJek1xaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ1gvYmh2NHdneFFDR0FndGVDYkZ4UnRCanBQYVBJM2ZnVlgvNVN3MWs2OVIwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOVTdVVWN6QkgxcGI2RWFBZzBvY09qc1NzaE1zd3UybXNqNVB0ZFlsV09WRDBCdmtIbDh0dkU2Q0pHSkRZMXlvekJuTHkyTDBUNlRONmpOVmxvSnZUaz08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
-      <h1>BasilWET</h1>
-      <div id="ver" title="BasilWET version 43, updated 29 Dec 2026">
-        <b>v<span id="version-number">43</span></b
+      <h1>BasilTEM</h1>
+      <div id="ver" title="BasilTEM version 44, updated 29 Dec 2026">
+        <b>v<span id="version-number">44</span></b
         ><span class="vd"> updated 29 Dec 2026</span>
       </div>
     </div>
@@ -2767,7 +2767,7 @@ figure.studs-at {
       Before you rely on these results
     </h2>
     <div id="caution-text">
-      <p>BasilWET gives estimates to support a professional judgement. It does not replace one.</p>
+      <p>BasilTEM gives estimates to support a professional judgement. It does not replace one.</p>
       <h3>Accuracy</h3>
       <p>
         It simulates heat and moisture in one direction through the construction. Junctions, workmanship, leaks and
@@ -10455,8 +10455,25 @@ function warningSigns(design) {
 // set: the open set of build-ups. sets: list of saved sets. seen: the welcome note was shown. sky: weather background on or off.
 // comparisons: materials compared for one layer, by id of the build-up. folded: the folded palettes. cautionAccepted: the caution notice was accepted
 // current and saved: single designs, used until version 13. They are read once and left in place.
-const STORE = 'basilwet.',
-  FORMER_STORE = 'dratmech.'; // used until version 8. Its entries are copied once and left in place.
+const STORE = 'basiltem.',
+  // used until version 43 (as BasilWET) and until version 8, the newest first. Their entries are copied once and left in place.
+  FORMER_STORES = ['basilwet.', 'dratmech.'],
+  KEPT = ['set', 'sets', 'comparisons', 'folded', 'cautionAccepted', 'current', 'saved', 'seen', 'sky'];
+function copyEntry(from, to) {
+  const text = localStorage.getItem(from);
+  if (text == null || localStorage.getItem(to) != null) return;
+  try {
+    localStorage.setItem(to, text);
+  } catch {
+    // no room for two of them: the entry moves
+    localStorage.removeItem(from);
+    try {
+      localStorage.setItem(to, text);
+    } catch {
+      localStorage.setItem(from, text);
+    }
+  }
+}
 const store = {
   get(key, fallback) {
     try {
@@ -10475,10 +10492,7 @@ const store = {
   },
   copyFormerEntries() {
     try {
-      for (const key of ['current', 'saved', 'seen', 'sky']) {
-        const former = localStorage.getItem(FORMER_STORE + key);
-        if (former != null && localStorage.getItem(STORE + key) == null) localStorage.setItem(STORE + key, former);
-      }
+      for (const formerStore of FORMER_STORES) for (const key of KEPT) copyEntry(formerStore + key, STORE + key);
     } catch {
       // storage is blocked, so there is nothing to copy
     }
@@ -10717,8 +10731,8 @@ function openSet(set) {
 }
 // ---------- saved and exported sets and analyses ----------
 const METHOD = 'BS EN 15026:2023',
-  SCHEMA = 'basilwet.hygrothermal/2'; // version 1 used short keys in "input". Both can be imported
-const SET_SCHEMA = 'basilwet.set/1'; // its buildUps are analyses in the schema above
+  SCHEMA = 'basiltem.hygrothermal/2'; // version 1 used short keys in "input". Both can be imported
+const SET_SCHEMA = 'basiltem.set/1'; // its buildUps are analyses in the schema above
 const STATUSES = ['ok', 'warn', 'fail'];
 
 const savedSets = () => store.get('sets', []);
@@ -11768,7 +11782,8 @@ function junctionRecord(junction) {
 //   junction.drawing   null, or { shapes: [{ name, k, cat, points }] } as the engine takes them
 const DRAWING_FORMAT = 'basil-drawing',
   DRAWING_VERSION = 10, // basilcad's file format since its build 457
-  NOTES_KEY = 'x-basilwet', // basilcad leaves keys that start with x- alone
+  NOTES_KEY = 'x-basiltem', // basilcad leaves keys that start with x- alone
+  FORMER_NOTES_KEY = 'x-basilwet', // until version 43, when the app was called BasilWET. Drawings still have it
   MAX_SHAPES = 400,
   MAX_SHAPE_NUMBERS = 2000,
   MAX_DRAWN = 100000, // mm from the room corner
@@ -11776,6 +11791,7 @@ const DRAWING_FORMAT = 'basil-drawing',
 // Library materials that the drawing offers as types besides its own
 const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel', 'steel_s']; // prettier-ignore
 
+const notesOf = data => data?.[NOTES_KEY] ?? data?.[FORMER_NOTES_KEY];
 const threeDigits = k => String(+k.toPrecision(3));
 const typeNameOf = ({ name, k }) => (k > 0 ? `${name}, λ ${threeDigits(k)}` : name);
 const fitsDrawing = context => !!HX.junctionShapes(junctionInput(context));
@@ -11805,8 +11821,9 @@ function drawingOf(context, { title, colourOf, app, address }) {
       'Move, copy or change the shapes inside the red frame. Later shapes cover earlier ones.',
       'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
       'Use level and upright edges only. Outside the frame the build-ups go on as they are.',
-      'Then choose Send to BasilWET, or File ▸ Save and open that file on its Junctions page.',
+      'Then choose Send to BasilTEM, or File ▸ Save and open that file on its Junctions page.',
     ];
+  const notes = { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) };
   return {
     format: DRAWING_FORMAT,
     version: DRAWING_VERSION,
@@ -11842,7 +11859,8 @@ function drawingOf(context, { title, colourOf, app, address }) {
     ].map((object, n) => ({ id: n + 1, ...object })),
     currentLayer: 'Materials',
     sheets: [],
-    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) },
+    [NOTES_KEY]: notes,
+    [FORMER_NOTES_KEY]: notes, // basilcad before its build 579 looks for this one
   };
 }
 // What the live panel in basilcad needs to calculate the junction without this page: the build-ups that meet, and the
@@ -11902,7 +11920,7 @@ function squaredOf(corners) {
 const LAMBDA_IN_NAME = /^(.*?)[,;]?\s*(?:λ|lambda|k)\s*=?\s*(\d*[.,]?\d+)\s*(?:W\/mK)?$/i;
 // The material that a type stands for, or null
 function materialOfType(name, type) {
-  const own = type?.[NOTES_KEY];
+  const own = notesOf(type);
   if (own && own.label === name) {
     const k = own.k == null ? null : Number(own.k);
     if (k === null || (k > 0 && k < 1000)) return cleanDrawnMaterial({ name: own.name, k, cat: own.cat });
@@ -11974,9 +11992,10 @@ function readDrawing(data) {
   refuseSloping(sloping);
   if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
   refuseTooMany(shapes);
+  const notes = notesOf(data);
   return {
-    junction: String(data[NOTES_KEY]?.junction ?? ''),
-    type: String(data[NOTES_KEY]?.type ?? ''),
+    junction: String(notes?.junction ?? ''),
+    type: String(notes?.type ?? ''),
     shapes,
     unknown: [...new Set(shapes.filter(s => !s.material).map(s => s.typeName))],
     walls,
@@ -12348,7 +12367,7 @@ function openInPanel({ id, drawing, detail }) {
     month: null,
     fixes: null,
   });
-  const set = drawing?.[NOTES_KEY]?.set;
+  const set = notesOf(drawing)?.set;
   try {
     if (set) {
       state.set = cleanSet(set);
@@ -15564,10 +15583,10 @@ function junctionDrawingPart(context) {
   <ol class="note" style="margin:0;padding-left:20px">
     <li>This detail opens in <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a> as a new drawing.</li>
     <li>Move, copy or change the shapes inside the red frame. The type of a shape is its material.</li>
-    <li>Choose Send to BasilWET there, and the detail changes here.</li>
+    <li>Choose Send to BasilTEM there, and the detail changes here.</li>
   </ol>
   <h3 class="grp">With basilcad on your home screen, or with files</h3>
-  <p class="note">Copy the detail and choose File ▸ BasilWET ▸ Paste junction in basilcad. To come back, choose Send to BasilWET and Copy there, then paste here.</p>
+  <p class="note">Copy the detail and choose File ▸ BasilTEM ▸ Paste junction in basilcad. To come back, choose Send to BasilTEM and Copy there, then paste here.</p>
   <div class="row" style="margin:10px 0">
     ${button('Copy for basilcad', 'copyDrawing')}
     ${button('Paste the drawing', 'pasteDrawing')}
@@ -15984,7 +16003,7 @@ function panelHeat() {
 function panelFacts(result) {
   if (panel.junction) return [
     ...(result.steps.length ? [['Differs from the build-up', `At the ${result.steps.join(' and ')} of the red frame. ψ includes the difference`]] : []), // prettier-ignore
-    ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilWET']] : []), // prettier-ignore
+    ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilTEM']] : []), // prettier-ignore
     ...junctionFacts(panel.junction, result),
   ]; // prettier-ignore
   const { flanks, loose, climate, gaps, change, settled, factorUsual } = result;
@@ -16206,7 +16225,7 @@ function panelFixes(part, { id, analysis }) {
   if (!fixes.list) return `${title}<p class="run"><span id="panel-fixes-progress">Testing each change…</span></p>`;
   const { studs } = analysis.input;
   return `${title}<p class="note">Each change was simulated on its own in the condition shown. Best first.${studs ? ` This compares the area between the ${studName(analysis.design)}s.` : ''}</p>
-    ${fixes.list.map((fix, n) => `<div class="fix">${icon(fix.analysis.judgement.status)}<div><b>${escapeHtml(fix.title)}</b><small>${escapeHtml(fix.why)}</small><small>Mould index ${formatNumber(fix.analysis.judgement.mouldIndex, 1)}, U ${formatNumber(fix.analysis.result.U, 2)}</small></div>${fix.use ? button('Use', 'panelUseFix', { value: n }) : `<small>${part.kind === 'design' ? 'Change it in BasilWET' : 'Change the drawing'}</small>`}</div>`).join('')}`; // prettier-ignore
+    ${fixes.list.map((fix, n) => `<div class="fix">${icon(fix.analysis.judgement.status)}<div><b>${escapeHtml(fix.title)}</b><small>${escapeHtml(fix.why)}</small><small>Mould index ${formatNumber(fix.analysis.judgement.mouldIndex, 1)}, U ${formatNumber(fix.analysis.result.U, 2)}</small></div>${fix.use ? button('Use', 'panelUseFix', { value: n }) : `<small>${part.kind === 'design' ? 'Change it in BasilTEM' : 'Change the drawing'}</small>`}</div>`).join('')}`; // prettier-ignore
 }
 // ---------- studs and joists, in the live panel ----------
 const STUD_TITLES = { wall: 'Studs in the wall', roof: 'Joists in the ceiling or roof', floor: 'Joists in the floor' };
@@ -16289,7 +16308,7 @@ function panelBuildUp(parts) {
     loose = linesElsewhere(parts);
   return `${selectionRow()}
   ${needed.length ? `<h3>${needed.length === 1 ? 'This type needs' : 'These types need'} a material</h3><div class="stack">${needed.map(otherRow).join('')}</div>` : ''}
-  ${parts.map((part, n) => (part.drawn ? partList(part, n) : `<h3>${escapeHtml(part.name)}</h3><p class="note">This build-up came from BasilWET. Change its layers there.</p>`)).join('')}
+  ${parts.map((part, n) => (part.drawn ? partList(part, n) : `<h3>${escapeHtml(part.name)}</h3><p class="note">This build-up came from BasilTEM. Change its layers there.</p>`)).join('')}
   ${loose.length ? `<h3>Membranes that do not count</h3><p class="note">These lines do not run along a face of the layers of a plain part, or cover less than half of it.</p><div class="stack">${loose.map(({ typeName, membrane, ids }) => sheetRow({ membrane, ids, more: `${typeText(typeName)}, ${lineCount(ids.length)}` })).join('')}</div>` : ''}
   ${others.length ? `<h3>${parts.some(({ drawn }) => drawn) ? 'Elsewhere in the detail' : 'Materials in the drawing'}</h3><div class="stack">${others.map(otherRow).join('')}</div>` : ''}`; // prettier-ignore
 }
@@ -16312,7 +16331,7 @@ function selectionRow() {
   return `<div class="chosen"><span><b>${shapeCount(chosen.length)} selected</b><small>${escapeHtml(isOneType ? typeText(typeName) : 'Several types')}</small></span>${button('Set material', 'panelPick', { value: pickValue(isOneType ? typeName : null, chosen.map(({ id }) => id), isOneType && chosen.length === piecesOfType(typeName).length), primary: true })}</div>${selectedLinesRow()}`; // prettier-ignore
 }
 const lineCount = count => (count === 1 ? '1 line' : `${count} lines`);
-// The lines that are selected in the drawing. A junction from BasilWET has its membranes there
+// The lines that are selected in the drawing. A junction from BasilTEM has its membranes there
 function selectedLinesRow() {
   const { selectedLines: ids, lines } = panel;
   if (!ids.length || !panel.detail) return '';
@@ -16404,7 +16423,7 @@ function partList(part, n) {
     <div class="layers${bracket ? ' framed' : ''}">${rows.map(({ row }, i) => row(i + 1)).join('')}${bracket}</div>
     <div class="actions"><span class="end">${ends[1]}</span>${button(isAdding ? 'Cancel' : 'Add membrane', 'panelAddMembrane', { link: true, disabled: !isAdding && drawn.length < 2 })}${button(crossedRows.length ? `Edit ${STUD_NAMES[kind].toLowerCase()}` : `Add ${STUD_NAMES[kind].toLowerCase()}`, 'panelStuds', { link: true })}</div>
     ${bracket ? `<button class="studs-at" data-action="panelStuds">${panelStudPicture(part)}</button>` : ''}
-    <a class="open" data-part="${n}" target="basilwet" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilWET</a>
+    <a class="open" data-part="${n}" target="basiltem" hidden>Open this ${kind === 'wall' ? 'wall' : kind === 'floor' ? 'floor' : 'roof'} in BasilTEM</a>
   </div>`; // prettier-ignore
 }
 
@@ -16464,7 +16483,7 @@ function membranePicker() {
 // ---------- Set-up, in the live panel ----------
 function panelSetup(parts) {
   const { detail } = panel;
-  if (!detail) return `<p>The place, the room and all other conditions of this junction belong to its build-ups. Change them in BasilWET and send the junction to basilcad again.</p>${aboutMoisture(parts)}`; // prettier-ignore
+  if (!detail) return `<p>The place, the room and all other conditions of this junction belong to its build-ups. Change them in BasilTEM and send the junction to basilcad again.</p>${aboutMoisture(parts)}`; // prettier-ignore
   const design = detailDesign(detail),
     { setting } = settingFields(design, 'panel-'),
     fieldFor = (key, options) => setting('conditions.' + key, options).replace(`data-setting="conditions.${key}"`, `data-panel="${key}"`); // prettier-ignore
@@ -16480,7 +16499,7 @@ function aboutMoisture(parts) {
   const own = !!panel.detail,
     weakSpot = parts[0]?.design.conditions.weakSpot;
   return `<details data-kept="moisture"><summary>What the moisture check assumes</summary>
-    <p>BasilWET simulates each plain wall, roof or floor hour by hour for several years. ${own ? '' : 'It uses the build-ups from BasilWET, with their own conditions. Edits of the drawing change only the temperature factor.'}</p>
+    <p>BasilTEM simulates each plain wall, roof or floor hour by hour for several years. ${own ? '' : 'It uses the build-ups from BasilTEM, with their own conditions. Edits of the drawing change only the temperature factor.'}</p>
     ${weakSpot ? `<p>“Cold corners and junctions” is mould on the coldest surface of this detail, at factor ${formatNumber(weakSpot, 2)}.</p>` : ''}
     <p class="note">Moisture inside the junction itself is not simulated. That needs a specialist two-dimensional study.</p>
   </details>`; // prettier-ignore
@@ -17446,7 +17465,7 @@ const fileName = (design, ending) => {
   return (name || 'analysis') + ending;
 };
 const asJson = data => JSON.stringify(data, null, 1);
-const APP_NAME = 'BasilWET v' + APP_VERSION;
+const APP_NAME = 'BasilTEM v' + APP_VERSION;
 const currentRecord = () => recordOf(currentBuildUp(), APP_NAME);
 
 function linkDownload(name, blob) {
@@ -17505,7 +17524,7 @@ const reportFile = analysis => `<!DOCTYPE html>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis, state.cases)}
-<p class="note">Produced with BasilWET version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
+<p class="note">Produced with BasilTEM version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
 </html>`;
 function showDrawing() {
   scrollTo({
@@ -17841,7 +17860,7 @@ function parseDrawing(text) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error('This is not a drawing from basilcad. There, choose Send to BasilWET, or File ▸ Save.');
+    throw new Error('This is not a drawing from basilcad. There, choose Send to BasilTEM, or File ▸ Save.');
   }
 }
 async function readDrawingFile(file) {
@@ -17870,7 +17889,7 @@ async function takeDrawing(data, { sent } = {}) {
       return { ok: !error, message: error ?? '' };
     }
     showDrawingPart();
-    return { ok: true, message: 'BasilWET asks which materials some of the shapes are.' };
+    return { ok: true, message: 'BasilTEM asks which materials some of the shapes are.' };
   } catch (error) {
     if (sent) notify(error.message, 8000);
     else {
@@ -18001,7 +18020,7 @@ async function unpackFromLink(text) {
     }
     return JSON.parse(await new Blob(parts).text());
   } catch {
-    throw new Error('The drawing in this link is damaged. In basilcad, choose Send to BasilWET again.');
+    throw new Error('The drawing in this link is damaged. In basilcad, choose Send to BasilTEM again.');
   }
 }
 
@@ -18040,7 +18059,7 @@ async function copyDrawing() {
   const text = JSON.stringify(currentDrawing());
   try {
     await navigator.clipboard.writeText(text);
-    notify('Copied. In basilcad choose File ▸ BasilWET ▸ Paste junction', 7000);
+    notify('Copied. In basilcad choose File ▸ BasilTEM ▸ Paste junction', 7000);
   } catch {
     notify('Copying is not allowed here. Save it as a file instead', 5000);
   }
@@ -18069,40 +18088,46 @@ function takeLinkedDrawing() {
   return true;
 }
 addEventListener('message', async ({ origin, source, data }) => {
-  if (origin !== new URL(BASILCAD).origin || data?.kind !== 'basilwet-drawing') return;
+  const former = data?.kind === 'basilwet-drawing'; // from basilcad before its build 579
+  if (origin !== new URL(BASILCAD).origin || !(former || data?.kind === 'basiltem-drawing')) return;
   const answer = await takeDrawing(data.drawing, { sent: true });
-  source.postMessage({ kind: 'basilwet-answer', id: data.id, ...answer }, origin);
+  source.postMessage({ kind: former ? 'basilwet-answer' : 'basiltem-answer', id: data.id, ...answer }, origin);
 });
 // ---------- the live panel in basilcad ----------
 // Messages, all with the window that holds this one:
-//   here   { kind: 'basilwet-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
+//   here   { kind: 'basiltem-live', id, drawing, detail, selected, lines, theme }   after each edit. Without drawing only the
 //          rest changed. selected: ids of the closed shapes that are selected, lines: of the open lines
-//   back   { kind: 'basilwet-panel', ready: true }          this page listens now
-//          { kind: 'basilwet-panel', id, detail }           to keep in the drawing
-//          { kind: 'basilwet-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
-//          { kind: 'basilwet-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
-//          { kind: 'basilwet-panel', id, select }           ids of the shapes to select
-//          { kind: 'basilwet-panel', id, step }             'undo' or 'redo', from the keyboard
+//   back   { kind: 'basiltem-panel', ready: true }          this page listens now
+//          { kind: 'basiltem-panel', id, detail }           to keep in the drawing
+//          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
+//          { kind: 'basiltem-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
+//          { kind: 'basiltem-panel', id, select }           ids of the shapes to select
+//          { kind: 'basiltem-panel', id, step }             'undo' or 'redo', from the keyboard
+// basilcad before its build 579 says basilwet-live and basilwet-panel. It is answered in its own words, and until the first
+// message tells which one it is, this page says that it is ready in both.
 // Any page may hold the panel: it reads nothing that is stored here and gives back only what comes from the drawing.
 const IN_PANEL = location.hash === '#panel' && parent !== window;
+const PANEL_KINDS = { 'basiltem-live': 'basiltem-panel', 'basilwet-live': 'basilwet-panel' }; // what is heard: how it is answered
 let holderOrigin = null,
+  answerKind = 'basiltem-panel',
   stopPanelRun = () => {},
   panelRun = 0,
   calculatedKey = '';
 
 const MOST_SELECTED = 2000,
   MEMBRANE_COLOUR = '#2563c9'; // of the lines
-const tellBasilcad = message => parent.postMessage({ kind: 'basilwet-panel', id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
+const tellBasilcad = message => parent.postMessage({ kind: answerKind, id: panel.id, ...message }, holderOrigin ?? '*'); // prettier-ignore
 
 function startPanel() {
   state.page = 'panel';
   state.set = newSet(newDesign(PANEL_WALL));
   const main = document.createElement('main');
   main.id = 'panel';
-  main.innerHTML = `<div id="panel-head"></div><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilWET v${$('version-number').textContent}</p>`;
+  main.innerHTML = `<div id="panel-head"></div><div id="panel-body"><p class="waiting">Waiting for the drawing…</p></div><p class="note version">BasilTEM v${$('version-number').textContent}</p>`;
   document.body.prepend(main);
   addEventListener('message', ({ source, origin, data }) => {
-    if (source !== parent || data?.kind !== 'basilwet-live') return;
+    if (source !== parent || !Object.hasOwn(PANEL_KINDS, String(data?.kind))) return;
+    answerKind = PANEL_KINDS[data.kind];
     holderOrigin = origin === 'null' ? '*' : origin;
     takeLiveDrawing(data);
   });
@@ -18113,7 +18138,7 @@ function startPanel() {
     drawPanelMap();
     if (panel.tab === 'moisture') drawMonths();
   }).observe(main);
-  tellBasilcad({ ready: true });
+  for (const kind of Object.values(PANEL_KINDS)) tellBasilcad({ kind, ready: true });
 }
 function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
   if (['light', 'dark'].includes(theme) && document.documentElement.dataset.theme !== theme) {
@@ -18122,7 +18147,7 @@ function takeLiveDrawing({ id, drawing, detail, selected, lines, theme }) {
     if (panel.tab === 'moisture') drawMonths();
   }
   if (drawing) {
-    if (id !== panel.id || !!panel.junction !== !!drawing[NOTES_KEY]?.set) {
+    if (id !== panel.id || !!panel.junction !== !!notesOf(drawing)?.set) {
       stopMoisture();
       openInPanel({ id, drawing, detail });
     } else if (panel.detail) panel.detail = cleanDetail(detail); // undo in basilcad brings an earlier one back
@@ -18788,7 +18813,7 @@ const ACTIONS = {
   },
   importText: () => importText($('import-text').value),
   exportSet: () => downloadJson(fileName(state.set, '.json'), setRecordOf(state.set, APP_NAME)),
-  exportAll: () => downloadJson('basilwet-sets.json', savedSets()),
+  exportAll: () => downloadJson('basiltem-sets.json', savedSets()),
   exportJson: () => downloadJson(fileName(state.design, '.json'), currentRecord()),
   exportCsv: () => download(fileName(state.analysis.design, '.csv'), dailyCsv(state.analysis), 'text/csv'),
   exportReport: () =>

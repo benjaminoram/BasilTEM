@@ -10,7 +10,7 @@ const fileName = (design, ending) => {
   return (name || 'analysis') + ending;
 };
 const asJson = data => JSON.stringify(data, null, 1);
-const APP_NAME = 'BasilWET v' + APP_VERSION;
+const APP_NAME = 'BasilTEM v' + APP_VERSION;
 const currentRecord = () => recordOf(currentBuildUp(), APP_NAME);
 
 function linkDownload(name, blob) {
@@ -69,5 +69,5 @@ const reportFile = analysis => `<!DOCTYPE html>
 <style>${REPORT_STYLE}</style>
 <h1>Hygrothermal calculation report</h1>
 ${reportBody(analysis, state.cases)}
-<p class="note">Produced with BasilWET version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
+<p class="note">Produced with BasilTEM version ${APP_VERSION}. Simulation following BS EN 15026:2023.</p>
 </html>`;

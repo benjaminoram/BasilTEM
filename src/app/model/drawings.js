@@ -5,7 +5,8 @@
 //   junction.drawing   null, or { shapes: [{ name, k, cat, points }] } as the engine takes them
 const DRAWING_FORMAT = 'basil-drawing',
   DRAWING_VERSION = 10, // basilcad's file format since its build 457
-  NOTES_KEY = 'x-basilwet', // basilcad leaves keys that start with x- alone
+  NOTES_KEY = 'x-basiltem', // basilcad leaves keys that start with x- alone
+  FORMER_NOTES_KEY = 'x-basilwet', // until version 43, when the app was called BasilWET. Drawings still have it
   MAX_SHAPES = 400,
   MAX_SHAPE_NUMBERS = 2000,
   MAX_DRAWN = 100000, // mm from the room corner
@@ -13,6 +14,7 @@ const DRAWING_FORMAT = 'basil-drawing',
 // Library materials that the drawing offers as types besides its own
 const DRAWN_MATERIALS = ['mw35', 'pir_f', 'xps', 'eps38', 'wf_int', 'sw', 'ply', 'osb', 'gyp', 'aac460', 'block_dense', 'conc', 'steel', 'steel_s']; // prettier-ignore
 
+const notesOf = data => data?.[NOTES_KEY] ?? data?.[FORMER_NOTES_KEY];
 const threeDigits = k => String(+k.toPrecision(3));
 const typeNameOf = ({ name, k }) => (k > 0 ? `${name}, λ ${threeDigits(k)}` : name);
 const fitsDrawing = context => !!HX.junctionShapes(junctionInput(context));
@@ -42,8 +44,9 @@ function drawingOf(context, { title, colourOf, app, address }) {
       'Move, copy or change the shapes inside the red frame. Later shapes cover earlier ones.',
       'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
       'Use level and upright edges only. Outside the frame the build-ups go on as they are.',
-      'Then choose Send to BasilWET, or File ▸ Save and open that file on its Junctions page.',
+      'Then choose Send to BasilTEM, or File ▸ Save and open that file on its Junctions page.',
     ];
+  const notes = { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) };
   return {
     format: DRAWING_FORMAT,
     version: DRAWING_VERSION,
@@ -79,7 +82,8 @@ function drawingOf(context, { title, colourOf, app, address }) {
     ].map((object, n) => ({ id: n + 1, ...object })),
     currentLayer: 'Materials',
     sheets: [],
-    [NOTES_KEY]: { junction: context.junction.id, type: context.type, title, address, set: setForPanel(context) },
+    [NOTES_KEY]: notes,
+    [FORMER_NOTES_KEY]: notes, // basilcad before its build 579 looks for this one
   };
 }
 // What the live panel in basilcad needs to calculate the junction without this page: the build-ups that meet, and the
@@ -139,7 +143,7 @@ function squaredOf(corners) {
 const LAMBDA_IN_NAME = /^(.*?)[,;]?\s*(?:λ|lambda|k)\s*=?\s*(\d*[.,]?\d+)\s*(?:W\/mK)?$/i;
 // The material that a type stands for, or null
 function materialOfType(name, type) {
-  const own = type?.[NOTES_KEY];
+  const own = notesOf(type);
   if (own && own.label === name) {
     const k = own.k == null ? null : Number(own.k);
     if (k === null || (k > 0 && k < 1000)) return cleanDrawnMaterial({ name: own.name, k, cat: own.cat });
@@ -211,9 +215,10 @@ function readDrawing(data) {
   refuseSloping(sloping);
   if (!shapes.length) throw new Error(walls ? 'The drawing has walls but no closed shapes. In basilcad, convert the walls to polygons first.' : 'The drawing has no closed shapes.'); // prettier-ignore
   refuseTooMany(shapes);
+  const notes = notesOf(data);
   return {
-    junction: String(data[NOTES_KEY]?.junction ?? ''),
-    type: String(data[NOTES_KEY]?.type ?? ''),
+    junction: String(notes?.junction ?? ''),
+    type: String(notes?.type ?? ''),
     shapes,
     unknown: [...new Set(shapes.filter(s => !s.material).map(s => s.typeName))],
     walls,

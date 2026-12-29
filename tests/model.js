@@ -282,6 +282,10 @@ const CHECKS = {
       analysis = app.analysisOf(roof, input, app.HX.assess(input)),
       { between } = app.condensationOf(analysis);
     assert.equal(analysis.judgement.headline, 'Water collects in the insulation');
+    // the deck dries while the insulation gets wetter
+    const valueOf = kind => analysis.judgement.checks.find(c => c.kind === kind).value;
+    assert.match(valueOf('wetInsulation'), /g\/m², rising by \d/);
+    assert.match(valueOf('balance'), /^Falling by \d/);
     assert.ok(between.likelyMonths > 5, `${between.likelyMonths} months`);
     assert.deepEqual([between.worst.position.left, between.worst.position.right], [0, 1]);
     // sealed polythene lets as little room air past it as a building with q50 = 0.6. Above the insulation it does nothing

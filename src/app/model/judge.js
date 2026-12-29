@@ -66,21 +66,30 @@ function timberCheck(timber, design) {
 }
 // Highest water content of the final year in insulation that cannot absorb it, g/m2. 0 for other layers
 const DRIPS = 200; // g/m2 from which water can run off
-function waterHeld(result, design, i) {
+function waterHeld(result, design, i, days = finalYear) {
   const { id, d } = design.layers[i],
     m = material(id, design);
   if (!m.ins || m.h || m.min || i <= result.vented) return 0;
-  return Math.max(...finalYear(result.layerWater[i])) * d;
+  return Math.max(...days(result.layerWater[i])) * d;
 }
+const yearBeforeLast = daily => daily.slice(-2 * DAYS, -DAYS);
+// "rising by 12 g/m² a year". gain: g/m2 in a year
+function trendText(gain) {
+  if (Math.abs(gain) < 0.5) return 'steady';
+  return `${gain > 0 ? 'rising' : 'falling'} by ${formatNumber(Math.abs(gain))} g/m² a year`;
+}
+const wholeElement = design =>
+  `whole ${isRoof(design) ? ceilingName(design) : ELEMENT(design).tilt > 60 ? 'wall' : 'floor'}`;
 function wetInsulationChecks(result, design) {
   return design.layers.flatMap(({ id }, i) => {
     const grams = waterHeld(result, design, i);
     if (grams <= 100) return [];
+    const trend = result.years > 1 ? `, ${trendText(grams - waterHeld(result, design, i, yearBeforeLast))}` : '';
     return {
       kind: 'wetInsulation',
       status: grams > 500 ? 'fail' : grams > DRIPS ? 'warn' : 'ok',
-      title: `Water in the ${shortName(id, design).toLowerCase()}`,
-      value: formatNumber(grams) + ' g/m²',
+      title: `Water in the ${shortName(id, design).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`,
+      value: `${formatNumber(grams)} g/m²${trend}`,
       text: 'Peak water held in insulation that cannot absorb it. Above about 200 g/m² it can run off or drip.',
     };
   });
@@ -106,20 +115,20 @@ function studCondensationCheck({ studs }, design) {
       : `The air beside the ${studName(design)}s never reaches saturation in the final year.${held}`,
   };
 }
-function balanceCheck({ drift, totalWater, years }) {
+function balanceCheck({ drift, totalWater, years }, design) {
   const gain = drift * 1000, // g/m2 in the last year
     total = mean(finalYear(totalWater)) * 1000,
-    rising = years > 1 && gain > 50 && gain / total > 0.01,
-    sign = Math.abs(gain) < 0.5 ? '' : gain > 0 ? '+' : '−';
-  let text = `The yearly cycle repeats after ${years} years, so moisture is not building up.`;
+    rising = years > 1 && gain > 50 && gain / total > 0.01;
+  let text = `The yearly cycle repeats after ${years} years, so the total is not building up. One layer can still get wetter while another dries.`;
   if (rising)
     text = `Water content is still rising after ${years} years. Thick walls can take decades to settle. If the curve is not flattening, the build-up cannot dry fast enough.`;
-  else if (gain < -50) text = 'The construction is still drying out, year by year.';
+  else if (gain < -50)
+    text = `The ${wholeElement(design)} is still drying out, year by year. One layer can still get wetter while another dries.`;
   return {
     kind: 'balance',
     status: rising ? 'warn' : 'ok',
-    title: 'Moisture balance over the years',
-    value: `${sign}${formatNumber(Math.abs(gain))} g/m² a year`,
+    title: `Change in total water, ${wholeElement(design)}`,
+    value: years > 1 ? capitalise(trendText(gain)) : 'Not known after one year',
     text,
   };
 }
@@ -174,7 +183,7 @@ function allChecks(result, design, input) {
     checks.push(studCondensationCheck(result, design));
   }
   checks.push(...result.timber.map(t => timberCheck(t, design)), ...wetInsulationChecks(result, design));
-  checks.push(balanceCheck(result), dewPointCheck(result));
+  checks.push(balanceCheck(result, design), dewPointCheck(result));
   if (input.weakSpotFactor > 0)
     checks.push(
       surfaceFactorCheck(

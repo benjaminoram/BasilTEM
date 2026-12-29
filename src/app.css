@@ -489,16 +489,25 @@ svg .m {
 .chk > div {
   display: grid;
   border-bottom: 1px solid var(--line);
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr);
   gap: 2px 8px;
   padding: 9px 0;
 }
-.chk > div > b {
+/* the value stands beside the title, or under it when it is long */
+.chk > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.chk h3 {
+  flex: 1 1 9em;
+}
+.chk b {
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 .chk p {
-  grid-column: 2/4;
+  grid-column: 2;
   color: var(--mut);
   max-width: 80ch;
   font-size: 13px;

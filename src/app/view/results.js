@@ -54,7 +54,7 @@ const checkList = checks =>
   checks
     .map(
       c =>
-        `<div>${icon(c.status)}<h3>${escapeHtml(c.title)}</h3><b>${escapeHtml(c.value)}</b><p>${escapeHtml(c.text)}</p></div>`,
+        `<div>${icon(c.status)}<div><h3>${escapeHtml(c.title)}</h3><b>${escapeHtml(c.value)}</b></div><p>${escapeHtml(c.text)}</p></div>`,
     )
     .join('');
 

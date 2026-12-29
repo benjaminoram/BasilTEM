@@ -24,19 +24,28 @@ const PALETTE_ACTIONS = {
     if (state.palettes.open === 'layers') showDrawing();
     drawCharts();
   },
+  // The page stays where it is. It may not get shorter before the new chart is drawn, or after that if the place in view would go.
   showChart(key) {
     state.palettes.chart = key;
     const body = $('palette-charts').querySelector('.palette-body'),
-      from = body.querySelector('.tabbar').scrollLeft;
-    body.innerHTML = chartsBody(state.analysis);
-    const bar = body.querySelector('.tabbar'),
-      tab = bar.querySelector('[aria-selected=true]');
-    bar.scrollLeft = from;
+      [bar, pane] = body.children,
+      place = () => [scrollY, body.scrollTop],
+      [pageTop, bodyTop] = place(),
+      height = pane.offsetHeight + 'px';
+    for (const tab of bar.children) tab.setAttribute('aria-selected', tab.dataset.value === key);
+    pane.style.minHeight = height;
+    pane.innerHTML = chartViews(state.analysis)[key][1];
+    drawCharts();
+    pane.style.minHeight = '';
+    if (place().join() !== [pageTop, bodyTop].join()) {
+      pane.style.minHeight = height;
+      scrollTo(0, pageTop);
+      body.scrollTop = bodyTop;
+    }
+    const tab = bar.querySelector('[aria-selected=true]');
     bar.scrollLeft +=
       Math.max(0, tab.offsetLeft + tab.offsetWidth + 24 - bar.scrollLeft - bar.clientWidth) -
       Math.max(0, bar.scrollLeft - tab.offsetLeft + 24);
-    tab.focus({ preventScroll: true });
-    drawCharts();
   },
   pickLayer(index) {
     state.pickedLayer = state.pickedLayer === +index ? null : +index;

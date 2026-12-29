@@ -3,7 +3,7 @@
 // floor that goes on beyond the drawing, and mould on the coldest surface of the detail, whose temperature factor is known.
 //   part   { sides, kind, design, layers, name }
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
-//            layers    of the drawing, outside to room: { id, name, d, like, key, insulating }. like: name of the material whose moisture
+//            layers    of the drawing, outside to room: { id, name, d, like, key, crossed }. crossed: by studs. like: name of the material whose moisture
 //                      values are used, if it is another one. key: of the joint on its outer side, in detail.membranes
 // What the user adds is kept with the detail:
 //   roof        'flat' or 'loft': what lies above a ceiling. null follows the outermost layer
@@ -48,7 +48,7 @@ function designOfElement({ kind, layers: drawn }, detail) {
     layers = [],
     put = [],
     studs = detail.studs[kind],
-    crossed = studs ? layerWithStuds(drawn, studs) : -1;
+    crossed = studs ? crossedDepths(drawn, studs) : [];
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
@@ -67,10 +67,8 @@ function designOfElement({ kind, layers: drawn }, detail) {
       if (like.name !== name) shown.like = like.name;
     }
     if (membrane) put.push({ id: membrane, d: 0 });
-    const insulating = !!material(layer.id, design).ins;
-    if (insulating && n === crossed) put.push(...layersWithStuds(layer, studs));
-    else put.push(layer);
-    layers.push({ ...shown, id: layer.id, insulating });
+    put.push(...splitByStuds(layer, crossed[n]));
+    layers.push({ ...shown, id: layer.id, crossed: crossed[n] > 0 });
   });
   const outermost = material(put[0].id, design),
     element = kind === 'roof' ? (detail.roof ?? (outermost.ins ? 'loft' : 'flat')) : kind,
@@ -89,9 +87,12 @@ function plainParts() {
     for (const design of [wallDesign, otherDesign]) if (design) parts.push({ kind: 'design', sides: [], design: clone(design), layers: [], name: fullTitle(design) }); // prettier-ignore
   } else
     for (const { side, kind, layers } of layout?.elements ?? []) {
-      const alike = parts.find(p => p.kind === kind && JSON.stringify(p.drawn) === JSON.stringify(layers));
-      if (alike) alike.sides.push(side);
-      else parts.push({ ...designOfElement({ kind, layers }, detail), kind, sides: [side], drawn: layers });
+      const makeUp = list => JSON.stringify(list.map(({ name, k, cat, d }) => [name, k, cat, Math.round(d * 10)])),
+        alike = parts.find(p => p.kind === kind && makeUp(p.drawn) === makeUp(layers));
+      if (alike) {
+        alike.sides.push(side);
+        alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...layer.shapes, ...layers[n].shapes], regions: [...layer.regions, ...layers[n].regions] })); // prettier-ignore
+      } else parts.push({ ...designOfElement({ kind, layers }, detail), kind, sides: [side], drawn: layers });
     }
   for (const { design } of parts) {
     design.id = 'panel';

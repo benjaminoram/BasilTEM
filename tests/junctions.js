@@ -549,6 +549,46 @@ const CHECKS = {
     app.readForPanel(drawn('w_tf_brick', 'wall').drawing);
     for (const U of flanksU()) near(U, plainU, 0.002, 'U-value without studs');
 
+    // across still air, alone or with the insulation beside it, in timber and in steel
+    for (const [id, crossed, keys] of [
+      ['w_cav_block', ['air'], 'Closed gap'],
+      ['w_tf_pir', ['pir_f', 'air'], `${name('pir_f')} + Closed gap`],
+    ])
+      for (const stud of ['timber', 'steel']) {
+        read(id, 'wall', { studs: { wall: { layer: keys, material: stud } } });
+        const { design: own } = app.plainParts()[0],
+          bridged = own.layers.filter(l => l.bridged).map(l => l.id),
+          flow = app.engineInput(own),
+          { unbridgedU: U, plainU: without } = HX.steady(flow);
+        assert.deepEqual(bridged, crossed, id);
+        assert.equal(own.stud.material, stud);
+        assert.ok(Math.abs(U - without) > 0.003, `${id} ${stud} ${U}`);
+        assert.equal(U > without, stud === 'steel' || id === 'w_tf_pir', `${id} ${stud}`);
+        for (const found of flanksU()) near(found, U, 0.004, `${id} with ${stud} across the air`);
+      }
+    assert.deepEqual(HX.detail(panel.input).gaps.length, 1);
+    // the depth is measured from the room, so low studs may stand in the air alone
+    app.changeStuds(panel.detail, 'wall', 'depth', '45');
+    assert.deepEqual(app.plainParts()[0].design.layers.filter(l => l.d === 20 || l.d === 25 || l.d === 30).map(l => [l.id, l.d, !!l.bridged]), [['pir_f', 30, false], ['pir_f', 20, true], ['air', 25, true]]); // prettier-ignore
+
+    // a wall that a floor cuts in two counts once, and all its pieces and gaps get the studs
+    const part = (type, a, b, c, d) => ({ kind: 'rect', type, start: [a, b], end: [c, d] }),
+      cut = {
+        ...{ format: 'basil-drawing', version: 10, layers: [] },
+        types: ['Brick', 'Insulation', 'Plasterboard', 'Slab'].map(type => ({ name: type })),
+        objects: [
+          part('Brick', 0, -1000, 215, 1000),
+          ...[[-1000, -75], [75, 1000]].flatMap(([a, b]) => [part('Insulation', 215, a, 265, b), part('Plasterboard', 315, a, 328, b)]), // prettier-ignore
+          part('Slab', 107, -75, 1300, 75),
+        ],
+      },
+      airs = [-500, 500].map(y => ({ at: [800, y], kind: 'room' }));
+    app.openInPanel({ id: 'cut', drawing: cut, detail: { airs, studs: { wall: { layer: `${wool} + Closed gap` } } } });
+    app.readForPanel(cut);
+    assert.deepEqual(app.plainParts().map(p => p.sides.length), [2]); // prettier-ignore
+    assert.equal(panel.input.stillAir.length, 2);
+    assert.equal(panel.input.shapes.filter(shape => shape.k > 0.036 && shape.k < 0.07).length, 2);
+
     // joists of a cold loft are lower than its insulation
     read('l_cold_br', 'roof');
     app.chooseStuds(panel.detail, 'roof', name('mw44'));

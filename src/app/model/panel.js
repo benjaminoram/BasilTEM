@@ -128,7 +128,7 @@ function readDetailForPanel(drawing) {
   panel.layout = HX.detailLayout(input);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];
-  else panel.input = { ...input, shapes: shapesWithStuds(panel.shapes) };
+  else panel.input = { ...input, ...heatWithStuds(panel.shapes) };
 }
 const PANEL_PROBLEMS = {
   full: { title: 'Where is the air?', text: 'The shapes run to every side, so there is no air beside them. Switch off a side where nothing goes on.' }, // prettier-ignore

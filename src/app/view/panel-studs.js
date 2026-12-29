@@ -11,33 +11,35 @@ function panelStuds() {
     )
     .join('');
 }
+const AIRSPACE = 'the still airspace';
+const layerName = ({ name, cat, d }) => `${cat === 'Air' ? AIRSPACE : name}, ${formatNumber(d)} mm`;
 function studsOfKind(kind, parts) {
   if (!parts.length) return '';
   const studs = panel.detail.studs[kind],
-    names = [...new Set(parts.flatMap(({ layers }) => layers.filter(l => l.insulating).map(l => l.name)))],
-    known = !studs || names.includes(studs.layer),
-    options = [['', 'None'], ...(known ? [] : [[studs.layer, `${studs.layer} (not in the drawing now)`]]), ...names.map(name => [name, `In ${name}`])], // prettier-ignore
-    title = `<h3>${STUD_TITLES[kind]}</h3>`;
-  if (!names.length && !studs)
-    return `${title}<p class="note">They can be set where there is a layer of insulation.</p>`;
-  return `${title}<div class="f"><select id="panel-studs-${kind}" data-panel="studs" data-type="${kind}" aria-label="${STUD_TITLES[kind]}">${optionTags(options, studs?.layer ?? '')}</select></div>
-    ${studs && known ? studSizes(kind, studs, parts) : ''}`; // prettier-ignore
+    choices = new Map(parts.flatMap(({ drawn }) => studChoices(drawn).map(({ key, from, to }) => [key, `${to > from ? 'Across' : 'In'} ${drawn.slice(from, to + 1).map(layerName).join(' and ')}`]))), // prettier-ignore
+    known = !studs || choices.has(studs.layer),
+    options = [['', 'None'], ...(known ? [] : [[studs.layer, 'Layers that are not in the drawing now']]), ...choices], // prettier-ignore
+    title = `<h3>${STUD_TITLES[kind]}</h3>`,
+    ventilated = parts.some(({ drawn }) => drawn.some(l => l.ventilated));
+  return `${title}${choices.size || studs ? `<div class="f"><select id="panel-studs-${kind}" data-panel="studs" data-type="${kind}" aria-label="${STUD_TITLES[kind]}">${optionTags(options, studs?.layer ?? '')}</select></div>` : '<p class="note">They can stand in insulation or in still air. This part has neither.</p>'}
+    ${ventilated ? '<p class="note">An airspace marked “Outdoors” is ventilated, so battens in it do not count. Tap it in the picture to make it still air.</p>' : ''}
+    ${studs && known ? studSizes(kind, studs) : ''}`; // prettier-ignore
 }
-function studSizes(kind, studs, parts) {
+function studSizes(kind, studs) {
   const isSteel = !!STUD_MATERIALS[studs.material].steel,
-    layer = parts.map(({ drawn }) => drawn[layerWithStuds(drawn, studs)]).find(Boolean),
+    { whole } = partOfStuds(kind, studs.layer),
     number = (key, label, unit, value) =>
       field(`panel-stud-${kind}-${key}`, label, withUnit(`<input type="number" inputmode="decimal" step="any" id="panel-stud-${kind}-${key}" data-panel="stud" data-type="${kind}|${key}" value="${formatNumber(value, value % 1 ? 1 : 0).replace(/,/g, '')}">`, unit)), // prettier-ignore
     material = field(`panel-stud-${kind}-material`, 'Material', `<select id="panel-stud-${kind}-material" data-panel="stud" data-type="${kind}|material">${optionTags(Object.entries(STUD_MATERIALS).map(([id, { name }]) => [id, name]), studs.material)}</select>`); // prettier-ignore
   return `<div class="sizes">${material}
     ${number('width', 'Width', 'mm', studs.width)}${number('spacing', 'Centre to centre', 'mm', studs.spacing)}
-    ${number('depth', kind === 'wall' ? 'Depth' : 'Depth of the joists', 'mm', Math.round(Math.min(studs.depth ?? layer.d, layer.d) * 10) / 10)}
+    ${number('depth', kind === 'wall' ? 'Depth' : 'Depth of the joists', 'mm', Math.round(Math.min(studs.depth ?? whole, whole) * 10) / 10)}
     ${isSteel ? number('thickness', 'Steel thickness', 'mm', studs.thickness) : number('share', 'Timber share', '%', studs.share * 100)}</div>
     ${isSteel ? '' : '<p class="note">The timber share is for heat loss. It counts plates and noggins too.</p>'}`; // prettier-ignore
 }
 // For the facts about a result
 const spreadFacts = () =>
-  partsWithStuds().map(({ part, layer, k }) => [
+  partsWithStuds().map(({ part, layers }) => [
     STUD_TITLES[part.kind],
-    `Spread evenly through ${escapeHtml(layer.name)}: λ ${formatNumber(layer.k, 3)} counts as ${formatNumber(k, 3)}`,
+    `Spread evenly: ${layers.map(({ layer, k }) => `λ ${formatNumber(layer.k, 3)} of ${escapeHtml(layerName(layer))} counts as ${formatNumber(k, 3)}`).join(', ')}`, // prettier-ignore
   ]);

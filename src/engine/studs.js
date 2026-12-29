@@ -3,11 +3,15 @@
 // in mm. The section runs from the middle of a stud (column 0) to halfway to the next one. A steel C-stud is drawn as an I
 // of the same steel thickness, flange width and depth, so that half of it can stand for the whole.
 
-// Bridged layers around the one with the most resistance, inside any ventilated cavity: { first, last }, or null
+// Studs hold insulation or still air between them
+const canBeCrossed = L => !!L.m.ins || (!!L.m.air && !(L.airChanges > 0));
+// Bridged layers around the one with the most resistance, inside any ventilated cavity: { first, last }, or null. A membrane
+// between two of them does not end the studs
 function studZone(layers) {
   const vented = layers.findLastIndex(L => L.m.air && L.airChanges > 0),
     R = L => L.d / L.m.k,
-    crossed = i => i > vented && !!layers[i] && !!layers[i].m.ins && !!layers[i].bridged;
+    crossed = i => i > vented && !!layers[i] && canBeCrossed(layers[i]) && !!layers[i].bridged,
+    next = (i, step) => (layers[i + step]?.m.mem ? next(i + step, step) : i + step);
   let main = -1;
   layers.forEach((L, i) => {
     if (crossed(i) && (main < 0 || R(L) > R(layers[main]))) main = i;
@@ -15,8 +19,8 @@ function studZone(layers) {
   if (main < 0) return null;
   let first = main,
     last = main;
-  while (crossed(first - 1)) first--;
-  while (crossed(last + 1)) last++;
+  while (crossed(next(first, -1))) first = next(first, -1);
+  while (crossed(next(last, 1))) last = next(last, 1);
   return { first, last };
 }
 // Column widths that double away from an edge, starting with the given one. The last takes what is left.
@@ -124,9 +128,11 @@ const BESIDE = 3; // columns next to the stud, about 20 mm, in which held water 
 //   film      every fifth day of the final year: { day, T, f } of every cell, by rows
 //   section   { widths, studColumns, rows: [{ dx, x, layer }], stud: 1 for each cell of a stud }
 function assessStuds(design, onProgress) {
-  const section = design.studs && studSection(design.layers, design.studs, design.refine);
+  // air gets its resistance as a whole layer, before steel flanges are split off
+  const section = design.studs && studSection(resolveAirLayers(design).layers, design.studs, design.refine);
   if (!section) return null;
-  const { layers, vented } = resolveAirLayers({ ...design, layers: section.layers }),
+  const { layers } = section,
+    vented = layers.findLastIndex(L => L.m.air && L.airChanges > 0),
     weather = weatherOf(design),
     mesh = buildMesh(layers, design.refine),
     { spans } = mesh,

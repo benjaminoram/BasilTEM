@@ -6,6 +6,7 @@
 //   plan        seen from above, so that every surface is upright
 //   cuts        { left, right, bottom, top }: whether the elements go on beyond that side. A missing one is worked out
 //   airs        [{ at: [x, y] in mm, kind }]: what the air there is, 'room', 'outdoors' or 'gap' for still air
+//   stillAir    [{ at, k }]: λ of a closed gap in W/mK, where studs cross it. Otherwise it follows from its thickness
 //   wall        any design in the right place and room, for the climate
 
 const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
@@ -52,7 +53,7 @@ function runsInto(shapes, [axis, end], box) {
 }
 
 // What the drawing says before anything is calculated: its cells, its cuts and the air in it
-function readDetail({ shapes: drawn, cuts: given = {}, airs = [] }) {
+function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [] }) {
   const inMetres = drawn.map(({ points }) => pairsOf(points).map(([x, y]) => [-x / MM, y / MM])),
     lineOf = [0, 1].map(axis => commonLines(inMetres.flat().map(point => point[axis]))),
     shapes = drawn.map(({ name, k, cat }, n) => ({
@@ -106,14 +107,16 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [] }) {
           const [i, j] = [Math.floor(cell / nQ), cell % nQ];
           return [-ps[i + 1], qs[j], -ps[i], qs[j + 1]].map(v => v * MM);
         }),
-        chosen = airs.find(({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)),
+        isInside = ({ at: [x, y] }) => rectangles.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d),
+        chosen = airs.find(isInside),
+        ownK = stillAir.find(isInside)?.k,
         usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
         middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
-      return { group, inside, spans, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
+      return { group, inside, spans, ownK, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
     });
-  for (const region of regions) {
-    const { kind, usual, thickness, group } = region,
-      part = { room: INDOORS, outdoors: usual === 'gap' ? VENTILATED : OUTDOORS }[kind] ?? solid('Closed gap', thickness / stillAirR(thickness), 'Air'); // prettier-ignore
+  for (const [index, { kind, usual, thickness, group, ownK }] of regions.entries()) {
+    const
+      part = { room: INDOORS, outdoors: usual === 'gap' ? VENTILATED : OUTDOORS }[kind] ?? { ...solid('Closed gap', ownK ?? thickness / stillAirR(thickness), 'Air'), region: index }; // prettier-ignore
     group.forEach(cell => (cells[cell] = part));
   }
   const has = kind => regions.some(r => r.kind === kind),
@@ -149,7 +152,8 @@ function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCu
 }
 // The layers of a plain element. outwards: its cells from the room surface to the edge of the drawing. count: how many of them
 // belong to the element itself. A skin in front of a ventilated cavity does not count for the heat flow, but keeps the rain off,
-// so it is told here with the cavity. Returns [{ name, k, cat, d in mm, ventilated, shapes: numbers of the drawn ones }] from outside to the room
+// so it is told here with the cavity. Returns [{ name, k, cat, d in mm, ventilated, shapes and regions: numbers of the drawn
+// ones and of the air }] from outside to the room
 function layersOf(outwards, count, cells, thicknessOf) {
   const isSolid = cell => cells[cell].k > 0,
     end = (from, belongs) => {
@@ -162,12 +166,18 @@ function layersOf(outwards, count, cells, thicknessOf) {
     hasSkin = front > behind && cavity <= WIDEST_GAP && cells[outwards[front]]?.air === 0,
     layers = [];
   outwards.slice(0, hasSkin ? front : count).forEach((cell, n) => {
-    const { name = null, k = null, cat = null, shape = null } = n >= count && n < behind ? {} : cells[cell],
+    const {
+        name = null,
+        k = null,
+        cat = null,
+        shape = null,
+        region = null,
+      } = n >= count && n < behind ? {} : cells[cell],
       last = layers.at(-1),
       d = thicknessOf(cell) * MM;
     if (last && last.name === name && last.k === k) last.d += d;
-    else layers.push({ name, k, cat, d, ventilated: name === null, shapes: [] });
-    if (shape !== null && !layers.at(-1).shapes.includes(shape)) layers.at(-1).shapes.push(shape);
+    else layers.push({ name, k, cat, d, ventilated: name === null, shapes: [], regions: [] });
+    for (const [list, index] of [[layers.at(-1).shapes, shape], [layers.at(-1).regions, region]]) if (index !== null && !list.includes(index)) list.push(index); // prettier-ignore
   });
   return layers.reverse();
 }

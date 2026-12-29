@@ -40,14 +40,17 @@ function steady(design) {
   for (const b of bridges) U += b.added;
   return { layers: L, R, Rsi, Rse, vented, plainU, unbridgedU, U, factor, bridges };
 }
-// Timber framing through the main insulation: mean of the upper and lower limits for one bridged layer.
+// Timber framing through the insulation or still air: mean of the upper and lower limits, over all layers that it crosses.
 function framedU(L, total, share) {
-  const k = L.reduce((b, x, i) => (x.layer.m.ins && x.layer.bridged && (b < 0 || x.R > L[b].R) ? i : b), -1);
-  if (!(share > 0) || k < 0) return null;
-  const frameR = L[k].layer.d / 1000 / 0.13,
-    rest = total - L[k].R,
-    upper = 1 / (share / (rest + frameR) + (1 - share) / (rest + L[k].R)),
-    lower = rest + 1 / (share / frameR + (1 - share) / L[k].R);
+  const zone = studZone(L.map(x => x.layer));
+  if (!(share > 0) || !zone) return null;
+  const crossed = L.slice(zone.first, zone.last + 1).filter(x => !x.layer.m.mem),
+    frameR = x => x.layer.d / 1000 / 0.13,
+    all = values => values.reduce((a, b) => a + b, 0),
+    plainR = all(crossed.map(x => x.R)),
+    rest = total - plainR,
+    upper = 1 / (share / (rest + all(crossed.map(frameR))) + (1 - share) / (rest + plainR)),
+    lower = rest + all(crossed.map(x => 1 / (share / frameR(x) + (1 - share) / x.R)));
   return 2 / (upper + lower);
 }
 // Monthly dew-point method of ISO 13788. wall: result of steady(). clim: twelve values each of T and p outside, Ti and pi inside

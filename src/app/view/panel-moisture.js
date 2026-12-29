@@ -54,7 +54,7 @@ function partLayers({ kind, element, layers, needsSheet }, n) {
     <p class="note">From outside to the room. Membranes are too thin to draw, so choose them where they are.</p>
     ${element === 'loft' ? '<p class="note">Above: concrete tiles, a breather membrane and a ventilated loft.</p>' : ''}
     ${needsSheet ? '<p class="note">Above: an EPDM sheet, because the drawing has no waterproof layer.</p>' : ''}
-    ${layers.map(({ name, d, like, key }, i) => `${key ? joint(key, i) : ''}<p class="layer">${escapeHtml(name)}, ${formatNumber(d, d % 1 ? 1 : 0)} mm${panel.detail.studs[kind]?.layer === name ? `, with ${kind === 'wall' ? 'studs' : 'joists'}` : ''}${like ? `<small>Moisture values of ${escapeHtml(like)}</small>` : ''}</p>`).join('')}
+    ${layers.map(({ name, d, like, key, crossed }, i) => `${key ? joint(key, i) : ''}<p class="layer">${escapeHtml(name)}, ${formatNumber(d, d % 1 ? 1 : 0)} mm${crossed ? `, with ${kind === 'wall' ? 'studs' : 'joists'}` : ''}${like ? `<small>Moisture values of ${escapeHtml(like)}</small>` : ''}</p>`).join('')}
   </details>`; // prettier-ignore
 }
 function aboutMoisture(parts) {

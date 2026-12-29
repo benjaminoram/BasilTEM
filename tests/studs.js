@@ -122,6 +122,40 @@ const CHECKS = {
     assert.ok(balanceError < 0.1 && failedSteps === 0, `balance ${balanceError}%, ${failedSteps} steps`);
     assert.equal(timber, null);
   },
+  'studs can stand in still air, alone or with insulation'() {
+    const crossing = (id, crossed, studs) => {
+      const design = newDesign(id);
+      for (const layer of design.layers) {
+        delete layer.bridged;
+        if (crossed.includes(layer.id) && !layer.airChanges) layer.bridged = 1;
+      }
+      design.frameShare = studs.thickness ? 0 : 0.15;
+      return { ...engineInput(design), studs, years: 1 };
+    };
+    // by hand: 50 mm of still air has 0.18 m2K/W, 50 mm of timber 0.385
+    const air = { d: 50, m: MATERIALS.air, bridged: 1 },
+      leaf = { d: 100, m: { ...MATERIALS.gyp, k: 0.5 } },
+      { U } = HX.steady({ flow: 'side', layers: [leaf, air, leaf], studs: TIMBER, frameShare: 0.2 }),
+      [rest, still, wood] = [0.4 + 0.13 + 0.04, 0.18, 0.05 / 0.13],
+      upper = 1 / (0.2 / (rest + wood) + 0.8 / (rest + still)),
+      lower = rest + 1 / (0.2 / wood + 0.8 / still);
+    assert.ok(Math.abs(U - 2 / (upper + lower)) < 0.002, `U ${U}`);
+    // a ventilated space holds none, and a membrane does not end them
+    const layers = [leaf, { ...air, airChanges: 10 }, { d: 50, m: INSULATION, bridged: 1 }, { d: 0, m: MATERIALS.brm }, air, leaf]; // prettier-ignore
+    assert.deepEqual(HX.studZone(layers), { first: 2, last: 4 });
+    assert.equal(HX.studZone([leaf, { ...air, airChanges: 10 }, leaf]), null);
+    for (const [id, crossed, studs] of [
+      ['w_cav_block', ['air'], STEEL],
+      ['w_tf_pir', ['pir_f', 'air'], TIMBER],
+    ]) {
+      const { balanceError, failedSteps, places } = HX.assessStuds(crossing(id, crossed, studs));
+      assert.ok(balanceError < 0.5 && failedSteps === 0, `${id}: balance ${balanceError}%, ${failedSteps} steps`);
+      assert.ok(
+        places.every(p => p.RH.every(rh => rh > 0 && rh <= 100)),
+        id,
+      );
+    }
+  },
   'studs follow the construction, the element and older files'() {
     const steel = newDesign('w_lsf');
     assert.deepEqual(steel.stud, { material: 'steel', width: 50, thickness: 1.6, spacing: 600 });

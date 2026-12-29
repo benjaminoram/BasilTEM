@@ -1140,6 +1140,23 @@ const CHECKS = {
     await tab('heat');
     await frame.waitForSelector('#panel-map canvas');
     assert.equal(await isWide(), 340);
+    // the frosted palette shows through: a frame is see-through only without a background and in the scheme of the page around it
+    assert.deepEqual(
+      await frame.evaluate(
+        () =>
+          [...document.querySelectorAll('html, body, #panel, #panel-head, #panel-scroll, #panel-body')]
+            .map(e => getComputedStyle(e))
+            .filter(
+              ({ backgroundColor, backgroundImage }) =>
+                backgroundColor !== 'rgba(0, 0, 0, 0)' || backgroundImage !== 'none',
+            ).length,
+      ),
+      0,
+    );
+    assert.deepEqual(
+      await frame.evaluate(() => [document.documentElement, document.body].map(e => getComputedStyle(e).colorScheme)),
+      ['light', 'dark'],
+    );
     // a tap on a layer selects its shapes in the drawing, and a material goes to them
     await choose('Plasterboard', 'xps');
     await page.waitForFunction(() => window.heard.some(m => m.id === 'a' && /^XPS/.test(m.material?.name)));

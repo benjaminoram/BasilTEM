@@ -2054,9 +2054,28 @@ button.entry-name[aria-current] {
   }
 }
 /* in a palette of basilcad: nothing but the panel (view/panel.js) */
+/* The palette is frosted glass, which shows through here: nothing paints the page. A browser keeps a frame see-through only
+   while its root has the colour scheme of the page around it, which is light in both themes, so the body has the theme */
+:root.in-panel,
+:root.in-panel[data-theme] {
+  color-scheme: light;
+}
 .in-panel body {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #1a1f29);
+  --ctl: var(--bg);
+  --mut: light-dark(#47565a, #aebdbf);
+  --line: light-dark(#b3bbc7, #4b566e);
+  --tint: light-dark(#ffffff80, #0000002e);
+  min-height: 0;
   padding: 0;
-  background: var(--bg);
+  background: none;
+}
+.in-panel[data-theme='light'] body {
+  color-scheme: light;
+}
+.in-panel[data-theme='dark'] body {
+  color-scheme: dark;
 }
 .in-panel body > :not(#panel, #tip, #busy) {
   display: none;
@@ -2064,6 +2083,16 @@ button.entry-name[aria-current] {
 #panel {
   --mark: transparent;
   --row: 46px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+/* scrolls by itself, so that nothing passes behind the figures and tabs */
+#panel-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
 }
 #panel::before {
   content: '';
@@ -2076,10 +2105,6 @@ button.entry-name[aria-current] {
   background: var(--acc);
 }
 #panel-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 #panel-body {
@@ -2300,7 +2325,7 @@ button.entry-name[aria-current] {
   text-align: left;
   border: 1px solid var(--line);
   border-radius: 0;
-  background: var(--bg);
+  background: none;
 }
 #panel .layers > * + .layer,
 #panel .stack > * + .layer {
@@ -2352,7 +2377,7 @@ button.entry-name[aria-current] {
   border: 1px solid var(--line);
   border-top: 2px dashed var(--d);
   border-radius: 0;
-  background: var(--bg);
+  background: none;
 }
 #panel .seal {
   display: flex;
@@ -2484,7 +2509,7 @@ figure.studs-at {
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  background: var(--bg);
+  background: none;
 }
 #panel .option > span:first-child {
   flex: 1;

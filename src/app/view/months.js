@@ -134,14 +134,48 @@ function monthsFigure(analysis, only = null) {
     ${legend}<p class="note">Monthly means in °C, ${isStacked(design) ? topText(design) : 'outside on the left'}. ${only !== null ? 'Tap it to see all months.' : state.page === 'panel' ? 'Tap a month to see it larger.' : 'Choose a month to see it larger, day by day.'}</p>${table}`;
 }
 
+// Temperature and dew point of each month on the line with the higher risk, from the outdoor air to the room air, and the places
+// where water condenses: { isBeside, cells, layerEdges, months: [{ T, dew, spots: [{ position, hours, T }] }] }
+function monthCurves(analysis) {
+  const { design, result } = analysis,
+    { startMonth, studs, byMonth } = result,
+    { line, shown } = condensationOf(analysis),
+    isBeside = line === 'beside',
+    cells = isBeside ? cellsBesideStud(studs) : result.cells.map((c, index) => ({ ...c, index })),
+    layerEdges = isBeside ? sectionRows(studs, design).spans : result.spans,
+    months = byMonth.map(({ air: a, ...plain }, month) => {
+      const { T, p } = isBeside ? studs.byMonth[month] : plain;
+      return {
+        T: [a.Te, ...cells.map(c => T[c.index]), a.Ti],
+        dew: [a.pe, ...cells.map(c => p[c.index]), a.pi].map(HX.dewPoint),
+        spots: shown.places
+          .map(({ position, hours }) => ({
+            position,
+            hours: hours[month],
+            T: monthMean(position.T, month, startMonth),
+          }))
+          .filter(({ hours }) => hours),
+      };
+    });
+  return { isBeside, cells, layerEdges, months };
+}
+// Where a place lies in a drawing with the layers at these spans. end: the inner face
+function placeAcross({ kind, left: layer, depth }, { design, result }, { layerEdges }, spans, end) {
+  if (kind === 'studFace') {
+    const metres = depthOf({ kind, depth }, result, design),
+      within = layerEdges.findLastIndex(([start, stop]) => stop > start && start <= metres + 1e-9);
+    return cellsAcross([{ x: metres, layer: within }], layerEdges, spans)[0];
+  }
+  return ['interface', 'studOutside', 'studInside'].includes(kind) ? spans[layer][1] : end;
+}
+
 function drawMonths() {
   const box = $('months');
   if (!box?.clientWidth || !canDraw()) return;
   const { analysis } = state,
-    { design, result } = analysis,
-    { startMonth, studs, byMonth } = result,
-    { line, shown } = condensationOf(analysis),
-    isBeside = line === 'beside',
+    { design } = analysis,
+    curves = monthCurves(analysis),
+    { isBeside, cells, layerEdges, months } = curves,
     { ring } = MONTH_GRAPH,
     buttons = [...box.children],
     isOne = buttons.length === 1,
@@ -157,20 +191,8 @@ function drawMonths() {
     from = left + air,
     to = end - air,
     spans = layerSpans(design, to - from).map(([a, b]) => [a + from, b + from]),
-    cells = isBeside ? cellsBesideStud(studs) : result.cells.map((c, index) => ({ ...c, index })),
-    layerEdges = isBeside ? sectionRows(studs, design).spans : result.spans,
     xs = cellsAcross(cells, layerEdges, spans);
 
-  const months = byMonth.map(({ air: a, ...plain }, month) => {
-    const { T, p } = isBeside ? studs.byMonth[month] : plain;
-    return {
-      T: [a.Te, ...cells.map(c => T[c.index]), a.Ti],
-      dew: [a.pe, ...cells.map(c => p[c.index]), a.pi].map(HX.dewPoint),
-      spots: shown.places
-        .map(({ position, hours }) => ({ position, hours: hours[month], T: monthMean(position.T, month, startMonth) }))
-        .filter(({ hours }) => hours),
-    };
-  });
   const values = months.flatMap(m => [...m.T, ...m.dew, ...m.spots.map(s => s.T)]),
     coldest = Math.floor(Math.min(...values) / 5) * 5,
     warmest = Math.ceil(Math.max(...values) / 5) * 5,
@@ -192,15 +214,6 @@ function drawMonths() {
     );
   }
   const names = stacked && isOne ? stackNames(design, spans, frame, { deep: end, air, left: 2, right: stacked.names - 8 }) : ''; // prettier-ignore
-  // where a place lies in the drawing
-  const xOf = ({ kind, left: layer, depth }) => {
-    if (kind === 'studFace') {
-      const metres = depthOf({ kind, depth }, result, design),
-        within = layerEdges.findLastIndex(([start, end]) => end > start && start <= metres + 1e-9);
-      return cellsAcross([{ x: metres, layer: within }], layerEdges, spans)[0];
-    }
-    return ['interface', 'studOutside', 'studInside'].includes(kind) ? spans[layer][1] : to;
-  };
   const background = [
     ...layerBands(design, spans, top, height),
     isBeside ? studBand(design, spans, top, height) : '',
@@ -226,7 +239,7 @@ function drawMonths() {
       { T, dew, spots } = months[month];
     const rings = [];
     for (const spot of spots.filter(s => s.hours >= LIKELY_HOURS).sort((a, b) => b.hours - a.hours)) {
-      const at = { x: xOf(spot.position), y: y(spot.T) };
+      const at = { x: placeAcross(spot.position, analysis, curves, spans, to), y: y(spot.T) };
       if (!rings.some(r => Math.hypot(r.x - at.x, r.y - at.y) < CLOSE_RINGS)) rings.push(at);
     }
     const lines = [across(dew), across(T)],

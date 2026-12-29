@@ -1,10 +1,11 @@
 // ---------- the picture and the tables of a detail, for a sheet in basilcad ----------
 // basilcad asks with wants: { key, moisture } beside a drawing, usually in a frame that is not shown. The answer is one message, or two if the
 // moisture check is wanted, which takes longer:
-//   { kind: 'basiltem-panel', id, report: { key, version, problem, picture, tables, busy } }
+//   { kind: 'basiltem-panel', id, report: { key, version, problem, picture, tables, graphs, busy } }
 //   key       as asked, so that basilcad knows which drawing it belongs to
 //   problem   { title, text } if there is no result, else null
 //   tables    see heatTables() and moistureTables()
+//   graphs    see moistureGraphs(), once the moisture check is done
 //   busy      true while the moisture check still runs
 let wanted = null; // of the latest drawing
 function wantReport(wants) {
@@ -26,5 +27,6 @@ async function tellReport(asked) {
   if (panel.id !== id || panel.result !== result || panel.moisture?.running) return; // another drawing came
   const { checked } = moistureOf(plainParts()),
     problem = panel.moisture?.error;
-  tell({ ...heat, tables: { ...heat.tables, ...(problem ? {} : moistureTables(checked)) } });
+  if (problem) return tell(heat);
+  tell({ ...heat, tables: { ...heat.tables, ...moistureTables(checked) }, graphs: moistureGraphs(checked) });
 }

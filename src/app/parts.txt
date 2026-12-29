@@ -46,6 +46,7 @@ view/panel-build.js
 view/panel-setup.js
 view/report.js
 view/panel-report.js
+view/panel-graphs.js
 view/picker.js
 view/setup.js
 view/caution.js

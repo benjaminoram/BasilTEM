@@ -1319,6 +1319,21 @@ const CHECKS = {
     assert.match(first.picture.edges + first.picture.isotherms, /^(M-?[\d.]+ -?[\d.]+L-?[\d.]+ -?[\d.]+)+$/);
     assert.deepEqual(Object.keys(first.tables), ['heat', 'materials', 'elements', 'conditions']);
     assert.deepEqual(Object.keys(last.tables), [...Object.keys(first.tables), 'moisture', 'checks', 'layers']);
+    assert.deepEqual(
+      [first.graphs, Object.keys(last.graphs)],
+      [undefined, ['months', 'mould', 'hours', 'water', 'timber']],
+    );
+    assert.equal(last.graphs.months.groups[0].panels.length, 12);
+    assert.equal(first.tables.heat.figures.length, 3);
+    for (const { x, y, lines = [], bars = [] } of Object.values(last.graphs).flatMap(({ groups }) =>
+      groups.flatMap(({ panels }) => panels),
+    )) {
+      assert.ok(lines.length + bars.length);
+      for (const { points } of lines)
+        assert.ok(
+          points.length > 3 && points.every((v, n) => (n % 2 ? v >= y.low && v <= y.high : v >= x.low && v <= x.high)),
+        );
+    }
     for (const { columns, rows } of Object.values(last.tables))
       assert.ok(
         rows.length && rows.every(cells => cells.length === columns.length && !/<|undefined|NaN/.test(cells.join())),

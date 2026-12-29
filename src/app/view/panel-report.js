@@ -1,9 +1,16 @@
 // ---------- what basilcad puts on a sheet: the picture and the report tables of a detail, as plain data ----------
 // basilcad draws them itself, so that they print sharp and follow the scale and the text of the sheet. See tellReport() in the controller
 const REPORT_PICTURE = 1200; // px of its longer side
-const TABLE = (title, columns, rows, note = '') => ({
+// Names of columns begin with # for numbers and ! for verdicts, which basilcad shows as the marks of the panel (icon())
+// more: { status, headline } a verdict on the whole, figures: [[value, name]] as at the top of the panel
+const TABLE = (title, columns, rows, note = '', more = {}) => ({
+  ...more,
   title,
-  columns: columns.map(name => ({ name: name.replace(/^#/, ''), right: name.startsWith('#') })),
+  columns: columns.map(name => ({
+    name: name.replace(/^[#!]/, ''),
+    right: name.startsWith('#'),
+    mark: name.startsWith('!'),
+  })),
   rows: rows.map(cells => cells.map(cell => withoutTags(cell))),
   note,
 });
@@ -52,7 +59,7 @@ function reportPicture({ map, climate }) {
 // The tables that need no simulation. result: of the detail
 function heatTables(result) {
   const { psi, factor, climate, flanks, map } = result,
-    { title } = judgeJunction(result),
+    { title, status } = judgeJunction(result),
     design = detailDesign(panel.detail),
     { conditions } = design,
     { name, country, station } = climateOf(design),
@@ -72,6 +79,15 @@ function heatTables(result) {
         ['Mould on the surface', title],
       ],
       'Steady heat flow in two dimensions (BS EN ISO 10211). For comparing options, not a value for SAP or building control.',
+      {
+        status,
+        headline: withoutTags(title),
+        figures: [
+          [psi === null ? '–' : formatNumber(psi, 3), 'ψ, W/mK'],
+          [formatNumber(factor, 2), 'Factor'],
+          [`${formatNumber(coldestOf(result), 1)} °C`, 'Coldest surface'],
+        ],
+      },
     ),
     materials: TABLE(
       'Materials',
@@ -104,18 +120,18 @@ function moistureTables(parts) {
   return {
     moisture: TABLE(
       'Moisture in the conditions tested',
-      ['Element', 'Condition', 'Verdict', '#Mould index', '#Condensation, h a year', 'Months where it is likely'],
+      ['Element', '!Verdict', 'Condition', '#Mould index', '#Condensation, h a year', 'Months where it is likely'],
       all.map(({ c, name }) => {
         const { shown } = condensationOf(c.analysis),
           { status, mouldIndex } = c.analysis.judgement;
-        return [name, capitalise(caseName(c)), REPORT_STATUS[status], formatNumber(mouldIndex, 1), formatNumber(shown.worst.total), shown.likelyMonths ? monthRanges(shown.likely) : 'None']; // prettier-ignore
+        return [name, REPORT_STATUS[status], capitalise(caseName(c)), formatNumber(mouldIndex, 1), formatNumber(shown.worst.total), shown.likelyMonths ? monthRanges(shown.likely) : 'None']; // prettier-ignore
       }),
       `Likely means ${LIKELY_HOURS} hours or more in a month of the final year.`,
     ),
     checks: TABLE(
       'Moisture checks in the worst condition',
-      ['Element', 'Check', 'Verdict', 'Value'],
-      parts.flatMap(({ part, cases: [worst] }) => worst.analysis.judgement.checks.map(check => [nameOf(part), check.title, REPORT_STATUS[check.status], check.value])), // prettier-ignore
+      ['Element', '!Verdict', 'Check', 'Value'],
+      parts.flatMap(({ part, cases: [worst] }) => worst.analysis.judgement.checks.map(check => [nameOf(part), REPORT_STATUS[check.status], check.title, check.value])), // prettier-ignore
     ),
     layers: TABLE(
       'Construction and material data',

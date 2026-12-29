@@ -70,7 +70,7 @@ const insideFacts = ({ design, input, result }) => [
   ],
   [
     'Air leakage',
-    `q50 = ${input.airtightness}, component coefficient ${formatNumber(HX.leakageCoefficient(input.airtightness), 4)} m³/m²hPa, stack height ${input.stackHeight} m`,
+    `q50 = ${input.airtightness}${HX.airtightnessOf(input) < input.airtightness ? `, but ${HX.airtightnessOf(input)} for this element because its membrane is sealed airtight` : ''}, component coefficient ${formatNumber(HX.leakageCoefficient(HX.airtightnessOf(input)), 4)} m³/m²hPa, stack height ${input.stackHeight} m`,
   ],
   ['Start', `${MONTHS[result.startMonth]}, 20 °C, ${design.conditions.startHumidity}% humidity in all layers`],
 ];

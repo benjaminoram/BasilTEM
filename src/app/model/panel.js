@@ -5,6 +5,7 @@
 //   { plan, cuts, airs, materials, roof, membranes, studs, and the PANEL_CONDITIONS }
 //   plan, cuts, airs   see engine/details.js
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
+//   sealed             keys of the joints whose membrane is airtight
 //   roof, membranes    for the moisture check, see panel-moisture.js
 //   studs              what crosses the insulation, see panel-studs.js
 // Nothing is stored in this browser.
@@ -55,7 +56,7 @@ const panel = {
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials, roof, membranes, studs } = own,
+    { cuts, airs, materials, roof, membranes, sealed, studs } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   return {
@@ -69,6 +70,7 @@ function cleanDetail(data) {
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
+    sealed: (Array.isArray(sealed) ? sealed : []).filter(key => typeof key === 'string' && key.length <= MAX_LAYER_KEYS).slice(0, MAX_CHOSEN_MEMBRANES), // prettier-ignore
     studs: cleanStuds(studs),
   };
 }

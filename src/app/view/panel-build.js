@@ -68,12 +68,19 @@ function partList(part, n) {
     U = panel.result?.flanks?.find(({ side }) => side === sides[0])?.U,
     rows = [],
     crossedRows = [],
-    crossedParts = [];
+    crossedParts = [],
+    sealable = sealableJoints(part),
+    // under a membrane on the room side of the insulation
+    addSeal = joint => {
+      const own = sealable[joint];
+      if (own) rows.push(line => `<label class="seal" style="grid-row:${line}"><input type="checkbox" data-panel="sealed" data-type="${escapeHtml(own.key)}"${own.sealed ? ' checked' : ''}><span>Sealed airtight<small>${SEALED_HELP}</small></span></label>`); // prettier-ignore
+    };
   drawn.forEach((layer, i) => {
     const { key, name, d, like, crossed, id } = layers[i],
       sheet = MATERIALS[membranes[key]]?.name;
     if (sheets[i]) rows.push(line => sheetRow({ membrane: sheets[i].id, ids: sheets[i].ids, more: 'Drawn membrane', line }));
     else if (key && (sheet || isAdding)) rows.push(line => `<button class="sheet" style="grid-row:${line}" data-action="panelJoint" data-value="${escapeHtml(JSON.stringify([key, layers[i - 1].name, name]))}">${sheet ? `<b>${escapeHtml(sheet)}</b><small>Membrane</small>` : '<b>Add it here</b>'}</button>`); // prettier-ignore
+    addSeal(i);
     const size = `${formatNumber(d, d % 1 ? 1 : 0)} mm`;
     if (crossed) {
       crossedRows.push(rows.length + 1);
@@ -100,6 +107,7 @@ function partList(part, n) {
   });
   const last = sheets[drawn.length];
   if (last) rows.push(line => sheetRow({ membrane: last.id, ids: last.ids, more: 'Drawn membrane', line }));
+  addSeal(drawn.length);
   // it starts and ends within a layer where the studs do
   const share = (part, side) => `calc(var(--row) * ${((part?.[side] ?? 0) / (part?.d || 1)).toFixed(2)})`,
     margins = `margin:${share(crossedParts[0], 'above')} 0 ${share(crossedParts.at(-1), 'below')}`;

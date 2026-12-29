@@ -229,7 +229,8 @@ const PANEL_ACTIONS = {
   panelPlan: value => changeDetail(detail => (detail.plan = value === 'plan')),
 };
 // The lists of the panel, by data-panel
-function changeInPanel({ dataset: { panel: what, type }, value }) {
+function changeInPanel({ dataset: { panel: what, type }, value, checked }) {
+  if (what === 'sealed') return changeMoisture(detail => setSealed(detail, type, checked));
   if (what === 'studs') return changeDetail(detail => chooseStuds(detail, type, value));
   if (what === 'stud') return changeDetail(detail => changeStuds(detail, ...type.split('|'), value));
   if (what === 'roof') return changeMoisture(detail => (detail.roof = value || null));

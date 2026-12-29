@@ -647,6 +647,18 @@ const CHECKS = {
       const [lined] = withLines(line(90, name('vcl_foil'), [inner + 4, -1000], [inner + 4, 1000], [-300, 1000]));
       assert.deepEqual(lined.sheets, { [lined.drawn.length - 1]: { id: 'vcl_foil', ids: [90] } });
       assert.deepEqual(sheets(lined), ['vcl_foil']);
+      // sealed airtight, which is kept for the joint
+      const joint = lined.drawn.length - 1,
+        { key } = app.sealableJoints(lined)[joint],
+        next = app.clone(lined.design);
+      next.layers.find(l => l.id === 'vcl_foil').sealed = 1;
+      const sealing = app.fixForDetail(next, lined.design, lined);
+
+      assert.deepEqual(sealing.sealed, { [key]: true });
+      panel.detail = app.cleanDetail({ ...panel.detail, sealed: [key, 5] });
+      const [tight] = app.plainParts();
+      assert.equal(tight.design.layers.find(l => l.id === 'vcl_foil').sealed, 1);
+      assert.deepEqual(app.sealableJoints(tight), { [joint]: { key, sealed: true } });
       assert.equal(lined.design.layers.findIndex(l => l.id === 'vcl_foil'), lined.design.layers.findIndex(l => l.id === 'gyp') - 1); // prettier-ignore
       assert.equal(lined.origins.length, lined.design.layers.length);
       // on both outer faces, and from plain words

@@ -29,6 +29,7 @@ const names = [
   ...[
     'studPlace',
     'linesElsewhere',
+    'sealableJoints',
     'placeStuds',
     'cleanDetail',
     'engineInput',

@@ -11,6 +11,7 @@ const AIR_CHANGE_OPTIONS = [
 ];
 const vapourText = mu => (mu >= 1e5 ? 'vapour tight' : mu);
 
+const SEALED_HELP = 'Taped at laps, edges and pipes';
 function layerRow(design, index, resistance) {
   const layer = design.layers[index],
     m = material(layer.id, design),
@@ -41,6 +42,8 @@ function layerRow(design, index, resistance) {
     );
   } else if (m.ins)
     extra = `<label class="row" style="gap:6px;font-size:14px;flex-wrap:nowrap"><input type="checkbox" id="layer-${index}-bridged" ${layerField('bridged')}${layer.bridged ? ' checked' : ''}>Between studs</label>`;
+  else if (canBeSealed(design, index))
+    extra = `<label class="row" style="gap:6px;font-size:14px;flex-wrap:nowrap" title="${SEALED_HELP}"><input type="checkbox" id="layer-${index}-sealed" ${layerField('sealed')}${layer.sealed ? ' checked' : ''}>Sealed airtight</label>`;
 
   const operation = (sign, action, label, disabled) => button(sign, action, { value: index, label, disabled });
   return `<div class="L">

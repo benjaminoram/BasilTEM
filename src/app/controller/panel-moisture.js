@@ -74,6 +74,9 @@ function changeMoisture(change) {
   if (panel.moisture && !panel.message) checkMoisture();
 }
 
+function setSealed(detail, key, isSealed) {
+  detail.sealed = [...detail.sealed.filter(other => other !== key), ...(isSealed ? [key] : [])];
+}
 // panel.fixes: { analysis, part, list, error }. analysis: the one that the changes are compared with
 async function testPanelFixes(value) {
   const [key, id] = value.split('#'),
@@ -104,13 +107,14 @@ async function testPanelFixes(value) {
   if (isLatest()) showPanel();
 }
 async function usePanelFix(index) {
-  const { conditions, membranes } = panel.fixes.list[index].use;
+  const { conditions, membranes, sealed } = panel.fixes.list[index].use;
   await changeDetail(detail => {
     Object.assign(detail, conditions);
     for (const [key, id] of Object.entries(membranes)) {
       if (id) detail.membranes[key] = id;
       else delete detail.membranes[key];
     }
+    for (const [key, isSealed] of Object.entries(sealed)) setSealed(detail, key, isSealed);
   });
   scrollTo(0, 0);
   if (!panel.message) checkMoisture();

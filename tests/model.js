@@ -284,6 +284,23 @@ const CHECKS = {
     assert.equal(analysis.judgement.headline, 'Water collects in the insulation');
     assert.ok(between.likelyMonths > 5, `${between.likelyMonths} months`);
     assert.deepEqual([between.worst.position.left, between.worst.position.right], [0, 1]);
+    // sealed polythene lets as little room air past it as a building with q50 = 0.6. Above the insulation it does nothing
+    const water = change => {
+      const next = app.clone(roof);
+      change(next);
+      const { layerWater } = app.HX.assess(app.engineInput(app.cleanDesign(next), null, { years: 2 }));
+      return Math.max(...layerWater.find((_, i) => next.layers[i].id === 'pir_g'));
+    };
+    const open = water(() => {}),
+      sealed = water(next => app.changeLayer(next, 2, 'sealed', true));
+    assert.ok(sealed < open / 3, `${open} and ${sealed}`);
+    assert.equal(
+      sealed,
+      water(next => (next.conditions.airtightness = 0.6)),
+    );
+    assert.ok(water(next => next.layers.splice(1, 0, { id: 'dpm', d: 0, sealed: 1 })) > open * 0.9);
+    const fix = app.possibleFixes(analysis).find(f => f.title === 'Seal the membrane airtight');
+    assert.deepEqual(fix.design.layers.map(l => l.sealed).filter(Boolean), [1]); // prettier-ignore
   },
   'months of the simulation add up to its days'() {
     const design = newDesign('w_new_part'),

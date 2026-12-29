@@ -51,11 +51,14 @@ function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
     put = [],
     origins = [], // number of the drawn layer that each of put comes from
     studs = detail.studs[kind],
+    // the room surface has a key of its own
+    keyAt = n => (n > 0 ? [kind, drawn[n - 1].name ?? 'cavity', n < drawn.length ? (drawn[n].name ?? 'cavity') : 'room'].join('|') : null), // prettier-ignore
+    sheet = (id, key) => ({ id, d: 0, ...(detail.sealed.includes(key) && SEALABLE.includes(id) ? { sealed: 1 } : {}) }),
     crossed = studs ? partsAcrossStuds(drawn, studs) : [];
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
-      key = outer ? [kind, outer.name ?? 'cavity', name ?? 'cavity'].join('|') : null,
+      key = keyAt(n),
       membrane = sheets[n]?.id ?? detail.membranes[key],
       layer = { id: 'air', d: thickness },
       shown = { name: ventilated ? 'Ventilated cavity' : name, d: thickness, like: null, key };
@@ -69,13 +72,13 @@ function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
       }
       if (like.name !== name) shown.like = like.name;
     }
-    if (membrane) put.push({ id: membrane, d: 0 });
+    if (membrane) put.push(sheet(membrane, key));
     put.push(...(studs ? splitByStuds(layer, crossed[n]) : [layer]));
     while (origins.length < put.length) origins.push(n);
     layers.push({ ...shown, id: layer.id, crossed: crossed[n]?.crossed >= LEAST_REST ? crossed[n] : null });
   });
   if (sheets[drawn.length]) {
-    put.push({ id: sheets[drawn.length].id, d: 0 });
+    put.push(sheet(sheets[drawn.length].id, keyAt(drawn.length)));
     origins.push(drawn.length);
   }
   const outermost = material(put.find(l => l.d > 0).id, design),
@@ -85,7 +88,14 @@ function designOfElement({ kind, layers: drawn, sheets = {} }, detail) {
   design.layers = [...above, ...put];
   changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
   if (put.some(l => l.bridged)) setStuds(design, studs);
-  return { design, layers, element, needsSheet, origins: [...above.map(() => null), ...origins] };
+  return {
+    design,
+    layers,
+    roomKey: keyAt(drawn.length),
+    element,
+    needsSheet,
+    origins: [...above.map(() => null), ...origins],
+  };
 }
 // The parts that can be checked. Those with the same layers count once
 function plainParts() {

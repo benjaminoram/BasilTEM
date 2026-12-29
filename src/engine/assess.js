@@ -7,7 +7,7 @@
 //   bridges      brackets, wind posts and chimney stacks, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
 //                null. frameShare: timber share of those layers
 //   years        number, or 'auto' to stop when the yearly cycle repeats. start: first month. startHumidity 0 to 1
-//   airtightness q50, stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
+//   airtightness q50 (a membrane layer with sealed: 1 on the room side of the main insulation lowers it, see airtightnessOf()), stackHeight m, leakPercent of driving rain, rainShare, windRainShare (with hourly wind direction)
 //   rainUptake, coatingSd, absorptance (outer surface). finishSd, finishClass (room surface)
 //   weakSpotFactor temperature factor of the coldest junction. chimneyFactor: of the surface beside a chimney stack, 0 if
 //                there is none. refine, substeps: finer grid and time step
@@ -33,6 +33,26 @@ function groundTemperature(airT) {
     peak = months.indexOf(hottest);
   return i => mean + 0.35 * amplitude * Math.cos((2 * Math.PI * (i / 730 - peak - 0.5 - 1.3)) / 12) + 1.5;
 }
+// Insulation layer with the most resistance inside any ventilated cavity, or -1
+function mainInsulationOf(layers, vented) {
+  const R = L => L.d / L.m.k;
+  let main = -1;
+  layers.forEach((L, i) => {
+    if (i > vented && L.m.ins && (main < 0 || R(L) > R(layers[main]))) main = i;
+  });
+  return main;
+}
+// Airtightness q50 of this element. A membrane that is taped at laps, edges and pipes on the room side of the insulation keeps
+// room air out of it as well as in a building at the Passive House level. It is never perfect
+const SEALED_Q50 = 0.6;
+function airtightnessOf({ layers, airtightness }) {
+  const main = mainInsulationOf(
+      layers,
+      layers.findLastIndex(L => L.m.air && L.airChanges > 0),
+    ),
+    isSealed = main >= 0 && layers.some((L, i) => i > main && L.m.mem && L.sealed);
+  return isSealed ? Math.min(airtightness, SEALED_Q50) : airtightness;
+}
 // Cells that exchange air or water: ventilated cavities, air leakage into the cold side of the main insulation or into
 // the loft, and rain leakage behind the cladding.
 function findSources(design, layers, vented, spans) {
@@ -42,11 +62,7 @@ function findSources(design, layers, vented, spans) {
   layers.forEach((L, i) => {
     if (isVented(L)) sources.vented.push({ row: firstCell(i), rate: (L.airChanges * L.d) / 1000 });
   });
-  let main = -1; // insulation layer with the most resistance
-  const R = i => layers[i].d / layers[i].m.k;
-  layers.forEach((L, i) => {
-    if (i > vented && L.m.ins && (main < 0 || R(i) > R(main))) main = i;
-  });
+  const main = mainInsulationOf(layers, vented);
   if (design.loft && vented >= 0) sources.loft = firstCell(vented);
   else if (main >= 0 && design.airtightness > 0) sources.leak = firstCell(main);
   if (design.leakPercent > 0) {
@@ -165,7 +181,8 @@ function boundaryConditions(design, weather) {
     sun = design.outside ? null : planeSun(weather, design.tilt, design.azimuth),
     airT = dailyMean(weather.T),
     airP = dailyMean(weather.p),
-    ground = groundTemperature(weather.T);
+    ground = groundTemperature(weather.T),
+    leakage = leakageCoefficient(airtightnessOf(design));
   const windShare = i => Math.max(0, Math.cos(((weather.dir[i] - (180 + design.azimuth)) * Math.PI) / 180));
   // rain that reaches the surface, kg/m2h
   function rainOnSurface(i) {
@@ -214,7 +231,7 @@ function boundaryConditions(design, weather) {
       Object.assign(B, { sde: 0, rain: 0, wet: 0, sol: 0, Tv: weather.T[i], pv: weather.p[i] });
       outside(B, i);
       const buoyancy = (((1.3 * 9.81 * (design.stackHeight || 5)) / 2) * (Ti - airT[i])) / (Ti + 273.15); // Pa
-      B.leak = buoyancy > 0 ? leakageCoefficient(design.airtightness) * buoyancy : 0;
+      B.leak = buoyancy > 0 ? leakage * buoyancy : 0;
       return B;
     },
   };

@@ -94,6 +94,8 @@ const TYPICAL_THICKNESS = {
   'Floor finishes': 10,
 };
 const typicalThickness = m => (m.mem ? 0 : (TYPICAL_THICKNESS[m.cat] ?? 50));
+// Membranes that can be the airtight layer when they are taped at laps, edges and pipes: { sealed: 1 } in the layer
+const SEALABLE = ['vcl_pe', 'vcl_pe25', 'vcl_foil', 'vcl_br', 'vcl_smart', 'vcl_hv', 'dpm', 'liq', 'brm_air'];
 // Changes the material of a layer. The thickness is kept unless the new material is of another kind.
 function setLayerMaterial(design, index, id) {
   const layer = design.layers[index],
@@ -103,6 +105,7 @@ function setLayerMaterial(design, index, id) {
   layer.id = id;
   if (!after.air) delete layer.airChanges;
   if (!after.ins) delete layer.bridged;
+  if (!SEALABLE.includes(id)) delete layer.sealed;
 }
 const insertLayer = (design, index, id) =>
   design.layers.splice(index, 0, { id, d: typicalThickness(material(id, design)) });
@@ -116,6 +119,9 @@ function changeLayer(design, index, property, value) {
     if (value) layer.bridged = 1;
     else delete layer.bridged;
     if (value && !design.frameShare && !isSteelFrame(design)) design.frameShare = TYPICAL_FRAME_SHARE;
+  } else if (property === 'sealed') {
+    if (value) layer.sealed = 1;
+    else delete layer.sealed;
   } else layer[property] = toNumber(value, layer[property], ...LAYER_LIMITS[property]);
 }
 
@@ -209,6 +215,7 @@ function cleanLayer(layer, materials) {
     d: toNumber(layer.d, 10, 0, LAYER_LIMITS.d[1]),
     ...(+layer.airChanges > 0 ? { airChanges: toNumber(layer.airChanges, 0, ...LAYER_LIMITS.airChanges) } : {}),
     ...(layer.bridged ? { bridged: 1 } : {}),
+    ...(layer.sealed && SEALABLE.includes(layer.id) ? { sealed: 1 } : {}),
   };
 }
 // Rebuilds a design from known settings only, because the data may come from anywhere.

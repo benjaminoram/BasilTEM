@@ -9,6 +9,8 @@ const HX = {
   parseEPW,
   bridgeZone,
   leakageCoefficient,
+  airtightnessOf,
+  SEALED_Q50,
   psat,
   psatWater,
   dewPoint,

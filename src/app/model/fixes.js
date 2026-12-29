@@ -15,6 +15,12 @@ const renderedInsulation = d => [
   { id: 'adh', d: 8 },
 ];
 
+// Sealing only counts on the room side of the insulation, where room air would enter
+function canBeSealed(design, index) {
+  const insulation = mainInsulation(design);
+  return SEALABLE.includes(design.layers[index].id) && insulation >= 0 && index > insulation;
+}
+
 function factsOf({ design, input, judgement }) {
   const { layers } = design,
     materials = layers.map(l => material(l.id, design)),
@@ -31,6 +37,7 @@ function factsOf({ design, input, judgement }) {
     hasInsulation: insulation >= 0,
     vapourTight: !!materials[insulation]?.tight,
     vapourControl: materials.findIndex((m, i) => i > insulation && isVapourControl(m)),
+    unsealed: layers.some(l => l.sealed) ? -1 : layers.findIndex((_, i) => canBeSealed(design, i)),
     gap: outside.findLastIndex(isGap),
     masonry,
     // old wall with the insulation on the room side and no cavity in between
@@ -122,9 +129,15 @@ const FIXES = [
     change: design => (design.conditions.roomTemperature = 20),
   },
   {
+    title: 'Seal the membrane airtight',
+    why: 'Tape its laps, edges and every pipe or fitting, so that room air cannot leak past it.',
+    applies: f => f.unsealed >= 0 && f.conditions.airtightness > HX.SEALED_Q50,
+    change: (design, f) => (design.layers[f.unsealed].sealed = 1),
+  },
+  {
     title: 'Seal air leaks',
     why: 'Tape membranes, seal sockets, loft hatches and joist ends to reach q50 = 3.',
-    applies: ({ conditions }) => conditions.airtightness > TARGET_AIRTIGHTNESS,
+    applies: ({ conditions, layers }) => conditions.airtightness > TARGET_AIRTIGHTNESS && !layers.some(l => l.sealed),
     change: design => (design.conditions.airtightness = TARGET_AIRTIGHTNESS),
   },
   {

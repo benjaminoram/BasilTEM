@@ -89,11 +89,11 @@ function interfaceTraits(layers, left, right, behindCavity) {
   else if (B?.air) mouldClass = classOf(A);
   for (let i = left + 1; i < right; i++) mouldClass = Math.min(mouldClass, layers[i].m.sens ?? 3);
   // information only: bonded mineral contact, the back of the outermost skin (or the face to the ground) where nothing organic is present, or
-  // metal bonded to foam, which has no air space
+  // metal bonded to foam, which has no air space. The underside of a floor over a void above the soil does count
   const info = !!(
     B &&
     ((A.min && B.min) ||
-      (left <= soilCount(layers) && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
+      (left <= soilCount(layers) && !(A.air && soilCount(layers)) && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
       (A.tight && B.ins && B.mu >= 30) ||
       (B.tight && A.ins && A.mu >= 30))
   );
@@ -271,7 +271,8 @@ function monthlyClimate(design, weather, { ground, beyond } = {}) {
       const hour = (MON0[m] + 15) * 24;
       return beyond ? beyond.face(hour) : ground(hour);
     });
-    return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi };
+    // the cold corner of a floor over a void has the open air beside it
+    return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi, besideT: isOverVoid(design) ? T : Tg };
   }
   const To = design.outside === 'void' ? T.map((t, m) => t + 0.2 * (Ti[m] - t)) : T;
   return { T: To, p: p.map((x, m) => Math.min(x, psat(To[m]))), Ti, pi };
@@ -385,7 +386,8 @@ function assess(design, onProgress) {
   function atColdSpot(coldFactor, B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
     let t = between(boundary.airT[i], coldFactor);
-    if (design.outside === 'ground') t = Math.max(t, between(soils ? T[lastSoil] : B.Te, coldFactor));
+    if (design.outside === 'ground' && !isOverVoid(design))
+      t = Math.max(t, between(soils ? T[lastSoil] : B.Te, coldFactor));
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {

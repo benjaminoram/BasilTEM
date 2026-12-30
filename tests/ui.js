@@ -1368,9 +1368,39 @@ const CHECKS = {
     await page.waitForFunction(() => window.heard.at(-1).step === 'undo');
     assert.equal(await page.evaluate(() => window.heard.at(-1).kind), 'basiltem-panel');
     await screenshot(page, 'panel');
+    // a void between a floor and the soil: no pass until its ventilation is chosen
+    const latestB = await page.evaluate(() => window.heard.findLast(m => m.detail).detail),
+      overSoil = {
+        ...{ format: 'basil-drawing', version: 10 },
+        types: ['Clay or silt soil', 'Mineral wool', 'Loft roll, 0.044'].map(name => ({ name })),
+        objects: [
+          { id: 1, kind: 'rect', type: 'Clay or silt soil', start: [-2000, -1200], end: [0, -500] },
+          { id: 2, kind: 'rect', type: 'Mineral wool', start: [0, -1200], end: [215, 2000] },
+          { id: 3, kind: 'rect', type: 'Loft roll, 0.044', start: [-2000, 0], end: [0, 100] },
+        ],
+      };
+    await go('v', overSoil, { moistureLoads: 'normal', directions: 'one', cuts: { left: true, top: true, right: false, bottom: false }, airs: [{ at: [-1000, 1000], kind: 'room' }] }); // prettier-ignore
+    await tab('moisture');
+    await frame.click('.run [data-action=panelMoisture]');
+    await frame.waitForSelector('.part .st');
+    await frame.click('.parts button:has-text("void")');
+    assert.match(await frame.innerText('.part'), /Assumes a ventilated void/);
+    assert.equal(await frame.locator('.parts button:has-text("void") .ic.info').count(), 1);
+    await screenshot(page, 'panel-void');
+    await frame.click('[data-action=panelVoid][data-value=none]');
+    await page.waitForFunction(() => window.heard.findLast(m => m.detail).detail.voidAir === 'none');
+    await frame.waitForSelector('.parts button:has-text("unventilated void")');
+    await frame.waitForSelector('.run', { state: 'detached', timeout: 60000 });
+    await frame.click('.parts button:has-text("void")');
+    assert.match(await frame.innerText('.part'), /mould risk|Mould is likely/);
+    assert.equal(await isWide(), 340);
+    await screenshot(page, 'panel-void-closed');
+    await tab('build');
+    await frame.waitForSelector('.layer:has-text("Unventilated void")');
+    await screenshot(page, 'panel-void-build');
+    await go('b', own, latestB);
     // the picture and the tables for a sheet, once without and once with the moisture check
-    const latest = await page.evaluate(() => window.heard.findLast(m => m.detail).detail),
-      reports = await page.evaluate(
+    const reports = await page.evaluate(
         async message => {
           const before = window.heard.length,
             list = () => window.heard.slice(before).filter(m => m.report);
@@ -1381,7 +1411,7 @@ const CHECKS = {
         {
           id: 'c',
           drawing: own,
-          detail: latest,
+          detail: latestB,
           selected: [],
           theme: 'light',
           wants: { key: 'sheet', moisture: true },

@@ -239,8 +239,21 @@ function layersOf(outwards, count, cells, thicknessOf) {
   });
   return layers.reverse();
 }
+// What lies below a floor over an open void: the void and what it stands over, as layersOf() gives them, with the void last. Null if
+// there is nothing below, or if layersOf() has told it already as a skin in front of a cavity
+function layersBelow(outwards, count, cells, thicknessOf) {
+  const beyond = outwards.slice(count),
+    depth = beyond.findIndex(cell => cells[cell].air !== 0);
+  if (depth < 1) return null;
+  const end = beyond.findIndex((cell, n) => n >= depth && !(cells[cell].k > 0)),
+    solid = beyond.slice(depth, end < 0 ? beyond.length : end),
+    d = sum(beyond.slice(0, depth).map(thicknessOf)) * MM;
+  if (!solid.length) return null;
+  return [...layersOf(solid, solid.length, cells, thicknessOf), { name: null, k: null, cat: null, d, ventilated: true, shapes: [], regions: [] }]; // prettier-ignore
+}
 // The plain elements that go on beyond the cuts: { list: [{ side, kind, U, depth, length, layers, place }], loose }.
 // kind: 'wall', 'roof' with the room below it, or 'floor' with the room above it.
+// below: of a floor, see layersBelow(), or null
 // place: where it is in the drawing, in mm: { across: 0 if its depth runs along x, else 1, surface: of the room, outwards: 1 or -1
 // for the direction of its outer side, along: [from, to] of its length }
 // loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
@@ -296,6 +309,7 @@ function flanksOf(reading, plan) {
           depth: sum(run.map(n => thicknessOf(row[n][0]))),
           length,
           layers: layersOf(fromRoom, run.length, cells, thicknessOf),
+          below: plan || across === 0 || roomFirst ? null : layersBelow(fromRoom, run.length, cells, thicknessOf),
           place: placeOf(fromRoom[0], length, roomFirst),
         });
       }
@@ -345,7 +359,7 @@ function detailLayout(input) {
     beyond: partsAtSides(reading),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
-    elements: [...flanks, ...inner].map(({ side, kind, layers, place, between }) => ({ side, kind, layers, place, between })), // prettier-ignore
+    elements: [...flanks, ...inner].map(({ side, kind, layers, below, place, between }) => ({ side, kind, layers, below, place, between })), // prettier-ignore
     spaces,
   };
 }

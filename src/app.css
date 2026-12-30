@@ -2826,3 +2826,8 @@ figure.studs-at {
     display: none;
   }
 }
+/* a verdict that rests on an assumption has to be seen as one */
+#panel .ic.info {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}

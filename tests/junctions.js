@@ -593,6 +593,60 @@ const CHECKS = {
     assert.deepEqual(parapet.cuts, { right: true, left: false, bottom: true, top: false });
     assert.deepEqual(parapet.elements.map(e => [e.kind, e.layers.map(l => l.name)]), [['roof', ['Felt', 'Insulation', 'Deck']], ['wall', ['Wall']]]); // prettier-ignore
   },
+  'a void below a floor is as damp as its ventilation leaves it'() {
+    const { panel } = app,
+      SOIL = 'Clay or silt soil',
+      WOOL = 'Loft roll, 0.044',
+      rect = (id, type, a, b, c, d) => ({ id, kind: 'rect', type, start: [a, b], end: [c, d] }),
+      objects = [rect(1, SOIL, -2300, -1400, 0, -590), rect(2, SOIL, 215, -1400, 700, -350), rect(3, SOIL, 0, -1400, 215, -950), rect(4, 'Brick', 0, -950, 215, 2150), rect(5, WOOL, -2300, -100, 0, 0), rect(6, 'Softwood', -2300, 0, 0, 22)], // prettier-ignore
+      types = [SOIL, 'Brick', WOOL, 'Softwood'].map(name => ({ name })),
+      gap = { at: [-1000, -300], kind: 'gap' },
+      sloped = { id: 7, kind: 'poly', type: 'Brick', closed: true, points: [[215, 1000], [300, 1100], [215, 1200]] }, // prettier-ignore
+      floorOf = (airs, about = {}, extra = []) => {
+        const drawing = { format: 'basil-drawing', version: 10, layers: [], types, objects: [...objects, ...extra] };
+        app.openInPanel({ id: 'void', drawing, detail: { cuts: { left: true, right: false, top: true, bottom: false }, airs: [{ at: [-1000, 1000], kind: 'room' }, ...airs], ...about } }); // prettier-ignore
+        app.readForPanel(drawing);
+        assert.equal(panel.message, null);
+        return app.plainParts().find(({ kind }) => kind === 'floor');
+      },
+      layersOf = ({ design }) => design.layers.map(({ id, airChanges }) => id + (airChanges ? '~' + airChanges : '')),
+      analysisOf = ({ design }) => {
+        const [first] = app.casesOf(design),
+          input = app.engineInput(first.design, null);
+        return app.analysisOf(first.design, input, HX.assess(input));
+      },
+      indexBelow = ({ design, result }) => result.positions.find(({ kind, right }) => kind === 'interface' && design.layers[right]?.id === 'mw44'); // prettier-ignore
+    for (const extra of [[], [sloped]]) {
+      // not said: taken as ventilated, which is an assumption
+      const assumed = floorOf([], {}, extra);
+      assert.deepEqual([layersOf(assumed), assumed.void], [['mw44', 'sw'], { air: 'vented', isAssumed: true }]);
+      assert.equal(assumed.layers.length, 4);
+      assert.equal(floorOf([], { voidAir: 'vented' }, extra).void.isAssumed, false);
+      assert.deepEqual(layersOf(floorOf([], { voidAir: 'poor' }, extra)), ['soil', 'air~0.3', 'mw44', 'sw']);
+      // still air above bare soil has no ventilation
+      for (const closed of [floorOf([gap], {}, extra), floorOf([], { voidAir: 'none' }, extra)]) {
+        assert.deepEqual([layersOf(closed), closed.design.element], [['soil', 'air', 'mw44', 'sw'], 'floor']);
+        assert.equal(closed.void.isAssumed, false);
+      }
+    }
+    // the underside of the floor counts in the verdict, and what would help can be used here
+    const closed = floorOf([gap]),
+      damp = analysisOf(closed),
+      fixes = app.possibleFixes(damp),
+      useOf = title => app.fixForDetail(fixes.find(fix => fix.title.startsWith(title)).design, damp.design, closed);
+    assert.notEqual(damp.judgement.status, 'ok');
+    assert.ok(!indexBelow(damp).info && indexBelow(damp).maxFinalYear > 2);
+    assert.equal(useOf('Ventilate the void').voidAir, 'vented');
+    const { membranes } = useOf('Cover the soil');
+    assert.deepEqual(Object.values(membranes), ['dpm']);
+    const covered = floorOf([gap], { membranes });
+    assert.deepEqual(layersOf(covered), ['soil', 'dpm', 'air', 'mw44', 'sw']);
+    assert.ok(indexBelow(analysisOf(covered)).maxFinalYear < indexBelow(damp).maxFinalYear);
+    assert.equal(analysisOf(floorOf([], { voidAir: 'vented' })).judgement.status, 'ok');
+    // another void, over open ground that is not drawn as soil, is as it was
+    objects.splice(0, 3);
+    assert.equal(floorOf([]).void, null);
+  },
   'an airspace that is called a floor counts as one, with its joists'() {
     const { panel } = app,
       rect = (id, type, a, b, c, d) => ({ id, kind: 'rect', type, start: [a, b], end: [c, d] }),

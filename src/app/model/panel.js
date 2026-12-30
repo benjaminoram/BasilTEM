@@ -2,7 +2,8 @@
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, openings, materials, roof, membranes, studs, spaces, and the PANEL_CONDITIONS }
+//   { plan, cuts, airs, openings, materials, roof, voidAir, membranes, studs, spaces, and the PANEL_CONDITIONS }
+//   voidAir            how the void between a floor and the soil is ventilated, see panel-voids.js
 //   plan, cuts, airs   see engine/details.js
 //   openings           false: its airs were named before openings were closed, see engine/openings.js
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
@@ -61,7 +62,7 @@ const panel = {
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials, roof, membranes, sealed, studs, spaces } = own,
+    { cuts, airs, materials, roof, membranes, sealed, studs, spaces, voidAir } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   const named = (Array.isArray(airs) ? airs : [])
@@ -76,6 +77,7 @@ function cleanDetail(data) {
     ...Object.fromEntries(PANEL_CONDITIONS.map(key => [key, conditionOf(key)])),
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
+    voidAir: Object.hasOwn(VOID_AIRS, voidAir ?? '') ? voidAir : null,
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
     sealed: (Array.isArray(sealed) ? sealed : []).filter(key => typeof key === 'string' && key.length <= MAX_LAYER_KEYS).slice(0, MAX_CHOSEN_MEMBRANES), // prettier-ignore
     studs: cleanStuds(studs),
@@ -171,6 +173,7 @@ function readDetailForPanel(drawing) {
   panel.layout = HX.detailLayout(input);
   for (const piece of marked) if (!piece.material) piece.choice ??= 'cavity';
   panel.spaces = panel.layout.spaces.map((found, n) => ({ id: marked[n].id, ...found }));
+  panel.layout.elements.forEach(readVoid);
   for (const element of panel.layout.elements) element.sheets = sheetsOfElement(element, panel.lines);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];
@@ -190,6 +193,7 @@ function setAir(region, kind) {
     { at, usual } = region,
     { detail } = panel;
   detail.airs = detail.airs.filter(air => !isInside(air));
+  detail.voidAir = null; // it follows what the air is said to be
   if (kind !== usual) detail.airs.push({ at: at.map(v => Math.round(v * 10) / 10), kind });
 }
 const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };

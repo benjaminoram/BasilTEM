@@ -223,7 +223,12 @@ const PANEL_ACTIONS = {
     const ids = JSON.parse(value);
     changePicked(detail => removeSpaces(detail, ids));
   },
+  panelJoists(value) {
+    PANEL_ACTIONS.panelTab('build');
+    PANEL_ACTIONS.panelStuds(value);
+  },
   panelStuds: value => openPicking({ kind: 'studs', elements: JSON.parse(value) }),
+  panelVoid: key => changeMoisture(detail => (detail.voidAir = key)),
   panelMoisture: () => checkMoisture(),
   panelStopMoisture() {
     stopMoisture();

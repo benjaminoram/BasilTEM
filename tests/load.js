@@ -78,6 +78,7 @@ const names = [
     'changeStuds',
     'addSpaces',
     'removeSpaces',
+    'voidOfDesign',
     'allParts',
     'fixForDetail',
     'layersWithMaterials',

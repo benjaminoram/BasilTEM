@@ -2833,14 +2833,19 @@ figure.studs-at {
     display: none;
   }
 }
+/* a verdict that rests on an assumption has to be seen as one */
+#panel .ic.info {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
 </style></head><body>
 <header>
   <div class="wrap">
     <div class="brand">
       <button id="sky" data-action="toggleSky"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEwMCA3NiA4NjQgODY0IiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgeG1sbnM6YzJwYT0iaHR0cDovL2MycGEub3JnL21hbmlmZXN0Ij48ZGVmcz48ZmlsdGVyIGlkPSJzaGFkb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE3MCUiPjxmZURyb3BTaGFkb3cgZHg9IjAiIGR5PSIxOCIgc3RkRGV2aWF0aW9uPSIxOCIgZmxvb2QtY29sb3I9IiMyYTBjMDQiIGZsb29kLW9wYWNpdHk9Ii41Ii8+PC9maWx0ZXI+PGNsaXBQYXRoIGlkPSJkcm9wQ2xpcCI+PHBhdGggZD0iTTI2NiA2NTAgQyAyODAgNjk4IDM1MCA3NTIgMzUwIDgxOCBBIDg0IDg0IDAgMCAxIDE4MiA4MTggQyAxODIgNzUyIDI1MiA2OTggMjY2IDY1MCBaIi8+PC9jbGlwUGF0aD48ZyBpZD0iYmVoaW5kIj48cGF0aCBkPSJNNjg0IDg2OCBDIDcwMCA5MjAgNzIwIDk0MCA3NTcgOTM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YWE2NGMiIHN0cm9rZS13aWR0aD0iMzAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik05MzAgNDAyIEMgOTc4IDQ3MCAxMDAwIDU0NSAxMDAwIDYxNCBDIDEwMDAgNzcwIDg4MCA4ODQgNzQwIDg1NyBMIDcwMCA2NDAgQyA3MjAgNTIwIDgwMCA0MjUgOTMwIDQwMiBaIiBmaWxsPSIjMmY4YTQyIi8+PHBhdGggZD0iTTkzMCA0MDIgQyA5NzggNDcwIDEwMDAgNTQ1IDEwMDAgNjE0IEMgMTAwMCA3NzAgODgwIDg4NCA3NDAgODU3IFoiIGZpbGw9IiMyMzczM2EiLz48cGF0aCBkPSJNODI2IDQ4NyBRIDg1MCA0ODUgODg5IDUwNSBRIDk1MCA1MjUgOTY2IDU2NyBNODMyIDU3OCBRIDg1MCA1ODIgODUzIDU5MCBRIDkyNSA2MTAgOTQ1IDY3MSBNOTIyIDQyMCBMIDc2MCA4MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmYjM1YSIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIGlkPSJib2R5Ij48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBDIDY0MCA4OTYgNTYwIDg5NCA0OTAgODYyIEMgMzMwIDc5MCAyMjQgNjIwIDIyNCA0NDAgQyAyMjQgMzA2IDI3MCAxODAgMzQxIDc2IFoiIGZpbGw9IiM3NmMyNjIiLz48cGF0aCBkPSJNMzQxIDc2IEMgNTcwIDEyMiA4MzEgMzMwIDgzMSA1ODggQyA4MzEgNzIyIDc3NSA4MzIgNjkwIDg3OCBMIDY4MiA4NzggWiIgZmlsbD0iIzVkYWI1MiIvPjxwYXRoIGQ9Ik0yODEgMjkyIFEgMzE1IDIxNSAzOTQgMjAyIFEgNDY1IDE1MCA1MzggMTgxIE0yOTMgNDExIFEgMzMwIDMxNSA0MzUgMjk0IFEgNTMwIDIzNSA2MTYgMjczIE0zNTUgMTA5IEwgNDY4IDM3NSBNNTMzIDgwOCBRIDUzMCA3MzAgNTkwIDY2MSBRIDY3MCA2NjUgNzM2IDcyMiBNNjE0IDcxOCBMIDY3NCA4NTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNhOGE0MSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ5MCA4NjIgQyAzMzAgNzkwIDIyNCA2MjAgMjI0IDQ0MCBDIDIyNCAzMDYgMjcwIDE4MCAzNDEgNzYgQyA0NDAgOTYgNTQwIDE0NiA2MjUgMjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhM2RjODgiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvZz48ZyBpZD0iZmFjZSI+PHBhdGggZD0iTTM1NCA0NzcgUSAzNzUgNDMyIDQzMCA0MzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE1MjQxYyIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDE4IiBjeT0iNTA3IiByPSIyNCIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjUwMSIgcj0iOCIgZmlsbD0iI2ZmZiIvPjwvZz48ZyBpZD0ibW9ub2NsZSI+PGNpcmNsZSBjeD0iNzM3IiBjeT0iNDY1IiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc1NyIgY3k9IjQ4NCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI1MDciIHI9IjExIi8+PGNpcmNsZSBjeD0iNzg0IiBjeT0iNTMyIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc5MSIgY3k9IjU1OCIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3OTQiIGN5PSI1ODUiIHI9IjExIi8+PGNpcmNsZSBjeD0iNzkzIiBjeT0iNjEzIiByPSIxMSIvPjxjaXJjbGUgY3g9Ijc4NiIgY3k9IjYzOSIgcj0iMTEiLz48Y2lyY2xlIGN4PSI3NzMiIGN5PSI2NjQiIHI9IjExIi8+PGNpcmNsZSBjeD0iNTk4IiBjeT0iNDM0IiByPSIyNiIgZmlsbD0iIzE1MjQxYyIvPjxjaXJjbGUgY3g9IjU4NyIgY3k9IjQyNiIgcj0iOSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik01MzggNDE0IEEgNjQgNjQgMCAwIDEgNTk0IDM2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjU5OCIgY3k9IjQzMSIgcj0iMTA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTExMTYiIHN0cm9rZS13aWR0aD0iNDAiLz48cGF0aCBkPSJNNDg3IDQwMiBBIDExNSAxMTUgMCAwIDEgNTY5IDMyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTA1MDVjIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyBpZD0idGFjaGUiPjxwYXRoIGQ9Ik0zMzEgNjY2IEMgMzcyIDY4NCA0MDAgNjY4IDQxNSA2MzcgQyA0NDYgNTcyIDUyMCA1NzAgNTYyIDU5MCBDIDU5MCA1MzAgNjQ4IDUwOCA2OTUgNTIxIEMgNzM1IDUzMiA3NjUgNTE1IDc3MyA0NzggQyA3ODAgNTY2IDcxMiA2MjAgNjQwIDYxOCBDIDYwNCA2MTggNTc4IDYxMCA1NjUgNjAyIEMgNTQ1IDY3MCA0OTAgNzA2IDQzMCA3MDYgQyAzODUgNzA2IDM1MCA2OTAgMzMxIDY2NiBaIiBmaWxsPSIjMWIyYTIyIi8+PHBhdGggZD0iTTQyOCA2NDAgQyA0NTggNTkyIDUxMiA1ODIgNTUyIDU5OCBNNTg0IDU4MCBDIDYxMiA1NDAgNjUyIDUyOCA2OTAgNTM2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YTVmNTMiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjwvZGVmcz48Zz48ZyBpZD0iY29udGVudCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTEyIDUxMikgc2NhbGUoMSkgdHJhbnNsYXRlKC01MTIgLTUxMikiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMyAyOCkgc2NhbGUoLjkyKSI+PHVzZSBocmVmPSIjYmVoaW5kIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyNSA1NjApIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjMuOCIgcng9IjI0IiByeT0iMjQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMjQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTIxLjYgMTAuNiBBIDI0IDI0IDAgMCAwIDIxLjYgMTAuNiBBIDMwLjAgMzAuMCAwIDAgMSAtMjEuNiAxMC42IFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE0LjQgLTIuNCBBIDE0LjYgMTQuNiAwIDAgMSAtMC41IC0xNC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNC44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODk1IDczNSkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iNS4xIiByeD0iMzIiIHJ5PSIzMiIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIzMiIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjguOCAxNC4xIEEgMzIgMzIgMCAwIDAgMjguOCAxNC4xIEEgNDAuMCA0MC4wIDAgMCAxIC0yOC44IDE0LjEgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTkuMiAtMy4yIEEgMTkuNSAxOS41IDAgMCAxIC0wLjYgLTE5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48dXNlIGhyZWY9IiNib2R5IiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM1MiAyMzIpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjQuOCIgcng9IjMwIiByeT0iMzAiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzAiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTI3LjAgMTMuMiBBIDMwIDMwIDAgMCAwIDI3LjAgMTMuMiBBIDM3LjUgMzcuNSAwIDAgMSAtMjcuMCAxMy4yIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTE4LjAgLTMuMCBBIDE4LjMgMTguMyAwIDAgMSAtMC42IC0xOC4wIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi4wIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAwIDIzMikiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy4yIiByeD0iMjAiIHJ5PSIyMCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyMCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMTguMCA4LjggQSAyMCAyMCAwIDAgMCAxOC4wIDguOCBBIDI1LjAgMjUuMCAwIDAgMSAtMTguMCA4LjggWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTIuMCAtMi4wIEEgMTIuMiAxMi4yIDAgMCAxIC0wLjQgLTEyLjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOTIgNTYwKSI+PGVsbGlwc2UgY3g9IjAiIGN5PSI0LjAiIHJ4PSIyNSIgcnk9IjI1IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjI1IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0yMi41IDExLjAgQSAyNSAyNSAwIDAgMCAyMi41IDExLjAgQSAzMS4yIDMxLjIgMCAwIDEgLTIyLjUgMTEuMCBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xNS4wIC0yLjUgQSAxNS4yIDE1LjIgMCAwIDEgLTAuNSAtMTUuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUuMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ2MCA3NzUpIj48ZWxsaXBzZSBjeD0iMCIgY3k9IjUuNCIgcng9IjM0IiByeT0iMzQiIGZpbGw9IiMwZjRhMjYiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgcj0iMzQiIGZpbGw9IiNhOWRlZjIiLz48cGF0aCBkPSJNLTMwLjYgMTUuMCBBIDM0IDM0IDAgMCAwIDMwLjYgMTUuMCBBIDQyLjUgNDIuNSAwIDAgMSAtMzAuNiAxNS4wIFoiIGZpbGw9IiM0YmE5ZDYiLz48cGF0aCBkPSJNLTIwLjQgLTMuNCBBIDIwLjcgMjAuNyAwIDAgMSAtMC43IC0yMC40IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjkwIDc5MCkiPjxlbGxpcHNlIGN4PSIwIiBjeT0iMy44IiByeD0iMjQiIHJ5PSIyNCIgZmlsbD0iIzBmNGEyNiIgb3BhY2l0eT0iLjU1Ii8+PGNpcmNsZSByPSIyNCIgZmlsbD0iI2E5ZGVmMiIvPjxwYXRoIGQ9Ik0tMjEuNiAxMC42IEEgMjQgMjQgMCAwIDAgMjEuNiAxMC42IEEgMzAuMCAzMC4wIDAgMCAxIC0yMS42IDEwLjYgWiIgZmlsbD0iIzRiYTlkNiIvPjxwYXRoIGQ9Ik0tMTQuNCAtMi40IEEgMTQuNiAxNC42IDAgMCAxIC0wLjUgLTE0LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0LjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MDQgMjQ0KSI+PGVsbGlwc2UgY3g9IjAiIGN5PSIyLjciIHJ4PSIxNyIgcnk9IjE3IiBmaWxsPSIjMGY0YTI2IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIHI9IjE3IiBmaWxsPSIjYTlkZWYyIi8+PHBhdGggZD0iTS0xNS4zIDcuNSBBIDE3IDE3IDAgMCAwIDE1LjMgNy41IEEgMjEuMiAyMS4yIDAgMCAxIC0xNS4zIDcuNSBaIiBmaWxsPSIjNGJhOWQ2Ii8+PHBhdGggZD0iTS0xMC4yIC0xLjcgQSAxMC40IDEwLjQgMCAwIDEgLTAuMyAtMTAuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx1c2UgaHJlZj0iI2ZhY2UiLz48dXNlIGhyZWY9IiNtb25vY2xlIiBmaWx0ZXI9InVybCgjc2hhZG93KSIvPjx1c2UgaHJlZj0iI3RhY2hlIi8+PC9nPjxnIGZpbHRlcj0idXJsKCNzaGFkb3cpIj48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9IiM0YmE5ZDYiLz48ZyBjbGlwLXBhdGg9InVybCgjZHJvcENsaXApIj48Y2lyY2xlIGN4PSIyNTIiIGN5PSI4MDIiIHI9Ijg0IiBmaWxsPSIjOGZkM2VlIi8+PHBhdGggZD0iTTIxMi4yIDgyMiBBIDUzLjggNTMuOCAwIDAgMSAyNTcuNiA3NjUuMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48cGF0aCBkPSJNMjY2IDY1MCBDIDI4MCA2OTggMzUwIDc1MiAzNTAgODE4IEEgODQgODQgMCAwIDEgMTgyIDgxOCBDIDE4MiA3NTIgMjUyIDY5OCAyNjYgNjUwIFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZjFmYiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9nPjwvZz48L2c+PG1ldGFkYXRhPjxjMnBhOm1hbmlmZXN0PkFBQVdnbXAxYldJQUFBQWVhblZ0WkdNeWNHRUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lRQUFBQlpjYW5WdFlnQUFBRWRxZFcxa1l6SnRZUUFSQUJDQUFBQ3FBRGliY1FOMWNtNDZZekp3WVRvMk1UY3daRFkwTXkxa1lXUTRMVFJoTnpBdFlqQmpOaTFoTmprMVptVTVOekZqWXpNQUFBQURsMnAxYldJQUFBQXBhblZ0WkdNeVlYTUFFUUFRZ0FBQXFnQTRtM0VEWXpKd1lTNWhjM05sY25ScGIyNXpBQUFBQUx4cWRXMWlBQUFBUkdwMWJXUmpZbTl5QUJFQUVJQUFBS29BT0p0eEUyTXljR0V1YVc1bmNtVmthV1Z1ZEM1Mk13QUFBQUFZWXpKemFGaGc3Y3pZVHZmOXg2MGIwb0lQVmhBQUFBQndZMkp2Y3FOcFpHTTZabTl5YldGMGJXbHRZV2RsTDNOMlp5dDRiV3hxYVc1emRHRnVZMlZKUkhnc2VHMXdPbWxwWkRwaFptUXlZVFZpTXkxaU1UTmtMVFF4WkdZdFlUQTFNeTAxT0RSaU16TmpORFUzTWpSc2NtVnNZWFJwYjI1emFHbHdhSEJoY21WdWRFOW1BQUFCNG1wMWJXSUFBQUJCYW5WdFpHTmliM0lBRVFBUWdBQUFxZ0E0bTNFVFl6SndZUzVoWTNScGIyNXpMbll5QUFBQUFCaGpNbk5vVHh5RW1NWTdiME5BQmpOQ0VCZXFXUUFBQVpsalltOXlvbWRoWTNScGIyNXpncUptWVdOMGFXOXVhMk15Y0dFdWIzQmxibVZrYW5CaGNtRnRaWFJsY25PaGEybHVaM0psWkdsbGJuUnpnYUpqZFhKc2VDMXpaV3htSTJwMWJXSm1QV015Y0dFdVlYTnpaWEowYVc5dWN5OWpNbkJoTG1sdVozSmxaR2xsYm5RdWRqTmthR0Z6YUZnZzBLQ3VzZ0xVSTZGUzl3VXEzR1QzWlF2eW9HT3pHN0puT2tvdmxoY1Q0bmlrWm1GamRHbHZibmdkWTI5dExtRnVkR2h5YjNCcFl5NWpiR0YxWkdVdWNISnZkbWxrWldScWNHRnlZVzFsZEdWeWM2RjRIMk52YlM1aGJuUm9jbTl3YVdNdWIzSnBaMmx1TFdOdmJtWnBaR1Z1WTJWbmRXNXJibTkzYm10a1pYTmpjbWx3ZEdsdmJuaG1RMnhoZFdSbElIQnliM1pwWkdWa0lIUm9hWE1nWm1sc1pTQmhkQ0IwYUdVZ2NtVnhkV1Z6ZENCdlppQmhJSFZ6WlhJZ1lXNWtJRzFoZVNCb1lYWmxJR055WldGMFpXUWdiM0lnYlc5a2FXWnBaV1FnZEdobElHWnBiR1VnWTI5dWRHVnVkSE11YlhOdlpuUjNZWEpsUVdkbGJuU2haRzVoYldWbVEyeGhkV1JsY21Gc2JFRmpkR2x2Ym5OSmJtTnNkV1JsWlBVQUFBRElhblZ0WWdBQUFFQnFkVzFrWTJKdmNnQVJBQkNBQUFDcUFEaWJjUk5qTW5CaExtaGhjMmd1WkdGMFlRQUFBQUFZWXpKemFCZHd0U3NOZnlYU1M2UVlJM2h2UDlrQUFBQ0FZMkp2Y3FWallXeG5abk5vWVRJMU5tTndZV1JNQUFBQUFBQUFBQUFBQUFBQVpHaGhjMmhZSUVWZmQ0RlNrL0lhbnpIWnRNTDhqM1NYa3RLaE1YVDdlYnFsTHZLcWowWk9aRzVoYldWdWFuVnRZbVlnYldGdWFXWmxjM1JxWlhoamJIVnphVzl1YzRHaVpYTjBZWEowR1JwNlpteGxibWQwYUJrZUJBQUFBajVxZFcxaUFBQUFKMnAxYldSak1tTnNBQkVBRUlBQUFLb0FPSnR4QTJNeWNHRXVZMnhoYVcwdWRqSUFBQUFDRDJOaWIzS2xZMkZzWjJaemFHRXlOVFpwYzJsbmJtRjBkWEpsZUUxelpXeG1JMnAxYldKbVBTOWpNbkJoTDNWeWJqcGpNbkJoT2pZeE56QmtOalF6TFdSaFpEZ3ROR0UzTUMxaU1HTTJMV0UyT1RWbVpUazNNV05qTXk5ak1uQmhMbk5wWjI1aGRIVnlaV3BwYm5OMFlXNWpaVWxFZUN4NGJYQTZhV2xrT21FNE16Wm1NemxsTFRkak9URXROR0l6TmkwNU5XRTNMVEl3TlRoaU9ETmpOekF3Wm5KamNtVmhkR1ZrWDJGemMyVnlkR2x2Ym5PRG9tTjFjbXg0TFhObGJHWWphblZ0WW1ZOVl6SndZUzVoYzNObGNuUnBiMjV6TDJNeWNHRXVhVzVuY21Wa2FXVnVkQzUyTTJSb1lYTm9XQ0RRb0s2eUF0UWpvVkwzQlNyY1pQZGxDL0tnWTdNYnNtYzZTaStXRnhQaWVLSmpkWEpzZUNwelpXeG1JMnAxYldKbVBXTXljR0V1WVhOelpYSjBhVzl1Y3k5ak1uQmhMbUZqZEdsdmJuTXVkakprYUdGemFGZ2dMWGtkWkZIbUtmSmZvU0NyMG03MDFnL2F4VFNkMXhGeVpVR3pFSXZJek1xaVkzVnliSGdwYzJWc1ppTnFkVzFpWmoxak1uQmhMbUZ6YzJWeWRHbHZibk12WXpKd1lTNW9ZWE5vTG1SaGRHRmthR0Z6YUZnZ1gvYmh2NHdneFFDR0FndGVDYkZ4UnRCanBQYVBJM2ZnVlgvNVN3MWs2OVIwWTJ4aGFXMWZaMlZ1WlhKaGRHOXlYMmx1Wm0ralpHNWhiV1Z2UVc1MGFISnZjR2xqSUVacGJHVnpaM1psY25OcGIyNWxNUzR3TGpCcmMzQmxZMVpsY25OcGIyNWxNaTQwTGpBQUFCQTRhblZ0WWdBQUFDaHFkVzFrWXpKamN3QVJBQkNBQUFDcUFEaWJjUU5qTW5CaExuTnBaMjVoZEhWeVpRQUFBQkFJWTJKdmN0S0VXUUlTb2dFbUdDRlpBZ293Z2dJR01JSUJqYUFEQWdFQ0FoUkE1YUFLN3NJNTBMNjRnL29HUWdVOVoxVVRBREFLQmdncWhrak9QUVFEQXpCSk1SY3dGUVlEVlFRS0V3NUJiblJvY205d2FXTXNJRkJDUXpFdU1Dd0dBMVVFQXhNbFFXNTBhSEp2Y0dsaklFTnZiblJsYm5RZ1EzSmxaR1Z1ZEdsaGJITWdVbTl2ZENCRFFUQWVGdzB5TmpBNE1EY3hPRFF6TlRaYUZ3MHlPREE0TURZeE9UUXpOVFphTUVReEZ6QVZCZ05WQkFvVERrRnVkR2h5YjNCcFl5d2dVRUpETVNrd0p3WURWUVFERXlCQmJuUm9jbTl3YVdNZ1EyeGhkV1JsSUVOdmJuUmxiblFnVTJsbmJtbHVaekJaTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEEwSUFCSmg2Q212TFVCZ0ZGTlUwdlVLbE9WdEU2ZGpkMTdMNVN1d1gwTGVtRmlzQk0zZGtkLzNjeWp4RkEzUW81UzQ2ZlgwL2loWTBWWjdtZmI5S0Y3MDN0NU9qV0RCV01BNEdBMVVkRHdFQi93UUVBd0lIZ0RBVkJnTlZIU1VFRGpBTUJnb3JCZ0VFQVlQb1hnSUJNQXdHQTFVZEV3RUIvd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVV6bEhpQklGT1pGc2orT1BFejVvK25NSFhYTUl3Q2dZSUtvWkl6ajBFQXdNRFp3QXdaQUl3TVhNZEZKNEJldExMVlk3T1J1RTlub3FiYkFaT1puL2FBclh5VHdGQVpmS3JQenhGMnZQb0pOZjErVUNkZzFYR0FqQndYMXpkOVdHcVlrcW1MNVNGcXcxUXlTanIxekpmcEpNOSsxcmREd1NQTE1PUE9qS3VpWGpvVS9wVVVlRzlSd21oWTNCaFpGa05uZ0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQVBaWVFOVTdVVWN6QkgxcGI2RWFBZzBvY09qc1NzaE1zd3UybXNqNVB0ZFlsV09WRDBCdmtIbDh0dkU2Q0pHSkRZMXlvekJuTHkyTDBUNlRONmpOVmxvSnZUaz08L2MycGE6bWFuaWZlc3Q+PC9tZXRhZGF0YT48L3N2Zz4K" alt="" width="44" height="44" /></button>
       <h1>BasilTEM</h1>
-      <div id="ver" title="BasilTEM version 70, updated 30 Dec 2026">
-        <b>v<span id="version-number">70</span></b
+      <div id="ver" title="BasilTEM version 71, updated 30 Dec 2026">
+        <b>v<span id="version-number">71</span></b
         ><span class="vd"> updated 30 Dec 2026</span>
       </div>
     </div>
@@ -3399,6 +3404,10 @@ function soilCount(layers) {
 const hasSoil = design => design.outside === 'ground' && !!design.ground && soilCount(design.layers) > 0;
 // The number of layers that belong to the ground and not to the building
 const groundLayers = design => (hasSoil(design) ? soilCount(design.layers) : 0);
+
+// Whether a floor stands over a void above the soil. The foot of the wall beside it then has outdoor air on its other side
+const LEAST_VOID = 100; // mm
+const isOverVoid = design => design.flow === 'down' && hasSoil(design) && design.layers.some(L => L.m.air && L.d >= LEAST_VOID); // prettier-ignore
 
 // A layer of saturated ground, which gives water as fast as the building takes it
 const inWetGround = (design, L, i) => i < groundLayers(design) && design.ground.humidity >= 1 ? { ...L, m: { ...L.m, Dl: () => SATURATED_FLOW } } : { ...L }; // prettier-ignore
@@ -4356,7 +4365,7 @@ function monthlyCondensation(wall, clim) {
   // temperature factor that keeps the surface below 80 % humidity in the worst month
   let requiredFactor = 0,
     worstMonth = 0;
-  clim.T.forEach((Te, m) => {
+  (clim.besideT ?? clim.T).forEach((Te, m) => {
     const ts = dewPoint(clim.pi[m] / 0.8),
       d = clim.Ti[m] - Te;
     if (d > 2) {
@@ -4968,11 +4977,11 @@ function interfaceTraits(layers, left, right, behindCavity) {
   else if (B?.air) mouldClass = classOf(A);
   for (let i = left + 1; i < right; i++) mouldClass = Math.min(mouldClass, layers[i].m.sens ?? 3);
   // information only: bonded mineral contact, the back of the outermost skin (or the face to the ground) where nothing organic is present, or
-  // metal bonded to foam, which has no air space
+  // metal bonded to foam, which has no air space. The underside of a floor over a void above the soil does count
   const info = !!(
     B &&
     ((A.min && B.min) ||
-      (left <= soilCount(layers) && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
+      (left <= soilCount(layers) && !(A.air && soilCount(layers)) && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
       (A.tight && B.ins && B.mu >= 30) ||
       (B.tight && A.ins && A.mu >= 30))
   );
@@ -5150,7 +5159,8 @@ function monthlyClimate(design, weather, { ground, beyond } = {}) {
       const hour = (MON0[m] + 15) * 24;
       return beyond ? beyond.face(hour) : ground(hour);
     });
-    return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi };
+    // the cold corner of a floor over a void has the open air beside it
+    return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi, besideT: isOverVoid(design) ? T : Tg };
   }
   const To = design.outside === 'void' ? T.map((t, m) => t + 0.2 * (Ti[m] - t)) : T;
   return { T: To, p: p.map((x, m) => Math.min(x, psat(To[m]))), Ti, pi };
@@ -5264,7 +5274,8 @@ function assess(design, onProgress) {
   function atColdSpot(coldFactor, B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
     let t = between(boundary.airT[i], coldFactor);
-    if (design.outside === 'ground') t = Math.max(t, between(soils ? T[lastSoil] : B.Te, coldFactor));
+    if (design.outside === 'ground' && !isOverVoid(design))
+      t = Math.max(t, between(soils ? T[lastSoil] : B.Te, coldFactor));
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
@@ -7496,8 +7507,21 @@ function layersOf(outwards, count, cells, thicknessOf) {
   });
   return layers.reverse();
 }
+// What lies below a floor over an open void: the void and what it stands over, as layersOf() gives them, with the void last. Null if
+// there is nothing below, or if layersOf() has told it already as a skin in front of a cavity
+function layersBelow(outwards, count, cells, thicknessOf) {
+  const beyond = outwards.slice(count),
+    depth = beyond.findIndex(cell => cells[cell].air !== 0);
+  if (depth < 1) return null;
+  const end = beyond.findIndex((cell, n) => n >= depth && !(cells[cell].k > 0)),
+    solid = beyond.slice(depth, end < 0 ? beyond.length : end),
+    d = sum(beyond.slice(0, depth).map(thicknessOf)) * MM;
+  if (!solid.length) return null;
+  return [...layersOf(solid, solid.length, cells, thicknessOf), { name: null, k: null, cat: null, d, ventilated: true, shapes: [], regions: [] }]; // prettier-ignore
+}
 // The plain elements that go on beyond the cuts: { list: [{ side, kind, U, depth, length, layers, place }], loose }.
 // kind: 'wall', 'roof' with the room below it, or 'floor' with the room above it.
+// below: of a floor, see layersBelow(), or null
 // place: where it is in the drawing, in mm: { across: 0 if its depth runs along x, else 1, surface: of the room, outwards: 1 or -1
 // for the direction of its outer side, along: [from, to] of its length }
 // loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
@@ -7553,6 +7577,7 @@ function flanksOf(reading, plan) {
           depth: sum(run.map(n => thicknessOf(row[n][0]))),
           length,
           layers: layersOf(fromRoom, run.length, cells, thicknessOf),
+          below: plan || across === 0 || roomFirst ? null : layersBelow(fromRoom, run.length, cells, thicknessOf),
           place: placeOf(fromRoom[0], length, roomFirst),
         });
       }
@@ -7602,7 +7627,7 @@ function detailLayout(input) {
     beyond: partsAtSides(reading),
     regions: regions.map(({ at, kind, usual, rectangles }) => ({ at, kind, usual, rectangles })),
     problem,
-    elements: [...flanks, ...inner].map(({ side, kind, layers, place, between }) => ({ side, kind, layers, place, between })), // prettier-ignore
+    elements: [...flanks, ...inner].map(({ side, kind, layers, below, place, between }) => ({ side, kind, layers, below, place, between })), // prettier-ignore
     spaces,
   };
 }
@@ -8641,6 +8666,7 @@ function slopingFlanks(reading, plan) {
           depth: sum(run.map(thicknessOf)),
           length: length / MM,
           layers: layersOf(fromRoom, run.length, row.map((_, n) => partAt(n)), thicknessOf), // prettier-ignore
+          below: kind === 'floor' ? layersBelow(fromRoom, run.length, row.map((_, n) => partAt(n)), thicknessOf) : null, // prettier-ignore
           place: { path, out },
         };
         list.push(whole.flank);
@@ -8662,7 +8688,7 @@ function slopingLayout(input, openings = []) {
     beyond: runs.map(({ points, parts, inwards }) => ({ points, parts, out: inwards.map(v => -v) })), // see partsAtSides()
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
-    elements: [...flanks, ...inner].map(({ side, kind, tilt, layers, place, between }) => ({ side, kind, tilt, layers, place, between })), // prettier-ignore
+    elements: [...flanks, ...inner].map(({ side, kind, tilt, layers, below, place, between }) => ({ side, kind, tilt, layers, below, place, between })), // prettier-ignore
     spaces,
   };
 }
@@ -9251,6 +9277,7 @@ function elementOfSpace({ list, out, way }, plan) {
     depth: sum(sizes.slice(first, last + 1)),
     length: lengthOf(group),
     layers: layersOf(fromRoom, run.length, parts, n => sizes[n]),
+    below: kind === 'floor' && parting ? layersBelow(fromRoom, run.length, parts, n => sizes[n]) : null,
     place: way
       ? { path: reach.map(s => [0, 1].map(i => (way[i] * s + out[i] * surface) * MM)), out: outside }
       : { across: axis, surface: surface * MM, outwards, along: reach.map(s => s * MM) },
@@ -12362,6 +12389,7 @@ function factsOf({ design, input, judgement }) {
     vapourTight: !!materials[insulation]?.tight,
     vapourControl: materials.findIndex((m, i) => i > insulation && isVapourControl(m)),
     unsealed: layers.some(l => l.sealed) ? -1 : layers.findIndex((_, i) => canBeSealed(design, i)),
+    void: voidOfDesign(design), // below a floor, above the soil
     gap: outside.findLastIndex(isGap),
     masonry,
     // old wall with the insulation on the room side and no cavity in between
@@ -12374,6 +12402,18 @@ function factsOf({ design, input, judgement }) {
 }
 
 const FIXES = [
+  {
+    title: 'Ventilate the void under the floor',
+    why: 'Clear the air bricks, or add some on opposite sides, so that outdoor air carries the moisture of the soil away.',
+    applies: f => f.void >= 0 && !(f.layers[f.void].airChanges >= VOID_AIRS.vented.airChanges),
+    change: (design, f) => (design.layers[f.void].airChanges = VOID_AIRS.vented.airChanges),
+  },
+  {
+    title: 'Cover the soil with a damp-proof membrane',
+    why: 'Keeps most of the moisture of the soil out of the void. Lap it, and turn it up at the walls.',
+    applies: f => f.void >= 0 && !f.layers.slice(0, f.void).some(l => material(l.id, f.design).mem),
+    change: (design, f) => design.layers.splice(f.void, 0, { id: 'dpm', d: 0 }),
+  },
   {
     title: 'Add a variable vapour control layer',
     why: 'Slows room moisture in winter and still lets the wall dry to the room in summer.',
@@ -12392,7 +12432,7 @@ const FIXES = [
   {
     title: 'Ventilate the gap outside the insulation',
     why: 'Open the cavity top and bottom so outdoor air carries moisture away.',
-    applies: f => f.gap >= 0 && !(f.layers[f.gap].airChanges >= 20),
+    applies: f => f.void < 0 && f.gap >= 0 && !(f.layers[f.gap].airChanges >= 20),
     change(design, f) {
       const gap = design.layers[f.gap];
       gap.airChanges = 30;
@@ -14504,7 +14544,8 @@ function materialOfWords(name) {
 // basilcad shows this app in one of its palettes, at #panel, and sends it the open drawing after each edit. A drawing that
 // came from a junction here brings the build-ups with it (setForPanel in drawings.js). Any other is a detail of its own: what
 // the user says about it here is kept in the drawing by basilcad, as plain data:
-//   { plan, cuts, airs, openings, materials, roof, membranes, studs, spaces, and the PANEL_CONDITIONS }
+//   { plan, cuts, airs, openings, materials, roof, voidAir, membranes, studs, spaces, and the PANEL_CONDITIONS }
+//   voidAir            how the void between a floor and the soil is ventilated, see panel-voids.js
 //   plan, cuts, airs   see engine/details.js
 //   openings           false: its airs were named before openings were closed, see engine/openings.js
 //   materials          material chosen for a type whose name says none for certain, { type name: id }
@@ -14563,7 +14604,7 @@ const panel = {
 
 function cleanDetail(data) {
   const own = data && typeof data === 'object' ? data : {},
-    { cuts, airs, materials, roof, membranes, sealed, studs, spaces } = own,
+    { cuts, airs, materials, roof, membranes, sealed, studs, spaces, voidAir } = own,
     design = newDesign(PANEL_WALL),
     conditionOf = key => cleanSetting('conditions.' + key, own[key], design.conditions[key]);
   const named = (Array.isArray(airs) ? airs : [])
@@ -14578,6 +14619,7 @@ function cleanDetail(data) {
     ...Object.fromEntries(PANEL_CONDITIONS.map(key => [key, conditionOf(key)])),
     materials: Object.fromEntries(Object.entries(materials ?? {}).filter(([, id]) => materialForShape(id) || Object.hasOwn(NO_MATERIAL, id)).slice(0, MAX_CHOSEN_TYPES)), // prettier-ignore
     roof: ROOF_KINDS.includes(roof) ? roof : null,
+    voidAir: Object.hasOwn(VOID_AIRS, voidAir ?? '') ? voidAir : null,
     membranes: Object.fromEntries(Object.entries(membranes ?? {}).filter(([, id]) => Object.hasOwn(MATERIALS, id) && MATERIALS[id].mem).slice(0, MAX_CHOSEN_MEMBRANES)), // prettier-ignore
     sealed: (Array.isArray(sealed) ? sealed : []).filter(key => typeof key === 'string' && key.length <= MAX_LAYER_KEYS).slice(0, MAX_CHOSEN_MEMBRANES), // prettier-ignore
     studs: cleanStuds(studs),
@@ -14673,6 +14715,7 @@ function readDetailForPanel(drawing) {
   panel.layout = HX.detailLayout(input);
   for (const piece of marked) if (!piece.material) piece.choice ??= 'cavity';
   panel.spaces = panel.layout.spaces.map((found, n) => ({ id: marked[n].id, ...found }));
+  panel.layout.elements.forEach(readVoid);
   for (const element of panel.layout.elements) element.sheets = sheetsOfElement(element, panel.lines);
   const { problem } = panel.layout;
   if (problem) panel.message = PANEL_PROBLEMS[problem];
@@ -14692,6 +14735,7 @@ function setAir(region, kind) {
     { at, usual } = region,
     { detail } = panel;
   detail.airs = detail.airs.filter(air => !isInside(air));
+  detail.voidAir = null; // it follows what the air is said to be
   if (kind !== usual) detail.airs.push({ at: at.map(v => Math.round(v * 10) / 10), kind });
 }
 const NEXT_AIR = { outdoors: 'room', room: 'gap', gap: 'outdoors' };
@@ -14755,6 +14799,7 @@ function openInPanel({ id, drawing, detail }) {
 //            sheets    membranes that are drawn as lines, see panel-lines.js
 //            origins   for each layer of the design the number of the drawn one, or null
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
+//            start     number of the first drawn layer that is simulated, void: see panel-voids.js
 //            layers    of the drawing, outside to room: { id, name, d, like, key, crossed }. crossed: by studs. like: name of the material whose moisture
 //                      values are used, if it is another one. key: of the joint on its outer side, in detail.membranes
 // What the user adds is kept with the detail:
@@ -14803,7 +14848,7 @@ function moistureMaterial({ name, k, cat }) {
 }
 
 // A design with the layers of an element of the drawing
-function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs }, detail) {
+function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs, void: space }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
@@ -14811,7 +14856,9 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     // the room surface has a key of its own
     keyAt = n => (n > 0 ? [kind, drawn[n - 1].name ?? 'cavity', n < drawn.length ? (drawn[n].name ?? 'cavity') : 'room'].join('|') : null), // prettier-ignore
     sheet = (id, key) => ({ id, d: 0, ...(detail.sealed.includes(key) && SEALABLE.includes(id) ? { sealed: 1 } : {}) }),
-    crossed = studs ? partsAcrossStuds(drawn, studs) : [];
+    crossed = studs ? partsAcrossStuds(drawn, studs) : [],
+    below = airOfVoid({ void: space }, detail),
+    start = below?.air === 'vented' ? space.at + 1 : 0; // the first drawn layer that is simulated
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
@@ -14819,7 +14866,10 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
       membrane = sheets[n]?.id ?? detail.membranes[key],
       layer = { id: 'air', d: thickness },
       shown = { name: ventilated ? 'Ventilated cavity' : name, d: thickness, like: null, key };
-    if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
+    if (n === space?.at) {
+      shown.name = 'Void';
+      if (VOID_AIRS[below.air].airChanges) layer.airChanges = VOID_AIRS[below.air].airChanges;
+    } else if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
     else if (cat !== 'Air') {
       const like = moistureMaterial({ name, k, cat });
       layer.id = like.id;
@@ -14829,6 +14879,7 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
       }
       if (like.name !== name) shown.like = like.name;
     }
+    if (n < start) return layers.push({ ...shown, id: layer.id, crossed: null });
     if (membrane) put.push(sheet(membrane, key));
     put.push(...(studs ? splitByStuds(layer, crossed[n]) : [layer]));
     while (origins.length < put.length) origins.push(n);
@@ -14844,7 +14895,7 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     needsSheet = ['flat', 'pitch'].includes(element) && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
   const above = element === 'loft' ? clone(LOFT_ABOVE) : !needsSheet ? [] : element === 'pitch' ? clone(PITCH_ABOVE) : [{ ...ROOF_SHEET }]; // prettier-ignore
   design.layers = [...above, ...put];
-  changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
+  changeSetting(design, 'element', space && !start ? 'floor' : ELEMENT_OF_KIND[element]);
   if (element === 'pitch' || (element === 'wall' && tilt < 90 && place?.out[1] > 0))
     // prettier-ignore
     design.conditions.tilt = element === 'wall' ? Math.max(tilt, LEAST_WALL) : tilt;
@@ -14855,6 +14906,8 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     roomKey: keyAt(drawn.length),
     element,
     needsSheet,
+    start,
+    void: below,
     origins: [...above.map(() => null), ...origins],
   };
 }
@@ -14888,7 +14941,7 @@ function allParts() {
   } else
     for (const n of elementsInOrder()) {
       const element = layout.elements[n],
-        { side, kind, tilt, layers, sheets, place, between } = element,
+        { side, kind, tilt, layers, sheets, place, between, void: space } = element,
         studs = studsOf(element),
         studsKey = own => JSON.stringify({ ...own, shapes: null });
       const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
@@ -14899,6 +14952,7 @@ function allParts() {
             p.kind === kind &&
             p.tilt === tilt &&
             p.between === between &&
+            p.void?.isAssumed === airOfVoid(element, detail)?.isAssumed &&
             makeUp(p.drawn, p.sheets) === makeUp(layers, sheets) &&
             studsKey(p.studs) === studsKey(studs),
         );
@@ -14909,7 +14963,7 @@ function allParts() {
         alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
       } else
         parts.push({
-          ...designOfElement({ kind, tilt, layers, sheets, place, studs }, detail),
+          ...designOfElement({ kind, tilt, layers, sheets, place, studs, void: space }, detail),
           kind,
           tilt,
           between, // 'room' or 'outdoors' on both sides
@@ -15206,6 +15260,40 @@ function removeSpaces(detail, ids) {
   detail.studs = detail.studs.filter(studs => !gone.includes(studs));
   detail.spaces = detail.spaces.filter(id => !ids.includes(id));
 }
+// ---------- the void between a floor and the soil, in the live panel ----------
+// The air below a suspended floor is as damp as its ventilation leaves it. With a good flow it is close to the outdoor air. Without,
+// it takes up the moisture of the soil. So the user says how it is ventilated, and all but a good flow is simulated with the soil.
+//   detail.voidAir   key of VOID_AIRS, or null: not said. Then still air has no ventilation, and any other void is taken as
+//                    ventilated, which is no pass until the user confirms it
+//   element.void     { at: number of its layer, isClosed: it is still air }, or null
+//   part.void        { air: key of VOID_AIRS, isAssumed }, or null
+const VOID_AIRS = {
+  vented: { name: 'Ventilated', part: 'a ventilated void', airChanges: 3, hint: 'Clear air bricks on opposite sides. The void is taken as almost outdoor air.' },
+  poor: { name: 'Poorly', part: 'a poorly ventilated void', airChanges: 0.3, hint: 'Few or blocked air bricks, or on one side only: 0.3 air changes an hour, simulated with the moisture from the soil.' },
+  none: { name: 'Not at all', part: 'an unventilated void', airChanges: 0, hint: 'Closed all round. The moisture from the soil stays in the void.' },
+}; // prettier-ignore
+const isAirLayer = ({ cat, ventilated }) => ventilated || cat === 'Air';
+const isSoil = layer => layer.k > 0 && !isAirLayer(layer) && !!moistureMaterial(layer).soil;
+
+// Gives a floor its void, and the soil below that as layers of its own
+function readVoid(element) {
+  element.void = null;
+  if (element.kind !== 'floor' || element.between) return;
+  const layers = [...(element.below ?? []), ...element.layers],
+    ground = layers.findIndex(isSoil),
+    at = ground < 0 ? -1 : layers.findIndex((layer, n) => n > ground && isAirLayer(layer));
+  if (at < 0 || at === layers.length - 1) return;
+  element.layers = layers.slice(ground);
+  element.void = { at: at - ground, isClosed: !layers[at].ventilated };
+}
+function airOfVoid(element, { voidAir }) {
+  if (!element.void) return null;
+  const { isClosed } = element.void;
+  return { air: voidAir ?? (isClosed ? 'none' : 'vented'), isAssumed: !voidAir && !isClosed };
+}
+// Whether a design is a floor over a void above the soil: the number of the layer of air, or -1
+const voidOfDesign = design =>
+  !isOnGround(design) || isBasementWall(design) || !soilLayers(design) ? -1 : design.layers.findIndex(({ id }) => material(id, design).air); // prettier-ignore
 // ---------- doors and windows of the walls in basilcad ----------
 // basilcad tells where the walls of a detail have doors and windows: drawing.openings, [{ line: [[x, y], [x, y]], points: [[x, y], ...] }]
 // in mm. line: along the middle of the wall, from one side of the opening to the other. points: its convex outline, as deep as the
@@ -15461,7 +15549,7 @@ function typeForChoice(id) {
 // ---------- changes that could help, in the live panel ----------
 // The changes of fixes.js are tried on the design of a plain part. Some of them can be made here: a membrane and the conditions
 // that are kept with the detail. All others are edits of the drawing.
-// Returns what to change in the detail as { conditions, membranes, sealed }, or null if it has to be drawn. membranes: { key: id, or null for none }.
+// Returns what to change in the detail as { conditions, membranes, sealed, and voidAir if that changes }, or null if it has to be drawn. membranes: { key: id, or null for none }.
 // sealed: { key: whether it is airtight }
 function fixForDetail(design, before, part) {
   if (!panel.detail || part.kind === 'design') return null;
@@ -15469,6 +15557,10 @@ function fixForDetail(design, before, part) {
     others = conditions => Object.entries(conditions).filter(([key]) => !isKept(key)),
     rest = d => JSON.stringify([{ ...d, id: null, layers: null, conditions: others(d.conditions) }, d.layers.filter(layer => !MATERIALS[layer.id]?.mem)]), // prettier-ignore
     sheets = sheetsOf(design, part);
+  // better ventilation of the void below a floor is something to say, not to draw
+  const airChangesOf = d => d.layers[voidOfDesign(d)]?.airChanges ?? 0,
+    isVented = !!part.void && airChangesOf(design) !== airChangesOf(before);
+  if (isVented) return { conditions: {}, membranes: {}, sealed: {}, voidAir: 'vented' };
   if (rest(design) !== rest(before) || !sheets) return null;
   const were = sheetsOf(before, part) ?? {},
     changed = PANEL_CONDITIONS.filter(key => design.conditions[key] !== before.conditions[key]);
@@ -15511,7 +15603,7 @@ function sheetsOf(design, part) {
     if (joint === undefined || joint === drawn.length || sheets[key]) return null;
     sheets[key] = id;
   }
-  return unchanged === Object.keys(lines).length ? sheets : null;
+  return unchanged === Object.keys(lines).filter(joint => joint >= part.start).length ? sheets : null;
 }
 const sealedKeys = (design, part) => placedSheets(design, part).flatMap(({ sealed, key }) => (sealed && key ? [key] : [])); // prettier-ignore
 // The joints of a part where a membrane can be sealed: { joint: { key, sealed } }
@@ -19228,7 +19320,7 @@ const partName = part =>
     ? escapeHtml(part.name)
     : part.between
       ? `${capitalise(part.kind)} between ${part.between === 'room' ? 'two rooms' : 'open air'}`
-      : PART_NAMES[part.element] + tiltText(part);
+      : (part.void ? `Floor over ${VOID_AIRS[part.void.air].part}${part.void.isAssumed ? ' (assumed)' : ''}` : PART_NAMES[part.element]) + tiltText(part); // prettier-ignore
 // The slope of a part, if it has one
 const tiltText = ({ kind, tilt }) =>
   kind === 'wall' ? (tilt < 90 ? `, ${90 - tilt}° off upright` : '') : tilt > 0 ? `, ${tilt}°` : '';
@@ -19242,6 +19334,11 @@ function sidesText(spots) {
   return texts.length ? ` <small>${texts.join(' and ')}</small>` : '';
 }
 
+// No pass while the void below a floor is only taken as ventilated
+const statusOfPart = (part, { analysis }) => {
+  const { status } = analysis.judgement;
+  return status === 'ok' && part.void?.isAssumed ? 'info' : status;
+};
 // What there is to show: { status of the worst part, isOld, canRun, checked: [{ part, cases }] }
 function moistureOf(parts) {
   const { moisture, message, result } = panel,
@@ -19249,10 +19346,12 @@ function moistureOf(parts) {
       const cases = moisture?.parts?.find(([worst]) => worst.of === partKey(part));
       return cases ? [{ part, cases }] : [];
     }),
-    statuses = (moisture?.parts ?? []).map(([worst]) => worst.analysis.judgement.status);
+    statuses = (moisture?.parts ?? []).map(([worst]) => worst.analysis.judgement.status),
+    isAssumed = checked.some(({ part, cases }) => statusOfPart(part, cases[0]) === 'info'),
+    worstStatus = statuses.length ? statuses.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a)) : null;
   return {
     checked,
-    status: statuses.length ? statuses.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a)) : null,
+    status: worstStatus === 'ok' && isAssumed ? 'info' : worstStatus,
     isOld: !!moisture?.parts && (!!message || moisture.key !== moistureKey(parts)),
     canRun: !!result && !message && parts.length > 0,
   };
@@ -19262,6 +19361,17 @@ function shownMoisture({ checked }) {
   const worst = byRisk(checked.map(({ cases }) => cases[0]))[0],
     shown = checked.find(({ part }) => partKey(part) === panel.part) ?? checked.find(({ cases }) => cases[0] === worst);
   return shown && { ...shown, shownCase: shown.cases.find(c => c.id === panel.caseShown) ?? shown.cases[0] };
+}
+// How the void below a floor is ventilated
+function voidQuestion(parts) {
+  const part = parts.find(own => own.void);
+  if (!part) return '';
+  const { air, isAssumed } = part.void,
+    pressed = key => !isAssumed && key === air,
+    text = isAssumed ? 'Not chosen yet, so the check assumes a ventilated void. A pass counts only if that is right.' : VOID_AIRS[air].hint; // prettier-ignore
+  return `<h3 id="panel-void">Is the void under the floor ventilated?</h3><div class="switch" role="group" aria-labelledby="panel-void">${Object.entries(VOID_AIRS).map(([key, { name }]) => button(name, 'panelVoid', { value: key, pressed: pressed(key) })).join('')}</div>
+  <p class="note">${text}${air === 'vented' ? '' : ' A membrane or concrete over the soil counts if it is drawn, or added under Build-up.'}</p>
+  ${air === 'vented' || part.studs ? '' : `<p class="note">Mould on the joists is not checked yet, and they are more sensitive than insulation. ${button('Add joists', 'panelJoists', { value: `[${part.elements}]`, link: true })}</p>`}`; // prettier-ignore
 }
 function panelMoisture(parts, moisture) {
   const { isOld, canRun, checked } = moisture,
@@ -19275,9 +19385,10 @@ function panelMoisture(parts, moisture) {
   return `${parts.length || !panel.result ? '' : '<p class="note">No plain wall, roof or floor goes on beyond this drawing.</p>'}
   ${run?.error ? note({ warning: true, title: 'The moisture check stopped', text: escapeHtml(run.error) }) : ''}
   ${isOld ? '<p class="note">The drawing or its settings have changed since this check.</p>' : ''}
+  ${voidQuestion(parts)}
   ${start}
   ${shown ? '' : '<p class="note">This simulates the plain walls, roofs and floors beside the detail hour by hour for several years, and mould on the coldest surface.</p>'}
-  ${checked.length > 1 ? `<div class="parts">${checked.map(({ part, cases }) => button(`${icon(cases[0].analysis.judgement.status)}<span>${partName(part)}${sidesText(part.spots)}</span>`, 'panelPart', { value: partKey(part), pressed: part === shown.part })).join('')}</div>` : ''}
+  ${checked.length > 1 ? `<div class="parts">${checked.map(({ part, cases }) => button(`${icon(statusOfPart(part, cases[0]))}<span>${partName(part)}${sidesText(part.spots)}</span>`, 'panelPart', { value: partKey(part), pressed: part === shown.part })).join('')}</div>` : ''}
   ${shown ? `<div class="part${isOld ? ' old' : ''}">${partOutcome(shown)}</div>` : ''}`; // prettier-ignore
 }
 const studsText = ({ studs, analysis }) => {
@@ -19291,8 +19402,9 @@ function partOutcome({ part, cases, shownCase: shown }) {
     { status, headline, detail, checks } = judgement;
   state.cases = cases; // for the graphs
   state.shownCase = shown.id;
-  return `<p class="st">${icon(status)}${escapeHtml(headline)}</p>
-    <p>${escapeHtml(detail)}</p>
+  const isAssumed = statusOfPart(part, shown) === 'info';
+  return `<p class="st">${icon(isAssumed ? 'info' : status)}${isAssumed ? 'Assumes a ventilated void' : escapeHtml(headline)}</p>
+    <p>${isAssumed ? 'No moisture problem was found with a good flow of outdoor air below the floor. Without it, moisture from the soil can bring mould. Choose above how the void is ventilated.' : escapeHtml(detail)}</p>
     ${casesGrid(cases, shown)}
     <p class="note">Shown: ${caseName(shown)}.${input.studs ? ` ${studsText(shown)}` : ''}</p>
     <h3>Temperature and dew point</h3>
@@ -19490,7 +19602,7 @@ function partList(part, n) {
     flank = panel.result?.flanks?.[part.elements[0]], // they come in the order of the elements
     U = flank?.side === sides[0] && flank.kind === kind ? flank.U : null,
     isFloor = kind === 'floor', // with the room at the top
-    outer = between === 'room' ? 'Room' : 'Outside',
+    outer = between === 'room' ? 'Room' : part.void ? 'Ground' : 'Outside',
     inner = between === 'outdoors' ? 'Outside' : 'Room',
     ends = isFloor ? [inner, outer] : [outer, inner],
     groups = [], // { rows, crossed }: a layer, or a membrane with what belongs under it
@@ -19512,7 +19624,9 @@ function partList(part, n) {
     const size = `${formatNumber(d, d % 1 ? 1 : 0)} mm`;
     const group = { rows: [], crossed: crossed && { ...crossed, d } };
     groups.push(group);
-    if (id === 'air')
+    if (part.void && name === 'Void')
+      group.rows.push(line => layerButton({ line, size, swatch: '<i class="mat air"></i>', name: capitalise(VOID_AIRS[part.void.air].part.replace(/^an? /, '')), more: part.void.isAssumed ? 'Assumed. Tap to choose' : 'Tap to change', action: 'panelTab', value: 'moisture' })); // prettier-ignore
+    else if (id === 'air')
       group.rows.push(line =>
         layerButton({
           line,
@@ -20020,14 +20134,16 @@ function heatTables(result) {
 // The tables of the moisture check. parts: as in moistureOf().checked
 function moistureTables(parts) {
   const nameOf = part => withoutTags(partName(part) + sidesText(part.spots)),
-    all = parts.flatMap(({ part, cases }) => cases.map(c => ({ c, name: nameOf(part) })));
+    all = parts.flatMap(({ part, cases }) =>
+      cases.map(c => ({ c, name: nameOf(part), status: statusOfPart(part, c) })),
+    );
   return {
     moisture: TABLE(
       'Moisture in the conditions tested',
       ['Element', '!Verdict', 'Condition', '#Mould index', '#Condensation, h a year', 'Months where it is likely'],
-      all.map(({ c, name }) => {
+      all.map(({ c, name, status }) => {
         const { shown } = condensationOf(c.analysis),
-          { status, mouldIndex } = c.analysis.judgement;
+          { mouldIndex } = c.analysis.judgement;
         return [name, REPORT_STATUS[status], capitalise(caseName(c)), formatNumber(mouldIndex, 1), formatNumber(shown.worst.total), shown.likelyMonths ? monthRanges(shown.likely) : 'None']; // prettier-ignore
       }),
       `Likely means ${LIKELY_HOURS} hours or more in a month of the final year.`,
@@ -21782,7 +21898,12 @@ const PANEL_ACTIONS = {
     const ids = JSON.parse(value);
     changePicked(detail => removeSpaces(detail, ids));
   },
+  panelJoists(value) {
+    PANEL_ACTIONS.panelTab('build');
+    PANEL_ACTIONS.panelStuds(value);
+  },
   panelStuds: value => openPicking({ kind: 'studs', elements: JSON.parse(value) }),
+  panelVoid: key => changeMoisture(detail => (detail.voidAir = key)),
   panelMoisture: () => checkMoisture(),
   panelStopMoisture() {
     stopMoisture();
@@ -21940,9 +22061,10 @@ async function testPanelFixes(value) {
   if (isLatest()) showPanel();
 }
 async function usePanelFix(index) {
-  const { conditions, membranes, sealed } = panel.fixes.list[index].use;
+  const { conditions, membranes, sealed, voidAir } = panel.fixes.list[index].use;
   await changeDetail(detail => {
     Object.assign(detail, conditions);
+    if (voidAir) detail.voidAir = voidAir;
     for (const [key, id] of Object.entries(membranes)) {
       if (id) detail.membranes[key] = id;
       else delete detail.membranes[key];

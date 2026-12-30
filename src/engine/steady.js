@@ -138,7 +138,7 @@ function monthlyCondensation(wall, clim) {
   // temperature factor that keeps the surface below 80 % humidity in the worst month
   let requiredFactor = 0,
     worstMonth = 0;
-  clim.T.forEach((Te, m) => {
+  (clim.besideT ?? clim.T).forEach((Te, m) => {
     const ts = dewPoint(clim.pi[m] / 0.8),
       d = clim.Ti[m] - Te;
     if (d > 2) {

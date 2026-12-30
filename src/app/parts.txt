@@ -20,6 +20,7 @@ model/panel.js
 model/panel-moisture.js
 model/panel-studs.js
 model/panel-spaces.js
+model/panel-voids.js
 model/panel-openings.js
 model/panel-lines.js
 model/panel-choices.js

@@ -116,14 +116,16 @@ function heatTables(result) {
 // The tables of the moisture check. parts: as in moistureOf().checked
 function moistureTables(parts) {
   const nameOf = part => withoutTags(partName(part) + sidesText(part.spots)),
-    all = parts.flatMap(({ part, cases }) => cases.map(c => ({ c, name: nameOf(part) })));
+    all = parts.flatMap(({ part, cases }) =>
+      cases.map(c => ({ c, name: nameOf(part), status: statusOfPart(part, c) })),
+    );
   return {
     moisture: TABLE(
       'Moisture in the conditions tested',
       ['Element', '!Verdict', 'Condition', '#Mould index', '#Condensation, h a year', 'Months where it is likely'],
-      all.map(({ c, name }) => {
+      all.map(({ c, name, status }) => {
         const { shown } = condensationOf(c.analysis),
-          { status, mouldIndex } = c.analysis.judgement;
+          { mouldIndex } = c.analysis.judgement;
         return [name, REPORT_STATUS[status], capitalise(caseName(c)), formatNumber(mouldIndex, 1), formatNumber(shown.worst.total), shown.likelyMonths ? monthRanges(shown.likely) : 'None']; // prettier-ignore
       }),
       `Likely means ${LIKELY_HOURS} hours or more in a month of the final year.`,

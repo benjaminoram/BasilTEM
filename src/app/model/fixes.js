@@ -38,6 +38,7 @@ function factsOf({ design, input, judgement }) {
     vapourTight: !!materials[insulation]?.tight,
     vapourControl: materials.findIndex((m, i) => i > insulation && isVapourControl(m)),
     unsealed: layers.some(l => l.sealed) ? -1 : layers.findIndex((_, i) => canBeSealed(design, i)),
+    void: voidOfDesign(design), // below a floor, above the soil
     gap: outside.findLastIndex(isGap),
     masonry,
     // old wall with the insulation on the room side and no cavity in between
@@ -50,6 +51,18 @@ function factsOf({ design, input, judgement }) {
 }
 
 const FIXES = [
+  {
+    title: 'Ventilate the void under the floor',
+    why: 'Clear the air bricks, or add some on opposite sides, so that outdoor air carries the moisture of the soil away.',
+    applies: f => f.void >= 0 && !(f.layers[f.void].airChanges >= VOID_AIRS.vented.airChanges),
+    change: (design, f) => (design.layers[f.void].airChanges = VOID_AIRS.vented.airChanges),
+  },
+  {
+    title: 'Cover the soil with a damp-proof membrane',
+    why: 'Keeps most of the moisture of the soil out of the void. Lap it, and turn it up at the walls.',
+    applies: f => f.void >= 0 && !f.layers.slice(0, f.void).some(l => material(l.id, f.design).mem),
+    change: (design, f) => design.layers.splice(f.void, 0, { id: 'dpm', d: 0 }),
+  },
   {
     title: 'Add a variable vapour control layer',
     why: 'Slows room moisture in winter and still lets the wall dry to the room in summer.',
@@ -68,7 +81,7 @@ const FIXES = [
   {
     title: 'Ventilate the gap outside the insulation',
     why: 'Open the cavity top and bottom so outdoor air carries moisture away.',
-    applies: f => f.gap >= 0 && !(f.layers[f.gap].airChanges >= 20),
+    applies: f => f.void < 0 && f.gap >= 0 && !(f.layers[f.gap].airChanges >= 20),
     change(design, f) {
       const gap = design.layers[f.gap];
       gap.airChanges = 30;

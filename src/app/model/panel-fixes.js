@@ -1,7 +1,7 @@
 // ---------- changes that could help, in the live panel ----------
 // The changes of fixes.js are tried on the design of a plain part. Some of them can be made here: a membrane and the conditions
 // that are kept with the detail. All others are edits of the drawing.
-// Returns what to change in the detail as { conditions, membranes, sealed }, or null if it has to be drawn. membranes: { key: id, or null for none }.
+// Returns what to change in the detail as { conditions, membranes, sealed, and voidAir if that changes }, or null if it has to be drawn. membranes: { key: id, or null for none }.
 // sealed: { key: whether it is airtight }
 function fixForDetail(design, before, part) {
   if (!panel.detail || part.kind === 'design') return null;
@@ -9,6 +9,10 @@ function fixForDetail(design, before, part) {
     others = conditions => Object.entries(conditions).filter(([key]) => !isKept(key)),
     rest = d => JSON.stringify([{ ...d, id: null, layers: null, conditions: others(d.conditions) }, d.layers.filter(layer => !MATERIALS[layer.id]?.mem)]), // prettier-ignore
     sheets = sheetsOf(design, part);
+  // better ventilation of the void below a floor is something to say, not to draw
+  const airChangesOf = d => d.layers[voidOfDesign(d)]?.airChanges ?? 0,
+    isVented = !!part.void && airChangesOf(design) !== airChangesOf(before);
+  if (isVented) return { conditions: {}, membranes: {}, sealed: {}, voidAir: 'vented' };
   if (rest(design) !== rest(before) || !sheets) return null;
   const were = sheetsOf(before, part) ?? {},
     changed = PANEL_CONDITIONS.filter(key => design.conditions[key] !== before.conditions[key]);
@@ -51,7 +55,7 @@ function sheetsOf(design, part) {
     if (joint === undefined || joint === drawn.length || sheets[key]) return null;
     sheets[key] = id;
   }
-  return unchanged === Object.keys(lines).length ? sheets : null;
+  return unchanged === Object.keys(lines).filter(joint => joint >= part.start).length ? sheets : null;
 }
 const sealedKeys = (design, part) => placedSheets(design, part).flatMap(({ sealed, key }) => (sealed && key ? [key] : [])); // prettier-ignore
 // The joints of a part where a membrane can be sealed: { joint: { key, sealed } }

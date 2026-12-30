@@ -519,6 +519,7 @@ function slopingFlanks(reading, plan) {
           depth: sum(run.map(thicknessOf)),
           length: length / MM,
           layers: layersOf(fromRoom, run.length, row.map((_, n) => partAt(n)), thicknessOf), // prettier-ignore
+          below: kind === 'floor' ? layersBelow(fromRoom, run.length, row.map((_, n) => partAt(n)), thicknessOf) : null, // prettier-ignore
           place: { path, out },
         };
         list.push(whole.flank);
@@ -540,7 +541,7 @@ function slopingLayout(input, openings = []) {
     beyond: runs.map(({ points, parts, inwards }) => ({ points, parts, out: inwards.map(v => -v) })), // see partsAtSides()
     regions: regions.map(({ at, reach, kind, usual, triangles }) => ({ at, reach, kind, usual, triangles })),
     problem,
-    elements: [...flanks, ...inner].map(({ side, kind, tilt, layers, place, between }) => ({ side, kind, tilt, layers, place, between })), // prettier-ignore
+    elements: [...flanks, ...inner].map(({ side, kind, tilt, layers, below, place, between }) => ({ side, kind, tilt, layers, below, place, between })), // prettier-ignore
     spaces,
   };
 }

@@ -27,6 +27,10 @@ const hasSoil = design => design.outside === 'ground' && !!design.ground && soil
 // The number of layers that belong to the ground and not to the building
 const groundLayers = design => (hasSoil(design) ? soilCount(design.layers) : 0);
 
+// Whether a floor stands over a void above the soil. The foot of the wall beside it then has outdoor air on its other side
+const LEAST_VOID = 100; // mm
+const isOverVoid = design => design.flow === 'down' && hasSoil(design) && design.layers.some(L => L.m.air && L.d >= LEAST_VOID); // prettier-ignore
+
 // A layer of saturated ground, which gives water as fast as the building takes it
 const inWetGround = (design, L, i) => i < groundLayers(design) && design.ground.humidity >= 1 ? { ...L, m: { ...L.m, Dl: () => SATURATED_FLOW } } : { ...L }; // prettier-ignore
 

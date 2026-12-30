@@ -109,9 +109,10 @@ async function testPanelFixes(value) {
   if (isLatest()) showPanel();
 }
 async function usePanelFix(index) {
-  const { conditions, membranes, sealed } = panel.fixes.list[index].use;
+  const { conditions, membranes, sealed, voidAir } = panel.fixes.list[index].use;
   await changeDetail(detail => {
     Object.assign(detail, conditions);
+    if (voidAir) detail.voidAir = voidAir;
     for (const [key, id] of Object.entries(membranes)) {
       if (id) detail.membranes[key] = id;
       else delete detail.membranes[key];

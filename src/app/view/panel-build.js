@@ -68,7 +68,7 @@ function partList(part, n) {
     flank = panel.result?.flanks?.[part.elements[0]], // they come in the order of the elements
     U = flank?.side === sides[0] && flank.kind === kind ? flank.U : null,
     isFloor = kind === 'floor', // with the room at the top
-    outer = between === 'room' ? 'Room' : 'Outside',
+    outer = between === 'room' ? 'Room' : part.void ? 'Ground' : 'Outside',
     inner = between === 'outdoors' ? 'Outside' : 'Room',
     ends = isFloor ? [inner, outer] : [outer, inner],
     groups = [], // { rows, crossed }: a layer, or a membrane with what belongs under it
@@ -90,7 +90,9 @@ function partList(part, n) {
     const size = `${formatNumber(d, d % 1 ? 1 : 0)} mm`;
     const group = { rows: [], crossed: crossed && { ...crossed, d } };
     groups.push(group);
-    if (id === 'air')
+    if (part.void && name === 'Void')
+      group.rows.push(line => layerButton({ line, size, swatch: '<i class="mat air"></i>', name: capitalise(VOID_AIRS[part.void.air].part.replace(/^an? /, '')), more: part.void.isAssumed ? 'Assumed. Tap to choose' : 'Tap to change', action: 'panelTab', value: 'moisture' })); // prettier-ignore
+    else if (id === 'air')
       group.rows.push(line =>
         layerButton({
           line,

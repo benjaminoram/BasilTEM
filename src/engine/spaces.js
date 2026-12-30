@@ -139,6 +139,7 @@ function elementOfSpace({ list, out, way }, plan) {
     depth: sum(sizes.slice(first, last + 1)),
     length: lengthOf(group),
     layers: layersOf(fromRoom, run.length, parts, n => sizes[n]),
+    below: kind === 'floor' && parting ? layersBelow(fromRoom, run.length, parts, n => sizes[n]) : null,
     place: way
       ? { path: reach.map(s => [0, 1].map(i => (way[i] * s + out[i] * surface) * MM)), out: outside }
       : { across: axis, surface: surface * MM, outwards, along: reach.map(s => s * MM) },

@@ -7,6 +7,7 @@
 //            sheets    membranes that are drawn as lines, see panel-lines.js
 //            origins   for each layer of the design the number of the drawn one, or null
 //            kind      'wall', 'roof' or 'floor', from the drawing, or 'design' for a build-up that came with a junction
+//            start     number of the first drawn layer that is simulated, void: see panel-voids.js
 //            layers    of the drawing, outside to room: { id, name, d, like, key, crossed }. crossed: by studs. like: name of the material whose moisture
 //                      values are used, if it is another one. key: of the joint on its outer side, in detail.membranes
 // What the user adds is kept with the detail:
@@ -55,7 +56,7 @@ function moistureMaterial({ name, k, cat }) {
 }
 
 // A design with the layers of an element of the drawing
-function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs }, detail) {
+function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs, void: space }, detail) {
   const design = detailDesign(detail),
     layers = [],
     put = [],
@@ -63,7 +64,9 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     // the room surface has a key of its own
     keyAt = n => (n > 0 ? [kind, drawn[n - 1].name ?? 'cavity', n < drawn.length ? (drawn[n].name ?? 'cavity') : 'room'].join('|') : null), // prettier-ignore
     sheet = (id, key) => ({ id, d: 0, ...(detail.sealed.includes(key) && SEALABLE.includes(id) ? { sealed: 1 } : {}) }),
-    crossed = studs ? partsAcrossStuds(drawn, studs) : [];
+    crossed = studs ? partsAcrossStuds(drawn, studs) : [],
+    below = airOfVoid({ void: space }, detail),
+    start = below?.air === 'vented' ? space.at + 1 : 0; // the first drawn layer that is simulated
   drawn.forEach(({ name, k, cat, d, ventilated }, n) => {
     const thickness = Math.round(d * 10) / 10,
       outer = drawn[n - 1],
@@ -71,7 +74,10 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
       membrane = sheets[n]?.id ?? detail.membranes[key],
       layer = { id: 'air', d: thickness },
       shown = { name: ventilated ? 'Ventilated cavity' : name, d: thickness, like: null, key };
-    if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
+    if (n === space?.at) {
+      shown.name = 'Void';
+      if (VOID_AIRS[below.air].airChanges) layer.airChanges = VOID_AIRS[below.air].airChanges;
+    } else if (ventilated) layer.airChanges = MASONRY.includes(outer?.cat) ? BEHIND_MASONRY : BEHIND_CLADDING;
     else if (cat !== 'Air') {
       const like = moistureMaterial({ name, k, cat });
       layer.id = like.id;
@@ -81,6 +87,7 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
       }
       if (like.name !== name) shown.like = like.name;
     }
+    if (n < start) return layers.push({ ...shown, id: layer.id, crossed: null });
     if (membrane) put.push(sheet(membrane, key));
     put.push(...(studs ? splitByStuds(layer, crossed[n]) : [layer]));
     while (origins.length < put.length) origins.push(n);
@@ -96,7 +103,7 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     needsSheet = ['flat', 'pitch'].includes(element) && !put.some(l => WATERPROOF.includes(material(l.id, design).cat));
   const above = element === 'loft' ? clone(LOFT_ABOVE) : !needsSheet ? [] : element === 'pitch' ? clone(PITCH_ABOVE) : [{ ...ROOF_SHEET }]; // prettier-ignore
   design.layers = [...above, ...put];
-  changeSetting(design, 'element', ELEMENT_OF_KIND[element]);
+  changeSetting(design, 'element', space && !start ? 'floor' : ELEMENT_OF_KIND[element]);
   if (element === 'pitch' || (element === 'wall' && tilt < 90 && place?.out[1] > 0))
     // prettier-ignore
     design.conditions.tilt = element === 'wall' ? Math.max(tilt, LEAST_WALL) : tilt;
@@ -107,6 +114,8 @@ function designOfElement({ kind, tilt, place, layers: drawn, sheets = {}, studs 
     roomKey: keyAt(drawn.length),
     element,
     needsSheet,
+    start,
+    void: below,
     origins: [...above.map(() => null), ...origins],
   };
 }
@@ -140,7 +149,7 @@ function allParts() {
   } else
     for (const n of elementsInOrder()) {
       const element = layout.elements[n],
-        { side, kind, tilt, layers, sheets, place, between } = element,
+        { side, kind, tilt, layers, sheets, place, between, void: space } = element,
         studs = studsOf(element),
         studsKey = own => JSON.stringify({ ...own, shapes: null });
       const membranes = own => Object.entries(own).map(([n, { id }]) => [n, id]),
@@ -151,6 +160,7 @@ function allParts() {
             p.kind === kind &&
             p.tilt === tilt &&
             p.between === between &&
+            p.void?.isAssumed === airOfVoid(element, detail)?.isAssumed &&
             makeUp(p.drawn, p.sheets) === makeUp(layers, sheets) &&
             studsKey(p.studs) === studsKey(studs),
         );
@@ -161,7 +171,7 @@ function allParts() {
         alike.drawn = alike.drawn.map((layer, n) => ({ ...layer, shapes: [...new Set([...layer.shapes, ...layers[n].shapes])], regions: [...new Set([...layer.regions, ...layers[n].regions])] })); // prettier-ignore
       } else
         parts.push({
-          ...designOfElement({ kind, tilt, layers, sheets, place, studs }, detail),
+          ...designOfElement({ kind, tilt, layers, sheets, place, studs, void: space }, detail),
           kind,
           tilt,
           between, // 'room' or 'outdoors' on both sides

@@ -177,6 +177,38 @@ const errorCheck = percent => ({
   text: 'The balance error is above 1%. Treat this run with care and try the grid check on the report page.',
 });
 
+// The position where the building meets the soil, and the next one towards the room if there is one
+function groundFaces({ positions, ground }, design) {
+  const faces = positions.filter(p => p.kind === 'interface'),
+    face = ground ? faces.findIndex(p => p.left === soilLayers(design) - 1) : -1;
+  return face < 0 ? [] : faces.slice(face, face + 2);
+}
+// Heat and water at the face where the building meets the soil
+function groundChecks(result, design, { ground: { humidity } }) {
+  const [position] = groundFaces(result, design),
+    figure = (value, digits, unit) => `${formatNumber(Math.abs(value), digits)} ${unit}`,
+    range = (daily, digits) => [Math.min, Math.max].map(f => formatNumber(f(...finalYear(daily)), digits)).join(' to '),
+    { U, heatLost, waterGained } = result.ground,
+    name = ELEMENT(design).tilt > 60 ? 'wall' : 'floor';
+  if (!position) return [];
+  return [
+    {
+      kind: 'groundHeat',
+      status: 'info',
+      title: `Temperature where the ${name} meets the soil`,
+      value: `${range(position.T, 1)} °C`,
+      text: `Daily means of the final year. ${figure(heatLost, 1, 'kWh/m²')} of heat goes ${heatLost < 0 ? 'from the soil into the building' : 'into the soil'} in that year. The U-value with the ground is ${formatNumber(U, 2)} W/m²K (BS EN ISO 13370).`,
+    },
+    {
+      kind: 'groundWater',
+      status: 'info',
+      title: `Humidity where the ${name} meets the soil`,
+      value: `${range(position.RH, 1)}%`,
+      text: `Daily means of the final year. ${figure(waterGained * 1000, 0, 'g/m²')} of water goes ${waterGained < 0 ? 'from the building into the soil' : 'from the soil into the building'} in that year, as vapour and by suction${humidity < 1 ? '' : ', from saturated ground without pressure'}.`,
+    },
+  ];
+}
+
 function allChecks(result, design, input) {
   const surfaces = result.positions.filter(p => ['surface', 'junction', 'chimney', 'studSurface'].includes(p.kind)),
     beside = result.positions.filter(p => isStudPlace(p) && p.kind !== 'studSurface' && !p.info),
@@ -213,6 +245,7 @@ function allChecks(result, design, input) {
     const value = `+${formatNumber(effect.added, 2)} W/m²K`;
     checks.push({ kind: bridge.id, status: 'info', value, ...bridge.check(effect, result) });
   }
+  if (result.ground) checks.push(...groundChecks(result, design, input));
   if (result.frostCycles > 0) checks.push(frostCheck(result.frostCycles));
   const error = Math.max(result.balanceError, result.studs?.balanceError ?? 0);
   if (error > 1) checks.push(errorCheck(error));

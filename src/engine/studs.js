@@ -137,10 +137,11 @@ function assessStuds(design, onProgress) {
     mesh = buildMesh(layers, design.refine),
     { spans } = mesh,
     sources = findSources(design, layers, vented, spans),
-    sim = transient({ layers, sources, mesh, section, f0: design.startHumidity ?? 0.8 }),
-    { n, columns, T, f, dx } = sim,
     boundary = boundaryConditions(design, weather),
     startMonth = design.start ?? 9,
+    startOf = soilStart(design, boundary, MON0[startMonth] * 24),
+    sim = transient({ layers, sources, mesh, section, f0: design.startHumidity ?? 0.8, startOf }),
+    { n, columns, T, f, dx } = sim,
     { origin, first, last, steel, widths, studColumns, faceColumn, stud } = section,
     cell = (row, column) => row * columns + column,
     firstRow = spans[first][2],
@@ -292,7 +293,7 @@ function assessStuds(design, onProgress) {
   for (let year = 0; year < design.years; year++) {
     startYear();
     for (let k = 0; k < HOURS; k++) {
-      const B = boundary.at((MON0[startMonth] * 24 + k) % HOURS);
+      const B = boundary.at((MON0[startMonth] * 24 + k) % HOURS, T);
       for (let z = 0; z < substeps; z++) sim.step(B, 3600 / substeps);
       for (const p of points) {
         const [t, rh] = p.read(B);

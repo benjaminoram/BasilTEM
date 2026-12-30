@@ -131,6 +131,56 @@ const CHECKS = {
     assert.ok(effect({ flues: 4 }).loss > 2 * plain.loss);
     return `one brick flue: ${plain.loss.toFixed(2)} W/K, factor ${plain.factor.toFixed(2)}`;
   },
+  // Steady and yearly heat flow into clay, from a separate two-dimensional calculation of a long floor 8 m wide (16 m in the last
+  // case) with walls of 300 mm round it
+  'heat flow into the ground against a two-dimensional calculation'() {
+    for (const [R, width, U, outer] of [
+      [0.1, 8, 0.414, 0.154],
+      [4, 8, 0.153, 0.03],
+      [0.1, 16, 0.24, 0.073],
+    ]) {
+      const ground = { area: width * 100, perimeter: 200, depth: 0 },
+        found = HX.groundTransfer({ flow: 'down', layers: [layer('soil', 500)], ground }, R);
+      assert.ok(Math.abs(found.U / U - 1) < 0.04, `R ${R}, ${width} m: ${found.U}, not ${U}`);
+      assert.ok(Math.abs(found.outer - outer) < 0.04, `R ${R}, ${width} m: yearly wave ${found.outer}, not ${outer}`);
+    }
+  },
+  'soil below a floor carries the heat flow of BS EN ISO 13370 and holds the floor damp'() {
+    const { newDesign, engineInput } = require('./load.js');
+    const simulated = (change = () => {}) => {
+      const design = newDesign('g_lime');
+      design.conditions.room = 'low';
+      change(design);
+      const input = engineInput(design, null, { years: 5 }),
+        result = HX.assess(input),
+        mean = list => list.slice(-365).reduce((a, b) => a + b, 0) / 365,
+        air = HX.makeWeather(input.climate, { altitude: input.altitude, shift: input.shift }).T,
+        outdoors = air.reduce((a, b) => a + b, 0) / air.length,
+        [face] = result.positions;
+      assert.equal(result.failedSteps, 0);
+      assert.ok(result.balanceError < 0.1);
+      return {
+        lost: result.ground.heatLost,
+        expected: result.ground.U * (mean(result.room.T) - outdoors) * 8.76,
+        humidity: Math.min(...face.RH.slice(-365)),
+        water: result.ground.waterGained,
+        U: result.U,
+      };
+    };
+    const usual = simulated();
+    assert.ok(Math.abs(usual.lost / usual.expected - 1) < 0.03, `${usual.lost} kWh/m², not ${usual.expected}`);
+    const deep = simulated(design => (design.layers[0].d = 1500));
+    assert.ok(Math.abs(deep.lost / usual.lost - 1) < 0.03, `${deep.lost} kWh/m² with 1.5 m of soil`);
+    assert.equal(deep.U, usual.U);
+    const wet = simulated(design => {
+      design.conditions.ground.moisture = 'wet';
+      design.layers = [design.layers[0], ...newDesign('b_none').layers.slice(1)];
+    });
+    assert.ok(wet.humidity > 99.5, `${wet.humidity}% against saturated soil`);
+    assert.ok(usual.humidity > 95 && usual.humidity < 99.6);
+    assert.ok(wet.water > usual.water);
+    return `${usual.lost.toFixed(1)} kWh/m² a year, ${usual.expected.toFixed(1)} expected`;
+  },
   // 75 mm phenolic in a 125 mm cavity: the maker publishes 0.13 to 0.19 W/mK for a standard angle post
   'angle posts against the maker’s range'() {
     const losses = ['block_dense', 'block_med', 'block_lwt', 'aac600'].map(block => {

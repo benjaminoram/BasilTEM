@@ -95,6 +95,7 @@ const CHECKS = {
       roomHumidity: 50,
       household: { people: 6, floorArea: 120, laundryLoads: 7, gasCooking: 1, airChanges: 0.8 },
       finish: 'vinyl',
+      ground: { moisture: 'moist', depth: null, area: 50, perimeter: 28 },
       weakSpot: 0.62,
       airtightness: 10,
       stackHeight: 9,
@@ -235,6 +236,36 @@ const CHECKS = {
     const flat = newDesign('f_warm');
     changeSetting(flat, 'conditions.room', 'high');
     assert.deepEqual(ids(flat), ['any-normal']);
+  },
+  'soil belongs to floors on the ground and basement walls'() {
+    const ground = design => app.engineInput(design, null).ground;
+    for (const { id, element } of app.CONSTRUCTIONS) {
+      const design = newDesign(id),
+        onGround = ['floor', 'bwall'].includes(element);
+      assert.equal(!!ground(design), onGround, id);
+      assert.equal(app.lacksSoil(design), false, id);
+    }
+    // a file from before there was soil keeps its simple ground until the soil is added
+    const { conditions, ...rest } = newDesign('b_int'),
+      old = app.cleanDesign({
+        ...rest,
+        layers: rest.layers.slice(1),
+        conditions: { ...conditions, ground: undefined },
+      }),
+      U = app.HX.steady(app.engineInput(old, null)).U;
+    assert.ok(app.lacksSoil(old));
+    assert.equal(ground(old), null);
+    app.addSoil(old);
+    assert.deepEqual(ground(old), { humidity: 0.99, depth: 2.4, area: 50, perimeter: 28 });
+    assert.equal(app.HX.steady(app.engineInput(old, null)).U, U);
+    changeSetting(old, 'conditions.ground.depth', '1.2');
+    changeSetting(old, 'conditions.ground.moisture', 'wet');
+    assert.deepEqual(app.cleanDesign(app.clone(old)).conditions.ground, old.conditions.ground);
+    assert.equal(ground(newDesign('g_slab')).depth, 0);
+    const own = newDesign('g_slab');
+    own.materials.u_1 = { id: 'u_1', name: 'Peat', rho: 500, k: 0.6, c: 3000, soil: 1 };
+    own.layers[0].id = 'u_1';
+    assert.ok(ground(app.cleanDesign(own)), 'soil of the user’s own');
   },
   'a high moisture load makes every room more humid, and a normal one leaves it alone'() {
     for (const room in SETTINGS['conditions.room'].choices) {

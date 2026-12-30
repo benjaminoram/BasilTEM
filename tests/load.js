@@ -39,6 +39,8 @@ const names = [
     'getPath',
     'cleanSetting',
     'warningSigns',
+    'addSoil',
+    'lacksSoil',
   ],
   ...['startSetup', 'chooseGoal', 'chooseElement', 'chooseConstruction', 'chooseAddedInsulation'],
   ...['ADDED_INSULATION', 'commit', 'undo', 'redo', 'swapLayers', 'store'],

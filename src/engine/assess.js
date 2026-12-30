@@ -3,6 +3,7 @@
 //   layers       outside to inside: { id, d mm, airChanges per hour, bridged, m material }
 //   flow         side, up or down. tilt and azimuth in degrees. outside: ground, void or null for open air
 //   climate      monthly station values, with altitude and temperature shift, or weather: an hourly year
+//   ground       what is known of the ground beyond the layers of soil, see ground.js, or null
 //   indoor       room climate. loft: true if the ventilated layer is a loft
 //   bridges      brackets, wind posts and chimney stacks, see bridges.js. studs: what crosses the layers marked bridged, see studs.js, or
 //                null. frameShare: timber share of those layers
@@ -87,12 +88,12 @@ function interfaceTraits(layers, left, right, behindCavity) {
   if (behindCavity || A.air) mouldClass = classOf(B);
   else if (B?.air) mouldClass = classOf(A);
   for (let i = left + 1; i < right; i++) mouldClass = Math.min(mouldClass, layers[i].m.sens ?? 3);
-  // information only: bonded mineral contact, the back of the outermost skin where nothing organic is present, or
+  // information only: bonded mineral contact, the back of the outermost skin (or the face to the ground) where nothing organic is present, or
   // metal bonded to foam, which has no air space
   const info = !!(
     B &&
     ((A.min && B.min) ||
-      (left === 0 && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
+      (left <= soilCount(layers) && A.sens >= 2 && B.sens >= 2 && mouldClass >= 2) ||
       (A.tight && B.ins && B.mu >= 30) ||
       (B.tight && A.ins && A.mu >= 30))
   );
@@ -175,6 +176,17 @@ function assessedPositions(design, layers, outer, spans) {
   if (design.chimneyFactor > 0) list.push(recorder({ kind: 'chimney', left: roomLayer, mouldClass }));
   return list;
 }
+// The ground beyond the soil, for the weather and the room of a design
+function beyondSoil(design, weather, airT, airP) {
+  const { U, Rsi, Rse } = steady(design),
+    room = Float64Array.from(airT, (t, i) => indoor(design.indoor, t, airP[i])[0]);
+  return groundBeyond(design, 1 / U - Rsi - Rse, weather.T, monthlyMeans(room));
+}
+// Soil starts as moist and as cold as the ground below it
+const soilStart = (design, { beyond }, hour) => {
+  const count = groundLayers(design);
+  return layer => (layer < count ? { T: beyond.temperature(hour), f: design.ground.humidity } : null);
+};
 // Conditions at both surfaces for hour i of the year, see transient()
 function boundaryConditions(design, weather) {
   const wall = design.tilt > 60,
@@ -182,7 +194,8 @@ function boundaryConditions(design, weather) {
     airT = dailyMean(weather.T),
     airP = dailyMean(weather.p),
     ground = groundTemperature(weather.T),
-    leakage = leakageCoefficient(airtightnessOf(design));
+    leakage = leakageCoefficient(airtightnessOf(design)),
+    beyond = hasSoil(design) && beyondSoil(design, weather, airT, airP);
   const windShare = i => Math.max(0, Math.cos(((weather.dir[i] - (180 + design.azimuth)) * Math.PI) / 180));
   // rain that reaches the surface, kg/m2h
   function rainOnSurface(i) {
@@ -208,7 +221,15 @@ function boundaryConditions(design, weather) {
     }
   }
   const outsideModels = {
-    ground(B, i) {
+    ground(B, i, T) {
+      if (beyond) {
+        // humidity is that of the ground at the temperature of the deepest soil
+        B.Te = beyond.temperature(i);
+        B.pe = design.ground.humidity * psat(T ? T[0] : B.Te);
+        B.he = 1 / beyond.beyond;
+        B.be = 1e-6;
+        return;
+      }
       B.Te = ground(i);
       B.pe = 0.99 * psat(B.Te);
       B.he = 50;
@@ -225,11 +246,13 @@ function boundaryConditions(design, weather) {
   return {
     airT,
     ground,
-    at(i) {
+    beyond,
+    // T: temperatures of the cells, for the humidity of the ground
+    at(i, T) {
       const [Ti, pi] = indoor(design.indoor, airT[i], airP[i]);
       const B = { Ti, pi, hi: 1 / RSI[design.flow], bi: 2.5e-8, sdi: design.finishSd || 0 };
       Object.assign(B, { sde: 0, rain: 0, wet: 0, sol: 0, Tv: weather.T[i], pv: weather.p[i] });
-      outside(B, i);
+      outside(B, i, T);
       const buoyancy = (((1.3 * 9.81 * (design.stackHeight || 5)) / 2) * (Ti - airT[i])) / (Ti + 273.15); // Pa
       B.leak = buoyancy > 0 ? leakage * buoyancy : 0;
       return B;
@@ -237,14 +260,20 @@ function boundaryConditions(design, weather) {
   };
 }
 // Twelve monthly values for the dew-point method
-function monthlyClimate(design, weather, ground) {
+function monthlyClimate(design, weather, { ground, beyond } = {}) {
   const T = monthlyMeans(weather.T),
     p = monthlyMeans(weather.p),
     room = T.map((t, m) => indoor(design.indoor, t, p[m])),
     Ti = room.map(x => x[0]),
     pi = room.map(x => x[1]);
   if (design.outside === 'ground') {
-    const Tg = DIM.map((_, m) => ground((MON0[m] + 15) * 24));
+    const Tg = DIM.map((_, m) => {
+      const hour = (MON0[m] + 15) * 24;
+      if (!beyond) return ground(hour);
+      // where the soil meets the building
+      const Tv = beyond.temperature(hour);
+      return Tv + ((Ti[m] - Tv) * (beyond.beyond + beyond.soilR)) / beyond.total;
+    });
     return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi };
   }
   const To = design.outside === 'void' ? T.map((t, m) => t + 0.2 * (Ti[m] - t)) : T;
@@ -327,9 +356,12 @@ function assess(design, onProgress) {
     maxYears = design.years === 'auto' ? 10 : design.years,
     startMonth = design.start ?? 9,
     sources = findSources(design, layers, vented, mesh.spans),
-    sim = transient({ layers, sources, mesh, f0: design.startHumidity ?? 0.8 }),
+    boundary = boundaryConditions(design, weather),
+    startOf = soilStart(design, boundary, MON0[startMonth] * 24),
+    sim = transient({ layers, sources, mesh, f0: design.startHumidity ?? 0.8, startOf }),
     { n, dx, T, f } = sim,
-    boundary = boundaryConditions(design, weather);
+    soils = groundLayers(design),
+    lastSoil = soils ? mesh.spans[soils - 1][3] : -1; // cell that touches the building
   const outerAssessed = design.loft ? layers.findIndex(L => L.m.air && L.airChanges > 0) : vented,
     recorders = assessedPositions(design, layers, outerAssessed, mesh.spans),
     frost = frostCounter(design, layers, sim);
@@ -347,6 +379,7 @@ function assess(design, onProgress) {
   const dayT = new Float64Array(n),
     dayF = new Float64Array(n),
     dayAir = { Ti: 0, pi: 0, Te: 0, pe: 0 };
+  const intoBuilding = { heat: 0, water: 0 }; // from the soil, over the current year
   const waterIn = (from, to) => {
     let m = 0;
     for (let c = from; c <= to; c++) m += sim.water(c) * dx[c];
@@ -355,7 +388,7 @@ function assess(design, onProgress) {
   function atColdSpot(coldFactor, B, i) {
     const between = (outer, factor) => outer + factor * (B.Ti - outer);
     let t = between(boundary.airT[i], coldFactor);
-    if (design.outside === 'ground') t = Math.max(t, between(B.Te, coldFactor));
+    if (design.outside === 'ground') t = Math.max(t, between(soils ? T[lastSoil] : B.Te, coldFactor));
     return [t, B.pi / psat(t)];
   }
   function assessHour(B, i) {
@@ -377,8 +410,14 @@ function assess(design, onProgress) {
     }
     dayAir.Ti += B.Ti;
     dayAir.pi += B.pi / psat(B.Ti);
-    dayAir.Te += B.Te;
-    dayAir.pe += B.pe / psat(B.Te);
+    // with soil, the deepest of it stands for the outside
+    dayAir.Te += soils ? T[0] : B.Te;
+    dayAir.pe += soils ? Math.min(f[0], 1) : B.pe / psat(B.Te);
+    if (lastSoil >= 0 && lastSoil + 1 < n) {
+      const { heat, water } = sim.flowInto(lastSoil + 1);
+      intoBuilding.heat += heat;
+      intoBuilding.water += water;
+    }
   }
   function closeDay(day) {
     let total = 0;
@@ -389,7 +428,7 @@ function assess(design, onProgress) {
       for (let c = from; c <= to; c++) d += dx[c];
       const m = waterIn(from, to);
       layerWater[l].push(m / d);
-      if (l > vented) total += m;
+      if (l > vented && l >= soils) total += m;
     });
     totalWater.push(total);
     recorders.forEach(p => p.closeDay());
@@ -421,6 +460,7 @@ function assess(design, onProgress) {
   }
   // figures for the final year start afresh each year, because any year may turn out to be the last
   function startYear() {
+    intoBuilding.heat = intoBuilding.water = 0;
     film.length = 0;
     byMonth.reset();
     frost.reset();
@@ -443,7 +483,7 @@ function assess(design, onProgress) {
     startYear();
     for (let k = 0; k < HOURS; k++) {
       const i = (MON0[startMonth] * 24 + k) % HOURS,
-        B = boundary.at(i);
+        B = boundary.at(i, T);
       for (let z = 0; z < substeps; z++) sim.step(B, 3600 / substeps);
       assessHour(B, i);
       if (k % 24 !== 23) continue;
@@ -476,10 +516,14 @@ function assess(design, onProgress) {
     drift: years > 1 ? yearMean(0) - yearMean(1) : null, // change of mean water content over the last year, kg/m2
     failedSteps: sim.failedSteps(),
     balanceError: balance.exchanged > 0 ? (Math.abs(balance.net - waterGained) / balance.exchanged) * 100 : 0, // %
+    // final year: heat (kWh/m2) and water (kg/m2) from the building into the soil and from the soil into the building
+    ground: soils
+      ? { U: wall.groundU, heatLost: -intoBuilding.heat / 1000, waterGained: intoBuilding.water * 3600 }
+      : null,
     U: wall.U,
     unbridgedU: wall.unbridgedU,
     plainFactor: wall.factor,
     bridges: wall.bridges,
-    monthly: monthlyCondensation(wall, monthlyClimate(design, weather, boundary.ground)),
+    monthly: monthlyCondensation(wall, monthlyClimate(design, weather, boundary)),
   };
 }

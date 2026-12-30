@@ -1,7 +1,7 @@
 // ===== Preset library =====
 // Materials. Columns: id | name | group | density kg/m3 | conductivity W/mK | specific heat J/kgK | mu dry | mu wet | w80 kg/m3 | w_f kg/m3 | A kg/m2s^0.5 | porosity | mould class | flags | source
 // mould class: 0 very sensitive, 1 sensitive, 2 medium resistant, 3 resistant (VTT 2010)
-// flags: m mineral, w solid wood, p wood panel, h organic hygroscopic, i insulation, x practically vapour tight
+// flags: g soil of the ground, whose conductivity and heat capacity already hold its natural moisture (BS EN ISO 13370), m mineral, w solid wood, p wood panel, h organic hygroscopic, i insulation, x practically vapour tight
 // source: I = density, conductivity, heat capacity and mu from EN ISO 10456 tables; M = EN 1745 / masonry convention; P = typical product literature. Moisture storage and A-values are typical literature values.
 const MATERIAL_ROWS = `
 brick_f|Facing brick, clay|Masonry|1750|0.77|1000|16|10|10|220|0.10|0.33|2|m|M
@@ -47,7 +47,9 @@ adobe|Light earth / adobe|Earth and plant|1200|0.45|1000|10|6|25|350|0.15|0.50|2
 hemp|Hemp-lime (hempcrete)|Earth and plant|330|0.07|1560|5|4|20|450|0.08|0.75|2|hi|P
 straw|Straw bale|Earth and plant|110|0.055|2000|2|1.5|12|450|0.02|0.90|0|hi|P
 gravel|Gravel or sharp sand|Ground|1900|2.00|1000|50|50|8|180|0|0.28|2|m|I
-soil|Clay or silt soil|Ground|1500|1.50|2000|50|50|150|400|0.01|0.43|2|m|I
+soil|Clay or silt soil|Ground|1500|1.50|2000|50|50|150|400|0.01|0.43|2|mg|I
+soil_sand|Sand or gravel soil|Ground|1700|2.00|1180|50|50|8|300|0.05|0.35|2|mg|I
+soil_rock|Solid rock below ground|Ground|2500|3.50|800|200|150|5|50|0.003|0.06|3|mg|I
 hardcore|Hardcore|Ground|2000|1.60|1000|20|20|10|180|0|0.25|2|m|P
 growing|Green roof growing medium|Ground|900|0.55|1200|5|5|50|450|0.05|0.60|2|m|P
 pl_gyp|Gypsum plaster|Plaster and render|1000|0.40|1000|10|6|5|320|0.25|0.60|2|m|I
@@ -181,6 +183,7 @@ const FLAGS = {
   i: () => ({ ins: 1 }), // insulation
   x: () => ({ tight: 1 }), // practically vapour tight
   a: () => ({ air: 1 }),
+  g: () => ({ soil: 1, mk: 0 }), // natural ground, see engine/ground.js
   r: () => ({ refl: 1 }), // low-emissivity air layer
 };
 const NUMBER_COLUMNS = ['rho', 'k', 'c', 'mu', 'muw', 'w80', 'wf', 'A', 'por', 'sens']; // columns 4 to 13. sens: mould class
@@ -319,22 +322,22 @@ f_inv|Inverted roof, XPS and gravel|flat|Flat roofs|gravel:50,xps:160,asph:20,co
 f_green|Extensive green roof on warm deck|flat|Flat roofs|growing:80,epdm:1.5,pir_g:150,vcl_foil:0,ply:18,air:175,gyp:12.5|q50=3|Growing medium keeps the membrane cool and wet.
 f_grp|GRP dormer roof, PIR between joists|flat|Flat roofs|grp:3,osb:18,pir_f:120*,vcl_foil:0,gyp:12.5|q50=6,frame=.1|Hybrid roof with the deck on the cold side.
 f_metal|Metal deck roof, mineral wool|flat|Flat roofs|tpo:1.5,rw38:180,vcl_pe25:0,steel:0.9|q50=3|Lightweight industrial roof.
-g_uninsulated|Concrete ground slab, uninsulated|floor|Ground floors|conc_blind:50,dpm:0,conc:150,screed:50,fl_carp:8|q50=3|Older solid floor with a membrane.
-g_slab|Ground slab, PIR under screed|floor|Ground floors|hardcore:150,dpm:0,conc:150,pir_f:100,screed:65,fl_tile:10|q50=2|Common new-build ground floor.
-g_under|Ground slab, EPS below concrete|floor|Ground floors|hardcore:150,eps31:150,dpm:0,conc_r:150,fl_tile:10|q50=2|Insulation below the slab keeps the concrete warm.
-g_raft|Insulated raft, XPS and foamed glass|floor|Ground floors|foamgg:200,xps:200,dpm:0,conc_r:250,fl_lam:10|q50=1|Low-energy raft foundation.
-g_lime|Limecrete floor on foamed glass|floor|Ground floors|foamgg:200,limecrete:100,pl_lime:50,fl_tile:15|q50=5|Vapour-open floor for old buildings, no plastic membrane.
-g_chip|Slab with floating chipboard, no membrane|floor|Ground floors|conc:125,eps38:50,chip:18,fl_vinyl:3|q50=3|Vinyl on chipboard over a damp slab.
+g_uninsulated|Concrete ground slab, uninsulated|floor|Ground floors|soil:500,conc_blind:50,dpm:0,conc:150,screed:50,fl_carp:8|q50=3|Older solid floor with a membrane.
+g_slab|Ground slab, PIR under screed|floor|Ground floors|soil:500,hardcore:150,dpm:0,conc:150,pir_f:100,screed:65,fl_tile:10|q50=2|Common new-build ground floor.
+g_under|Ground slab, EPS below concrete|floor|Ground floors|soil:500,hardcore:150,eps31:150,dpm:0,conc_r:150,fl_tile:10|q50=2|Insulation below the slab keeps the concrete warm.
+g_raft|Insulated raft, XPS and foamed glass|floor|Ground floors|soil:500,foamgg:200,xps:200,dpm:0,conc_r:250,fl_lam:10|q50=1|Low-energy raft foundation.
+g_lime|Limecrete floor on foamed glass|floor|Ground floors|soil:500,foamgg:200,limecrete:100,pl_lime:50,fl_tile:15|q50=5|Vapour-open floor for old buildings, no plastic membrane.
+g_chip|Slab with floating chipboard, no membrane|floor|Ground floors|soil:500,conc:125,eps38:50,chip:18,fl_vinyl:3|q50=3|Vinyl on chipboard over a damp slab.
 s_timber|Suspended timber floor, uninsulated|susp|Suspended floors|sw:22,fl_carp:8|q50=15|Draughty Victorian floor over a vented void.
 s_timber_mw|Suspended timber floor, mineral wool in netting|susp|Suspended floors|brm:0,mw40:150*,sw:22,fl_carp:8|q50=10,frame=.1|Insulated from below with a breather membrane.
 s_timber_pir|Suspended timber floor, PIR between joists|susp|Suspended floors|pir_f:100*,sw:22,vcl_pe:0,fl_lam:10|q50=8,frame=.1|Rigid boards cut between joists.
 s_timber_spf|Suspended timber floor, closed-cell spray foam|susp|Suspended floors|spf_c:100*,sw:22,fl_vinyl:3|q50=5,frame=.1|Foam encapsulates the joists.
 s_beam|Beam and block, PIR and screed|susp|Suspended floors|block_dense:100,pir_f:120,screed:65,fl_tile:10|q50=4|Precast floor over a vented void.
 s_soffit|Exposed soffit over a car park|susp|Suspended floors|pl_sil:7,rw38:150,conc_r:200,screed:50,fl_carp:8|q50=3|Concrete floor insulated from below.
-b_none|Basement wall, uninsulated brick|bwall|Basements|brick_eng:215,pl_cem:15|q50=2|Earth-retaining cellar wall.
-b_ext|Basement wall, external XPS|bwall|Basements|xps:140,bit:4,conc_r:250,pl_gyp:10|q50=2|Concrete kept on the warm side.
-b_int|Basement wall, internal PIR|bwall|Basements|bit:4,conc_r:250,pir_f:80,air:25,gyp:12.5|q50=2|Internal lining to a tanked basement.
-b_int_mw|Basement wall, internal studs and mineral wool|bwall|Basements|bit:4,conc_r:250,mw35:90*,vcl_pe:0,gyp:12.5|q50=4,frame=.15|Summer moisture can condense from the wall side.
+b_none|Basement wall, uninsulated brick|bwall|Basements|soil:500,brick_eng:215,pl_cem:15|q50=2|Earth-retaining cellar wall.
+b_ext|Basement wall, external XPS|bwall|Basements|soil:500,xps:140,bit:4,conc_r:250,pl_gyp:10|q50=2|Concrete kept on the warm side.
+b_int|Basement wall, internal PIR|bwall|Basements|soil:500,bit:4,conc_r:250,pir_f:80,air:25,gyp:12.5|q50=2|Internal lining to a tanked basement.
+b_int_mw|Basement wall, internal studs and mineral wool|bwall|Basements|soil:500,bit:4,conc_r:250,mw35:90*,vcl_pe:0,gyp:12.5|q50=4,frame=.15|Summer moisture can condense from the wall side.
 c_cold|Cold store wall, sandwich panel|wall|Special buildings|steel:0.6,pir:150,steel:0.5|q50=3,room=coldstore|Vapour is driven inwards all year.
 c_pool|Pool hall wall, blockwork and external wool|wall|Special buildings|pl_sil:7,rw38:180,adh:8,block_dense:215,pl_cem:12|q50=2,room=pool|Pool hall wall with all insulation outside.
 c_pool_cav|Pool hall, cavity wall with full fill|wall|Special buildings|brick_f:102,mw32:150,block_dense:100,pl_cem:12|q50=3,room=pool|A standard cavity wall under a pool-hall humidity load.
@@ -849,6 +852,11 @@ const FINISHES = {
   gloss: { name: 'Gloss or oil paint', sd: 3, mouldClass: 1 },
   tiles: { name: 'Ceramic tiles', sd: 2, mouldClass: 3 },
   bare: { name: 'No coating', sd: 0, mouldClass: 3 },
+};
+// humidity: far down in the soil, 0 to 1
+const GROUND_MOISTURE = {
+  moist: { name: 'Moist, the usual ground', humidity: 0.99, hint: 'Damp ground that drains, with the water table well below the building.' },
+  wet: { name: 'Wet, standing water or a high water table', humidity: 1, hint: 'Saturated soil. Water without pressure can soak into whatever touches it. Water under pressure is not modelled.' },
 };
 // uptake: share of rain still absorbed. sd in m
 const COATINGS = {

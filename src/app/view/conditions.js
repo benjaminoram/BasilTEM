@@ -27,6 +27,18 @@ function exposurePanel(fields) {
     )}
   </section>`;
 }
+function groundPanel(fields) {
+  const { design, setting } = fields;
+  if (!isOnGround(design)) return '';
+  if (lacksSoil(design))
+    return `<section>${heading('Ground', 'This build-up has no soil in it. The ground is taken as one yearly temperature wave at 99% humidity, right against the outermost layer.')}${addSoilButton()}</section>`;
+  const c = path => setting('conditions.ground.' + path);
+  return `<section>
+    ${heading('Ground', 'The soil is a layer of the build-up, where its type and thickness can be changed. The ground beyond it follows BS EN ISO 13370.')}
+    ${form(c('moisture'), c('depth'), ...(isBasementWall(design) ? [] : [c('area'), c('perimeter')]))}
+  </section>`;
+}
+const addSoilButton = () => button('Add the soil', 'addSoil');
 function conditionsPage() {
   const { design } = state,
     fields = settingFields(design),
@@ -52,6 +64,7 @@ function conditionsPage() {
   return `<div class="wrap">
     <section>${heading('Climate and site')}${form(c('climate'), year, c('altitude'), weatherFileField(design))}</section>
     ${exposurePanel(fields)}
+    ${groundPanel(fields)}
     <section>${heading('Room')}${form(c('room'), c('moistureLoads'), c('finish'))}${roomClimateFields(fields)}</section>
     <section>${heading('Weak spots')}${form(c('weakSpot'), ownFactor, c('airtightness'), c('stackHeight'))}</section>
     <section>${heading('Simulation')}${form(c('years'), c('startHumidity'), c('startMonth'))}</section>

@@ -14,6 +14,9 @@ const ELEMENT = design => ELEMENTS[design.element];
 const usualStuds = ({ element, stud }) =>
   STUD_MATERIALS[stud.material][['wall', 'bwall'].includes(element) ? 'wall' : 'other'];
 const isOutdoorWall = design => ELEMENT(design).tilt > 60 && !ELEMENT(design).outside;
+const isOnGround = design => ELEMENT(design).outside === 'ground';
+const isBasementWall = design => isOnGround(design) && ELEMENT(design).tilt > 60;
+const usualGroundDepth = design => (isBasementWall(design) ? 2.4 : 0); // m
 const CLIMATE_CHOICES = Object.fromEntries(CLIMATES.map(c => [c.name, c]));
 const climateOf = design => CLIMATE_CHOICES[design.conditions.climate] || CLIMATES[0];
 
@@ -298,6 +301,43 @@ const SETTINGS = {
       [2, '2% of driving rain'],
     ],
     ownLabel: value => `${value}% of driving rain`,
+  },
+
+  'conditions.ground.moisture': {
+    label: 'Moisture of the ground',
+    help: design => GROUND_MOISTURE[design.conditions.ground.moisture].hint,
+    default: 'moist',
+    choices: GROUND_MOISTURE,
+  },
+  'conditions.ground.depth': {
+    label: 'Depth below the ground outside',
+    unit: 'm',
+    help: design =>
+      isBasementWall(design)
+        ? 'Height of the wall that has soil against it. The result is for its mean depth: the top is colder in winter.'
+        : 'Of the floor. Leave empty for a floor level with the ground.',
+    placeholder: design => usualGroundDepth(design),
+    default: null,
+    min: 0,
+    max: 20,
+    step: 0.1,
+    optional: true,
+  },
+  'conditions.ground.area': {
+    label: 'Area of the whole ground floor',
+    unit: 'm²',
+    help: 'The middle of a large floor loses less heat.',
+    default: 50,
+    min: 2,
+    max: 100000,
+  },
+  'conditions.ground.perimeter': {
+    label: 'Length of its edge along outside walls',
+    unit: 'm',
+    help: 'Leave out walls to a heated neighbour.',
+    default: 28,
+    min: 1,
+    max: 10000,
   },
 
   'conditions.room': {

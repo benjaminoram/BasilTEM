@@ -1,6 +1,7 @@
 physics.js
 climate.js
 materials.js
+ground.js
 mould.js
 chimney.js
 bridges.js

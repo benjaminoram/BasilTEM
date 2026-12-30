@@ -11,6 +11,7 @@ const HX = {
   leakageCoefficient,
   airtightnessOf,
   waterHeld,
+  soilCount,
   STILL_RISING,
   SEALED_Q50,
   psat,
@@ -32,6 +33,8 @@ const HX = {
   RSI,
   // for the tests only
   makeWeather,
+  groundTransfer,
+  groundBeyond,
   planeSun,
   monthlyMeans,
   gridLines,

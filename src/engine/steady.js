@@ -10,7 +10,7 @@ function resolveAirLayers(design) {
     return total / 1000;
   }
   const layers = design.layers.map((L, i) => {
-    if (!L.m.air) return { ...L };
+    if (!L.m.air) return inWetGround(design, L, i);
     const d = L.d / 1000,
       whole = airSpace(i),
       still = (airLayerR(whole, design.flow, L.m.refl) * d) / whole,
@@ -26,28 +26,31 @@ function outsideResistance(design, vented, Rsi) {
   if (vented >= 0) return Rsi;
   return { ground: 0, void: Rsi }[design.outside] ?? 0.04;
 }
-// U-value and temperature factor, ISO 6946. Layers outside a ventilated cavity do not count.
+// U-value and temperature factor, ISO 6946. Layers outside a ventilated cavity do not count, nor does the soil: groundU is the
+// U-value with the ground (BS EN ISO 13370), or null if no soil is drawn.
 function steady(design) {
   const { layers, vented } = resolveAirLayers(design),
     Rsi = RSI[design.flow],
     Rse = outsideResistance(design, vented, Rsi);
-  const L = layers.slice(vented + 1).map(layer => ({
-    layer,
-    R: layer.m.mem ? 0 : layer.d / 1000 / layer.m.k,
-    sd: layer.m.mem ? membraneSd(layer.m.sd, 0.45) : layer.m.air ? 0.01 : (layer.d / 1000) * layer.m.mu,
-  }));
+  const counted = layers.slice(Math.max(vented + 1, groundLayers(design))),
+    L = counted.map(layer => ({
+      layer,
+      R: layer.m.mem ? 0 : layer.d / 1000 / layer.m.k,
+      sd: layer.m.mem ? membraneSd(layer.m.sd, 0.45) : layer.m.air ? 0.01 : (layer.d / 1000) * layer.m.mu,
+    }));
   const R = L.reduce((s, x) => s + x.R, 0),
     plainU = 1 / (R + Rsi + Rse);
   const { studs, frameShare } = design,
     framed = studs?.thickness
-      ? steelStudU(layers.slice(vented + 1), studs, Rse, Rsi)
+      ? steelStudU(counted, studs, Rse, Rsi)
       : framedU(L, R + Rsi + Rse, clamp(frameShare || 0, 0, 0.5));
   let U = framed ?? plainU;
   const factor = 1 - 0.25 / (R + 0.25 + Rse),
     bridges = bridgeEffects(design.bridges || [], layers, { Rse, Rsi, factor }),
     unbridgedU = U;
   for (const b of bridges) U += b.added;
-  return { layers: L, R, Rsi, Rse, vented, plainU, unbridgedU, U, factor, bridges };
+  const groundU = hasSoil(design) ? groundTransfer(design, 1 / U - Rsi - Rse).U : null;
+  return { layers: L, R, Rsi, Rse, vented, plainU, unbridgedU, U, factor, bridges, groundU };
 }
 // Timber framing through the insulation or still air: mean of the upper and lower limits, over all layers that it crosses.
 function framedU(L, total, share) {

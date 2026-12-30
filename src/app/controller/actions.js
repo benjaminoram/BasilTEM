@@ -232,6 +232,7 @@ const ACTIONS = {
   },
   removeLayer: index => commit(design => design.layers.splice(+index, 1)),
   reverseLayers: () => commit(design => design.layers.reverse()),
+  addSoil: () => commit(addSoil),
   setMaterial(id) {
     closePicker();
     commit(design => putMaterial(design, state.picker, id));

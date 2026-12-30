@@ -126,8 +126,13 @@ function changeLayer(design, index, property, value) {
 }
 
 // ---------- the user's own materials ----------
-// kind of the form: min mineral, w1 solid timber, w2 wood-based panel, h plant fibre
-const materialFlags = kind => ({ min: kind === 'min', wood: { w1: 1, w2: 2 }[kind] || 0, h: kind === 'h' ? 1 : 0 });
+// kind of the form: soil natural ground, min mineral, w1 solid timber, w2 wood-based panel, h plant fibre
+const materialFlags = kind => ({
+  min: kind === 'min' || kind === 'soil',
+  soil: kind === 'soil' ? 1 : 0,
+  wood: { w1: 1, w2: 2 }[kind] || 0,
+  h: kind === 'h' ? 1 : 0,
+});
 function cleanMaterial(m) {
   const name = String(m.name || 'My material').slice(0, 80),
     mouldClass = Math.trunc(toNumber(m.sens, 2, 0, 3)),
@@ -153,6 +158,7 @@ function cleanMaterial(m) {
     ...(wood ? { wood } : {}),
     ...(wood || +m.h ? { h: 1 } : {}),
     ...(m.min ? { min: 1, mk: 8 } : {}),
+    ...(m.soil ? { min: 1, soil: 1, mk: 0 } : {}),
   };
 }
 
@@ -276,6 +282,23 @@ function roomClimate(design) {
     float: 1,
   };
 }
+// ---------- soil ----------
+const USUAL_SOIL = { id: 'soil', d: 500 }; // as thick as BS EN ISO 13370 has it for simulations
+const LEAST_WALL_IN_GROUND = 0.3; // m
+const soilLayers = design => HX.soilCount(layersWithMaterials(design));
+const lacksSoil = design => isOnGround(design) && !soilLayers(design);
+const addSoil = design => design.layers.unshift({ ...USUAL_SOIL });
+function groundInput(design) {
+  if (!isOnGround(design) || !soilLayers(design)) return null;
+  const { moisture, depth, area, perimeter } = design.conditions.ground,
+    metres = depth ?? usualGroundDepth(design);
+  return {
+    humidity: GROUND_MOISTURE[moisture].humidity,
+    depth: isBasementWall(design) ? Math.max(metres, LEAST_WALL_IN_GROUND) : metres,
+    area,
+    perimeter,
+  };
+}
 // Temperature factor of the coldest place to check: the weak spot that the user chose, or colder if a bracket or post is
 // worse. 0 if there is nothing to check. A chimney stack is a place of its own.
 function weakSpotFactor(design, wall) {
@@ -320,6 +343,7 @@ function engineInput(design, weatherFile, extra) {
     finishSd: finish.sd,
     finishClass: finish.mouldClass,
     startHumidity: c.startHumidity / 100,
+    ground: groundInput(design),
     indoor: roomClimate(design),
     bridges: bridgeInputs(design),
     studs: studInput(design),

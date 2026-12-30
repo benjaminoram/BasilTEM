@@ -35,7 +35,18 @@ function climateFacts({ design, input }) {
     ['Altitude', (c.altitude ?? climate.altitude) + ' m'],
   ];
 }
-function outsideFacts({ design, input }) {
+function outsideFacts({ design, input, result }) {
+  if (input.ground) {
+    const { humidity, depth, area, perimeter } = input.ground,
+      isWall = isBasementWall(design);
+    return [
+      [
+        'Ground',
+        `Soil simulated as a layer. Beyond it the resistance and the monthly virtual temperature of BS EN ISO 13370, at ${formatNumber(humidity * 100)}% humidity. U-value with the ground ${formatNumber(result.ground.U, 3)} W/m²K`,
+      ],
+      ['Size', isWall ? `${depth} m of wall below ground` : `Floor of ${area} m² with ${perimeter} m of edge, ${depth} m below ground level`], // prettier-ignore
+    ];
+  }
   if (input.outside === 'ground') return [['Outer boundary', 'Ground at 99% humidity, damped yearly temperature wave']];
   if (input.outside) return [['Outer boundary', 'Ventilated void']];
   const rain =
@@ -72,7 +83,10 @@ const insideFacts = ({ design, input, result }) => [
     'Air leakage',
     `q50 = ${input.airtightness}${HX.airtightnessOf(input) < input.airtightness ? `, but ${HX.airtightnessOf(input)} for this element because its membrane is sealed airtight` : ''}, component coefficient ${formatNumber(HX.leakageCoefficient(HX.airtightnessOf(input)), 4)} m³/m²hPa, stack height ${input.stackHeight} m`,
   ],
-  ['Start', `${MONTHS[result.startMonth]}, 20 °C, ${design.conditions.startHumidity}% humidity in all layers`],
+  [
+    'Start',
+    `${MONTHS[result.startMonth]}, 20 °C, ${design.conditions.startHumidity}% humidity in all layers${input.ground ? ', but the soil as cold and moist as the ground' : ''}`,
+  ],
 ];
 function positionRow(position, design) {
   const numbers = [

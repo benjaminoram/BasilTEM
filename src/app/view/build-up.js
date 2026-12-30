@@ -71,6 +71,8 @@ function heatLossText(design, wall) {
     studs && isSteelFrame(design) && 'Their effect comes from a two-dimensional calculation.',
     ...bridges,
     `Surface temperature factor of the plain area: ${formatNumber(wall.factor, 2)}.`,
+    wall.groundU != null &&
+      `The soil does not count here. With the ground the U-value is ${formatNumber(wall.groundU, 2)} (BS EN ISO 13370).`,
     wall.vented >= 0 && 'Layers outside the ventilated gap do not count towards the U-value.',
   ]
     .filter(Boolean)
@@ -104,7 +106,7 @@ function buildUpPage() {
     <section>
       ${heading('Layers', `List the layers from ${endNames(design).join(' to ').toLowerCase()}. Everything recalculates as you type.`)}
       <div class="form" style="margin-bottom:20px">${LABELS.map(label => fields.setting(label)).join('')}${fields.setting('element')}</div>
-      <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}</div>
+      <div class="row" style="margin-bottom:8px">${button('Start from a preset…', 'pickConstruction')}${button('Reverse order', 'reverseLayers')}${lacksSoil(design) ? addSoilButton() : ''}</div>
       <div class="side">${endNames(design)[0]}</div>${fromTop(design, layers).join('')}<div class="side">${endNames(design)[1]}</div>
       ${row(button('Add a layer on the room side', 'addLayer', { value: design.layers.length - 1 }), button('Add a layer on the outside', 'addLayer', { value: -1 }))}
     </section>

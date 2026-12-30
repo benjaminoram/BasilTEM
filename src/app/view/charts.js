@@ -380,6 +380,14 @@ function drawCharts() {
     high: most + margin,
     series: [{ name: 'Total water', colour: 's1', data: totalWater }],
   });
+  const faces = groundFaces(result, design);
+  if (faces.length) {
+    const chart = (id, label, unit, key, low, high) =>
+      lineChart(id, { startMonth, label, unit, low, high, series: faces.map((face, i) => ({ name: placeTitle(face, design), colour: SERIES_COLOURS[i], data: face[key] })) }); // prettier-ignore
+    const extreme = (f, key) => faces.flatMap(face => face[key]).reduce((a, b) => f(a, b));
+    chart('chart-ground-temperature', 'Temperature where the building meets the soil', ' °C', 'T', Math.floor(extreme(Math.min, 'T') / 5) * 5, Math.ceil(extreme(Math.max, 'T') / 5) * 5); // prettier-ignore
+    chart('chart-ground-humidity', 'Humidity where the building meets the soil', '%', 'RH', Math.min(90, Math.floor(extreme(Math.min, 'RH') / 10) * 10), 100); // prettier-ignore
+  }
   lineChart('chart-air', {
     startMonth,
     label: 'Room and outdoor humidity',

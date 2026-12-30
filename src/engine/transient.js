@@ -47,7 +47,8 @@ function cellWidths(d, refine) {
 const phiIce = t => Math.exp(0.00972 * t);
 const vapourDensity = (p, t) => p / (RV * (t + 273.15)); // kg/m3
 
-// Simulates layers [{ m, d }] step by step. Options: mesh, refine, T0 and f0 (start), sources (rows that take part in air
+// Simulates layers [{ m, d }] step by step. Options: mesh, refine, T0 and f0 (start), startOf(layer): { T, f } where a layer
+// starts otherwise, or null, sources (rows that take part in air
 // or water exchange): { vented: [{ row, rate m3/m2h }], leak, loft, wet }.
 //
 // Without a section the calculation is one-dimensional: one column of cells, one for each row of the mesh. A section adds
@@ -58,7 +59,16 @@ const vapourDensity = (p, t) => p / (RV * (t + 273.15)); // kg/m3
 // Inside: Ti, pi, hi, bi, sdi (finish), leak (room air into the construction, m3/m2h). Cavity air: Tv, pv.
 //
 // Each step is implicit. It repeats a heat balance and a moisture balance until both settle, and is halved if they do not.
-function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refine), T0 = 20, f0 = 0.8, section }) {
+function transient({
+  layers,
+  sources = {},
+  refine,
+  mesh = buildMesh(layers, refine),
+  T0 = 20,
+  f0 = 0.8,
+  section,
+  startOf,
+}) {
   const { cells: meshRows, faces } = mesh,
     widths = section ? section.widths : [1], // of each column, m
     columns = widths.length,
@@ -84,6 +94,8 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
     width[i] = widths[column];
     part[i] = isStud ? -1 : layer;
     mat.push(isStud ? studFunctions : byLayer[layer]);
+    const own = startOf?.(layer);
+    if (own) [T[i], f[i]] = [own.T, own.f];
   }
   // room air leaks through the insulation, not through a stud
   const cellsInRow = row => (row < 0 ? [] : widths.map((_, column) => row * columns + column)),
@@ -477,8 +489,20 @@ function transient({ layers, sources = {}, refine, mesh = buildMesh(layers, refi
       fromC = (f[c] * psat(T[c])) / psat(t);
     return [t, side === 'left' ? fromA : side === 'right' ? fromC : Math.max(fromA, fromC)];
   }
+  // Heat (W) and water (kg/s) that cross the outer face of a row towards the room, in the last step
+  function flowInto(row) {
+    let heat = 0,
+      water = 0;
+    for (let i = row * columns; i < (row + 1) * columns; i++) {
+      const p = i - columns,
+        vapour = vapourG[i] * (f[p] * ps[p] - f[i] * ps[i]);
+      heat += heatG[i] * (T[p] - T[i]) + HV * vapour;
+      water += vapour + liquidG[i] * (f[p] - f[i]);
+    }
+    return { heat, water };
+  }
   return {
-    ...{ mesh, mat, T, f, dx, n, columns, step, water, totalWater, roomSurface, atFace, balance },
+    ...{ mesh, mat, T, f, dx, n, columns, step, water, totalWater, roomSurface, atFace, flowInto, balance },
     failedSteps: () => failedSteps,
   };
 }

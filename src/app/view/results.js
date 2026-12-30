@@ -63,6 +63,7 @@ const humidityKey = () =>
 const chartKey = items => `<div class="key">${items.map(([colour, text]) => swatch(colour, text)).join('')}</div>`;
 function chartViews({ design, input, result }) {
   const dry = result.monthly.peak * 1000 < 1,
+    faces = groundFaces(result, design),
     say = text => `<p class="chart-note">${text}</p>`,
     positions = `<div class="key">${shownPositions()
       .map(
@@ -81,6 +82,9 @@ function chartViews({ design, input, result }) {
     water: ['Water', say('Water held in the construction. A level or falling yearly cycle is healthy.') + '<div id="chart-water"></div>'], // prettier-ignore
     ...(result.timber.length && {
       timber: ['Timber', say('Wettest 10 mm of the timber, by mass.') + chartKey(result.timber.map((t, i) => [SERIES_COLOURS[i], escapeHtml(capitalise(timberName(t, design)))])) + '<div id="chart-timber"></div>'], // prettier-ignore
+    }),
+    ...(faces.length && {
+      ground: ['Ground', say('Temperature, °C, and humidity, %, where the building meets the soil, and at the next face towards the room.') + chartKey(faces.map((face, i) => [SERIES_COLOURS[i], escapeHtml(placeTitle(face, design))])) + '<div id="chart-ground-temperature"></div><div id="chart-ground-humidity"></div>'], // prettier-ignore
     }),
     air: ['Air', say('Air humidity in the final year.') + chartKey([['s2', 'Room'], ['s1', input.outside === 'ground' ? 'Ground' : 'Outside']]) + '<div id="chart-air"></div>'], // prettier-ignore
     dew: ['Dew point', say(dry ? 'No interstitial condensation in any month by BS EN ISO 13788.' : 'Condensed water held inside the construction at the end of each month, g/m².') + (dry ? '' : '<div id="chart-condensation"></div>')], // prettier-ignore

@@ -103,6 +103,7 @@ const MATERIAL_FIELDS = [
 const MATERIAL_KINDS = [
   ['', 'Other'],
   ['min', 'Mineral (masonry, plaster)'],
+  ['soil', 'Soil below or beside the building'],
   ['w1', 'Solid timber'],
   ['w2', 'Wood-based panel'],
   ['h', 'Plant fibre'],

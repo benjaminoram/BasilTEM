@@ -219,7 +219,7 @@ function warningSigns(design) {
     inside = vapourResistance(layers.slice(insulation + 1), 10),
     outside = vapourResistance(layers.slice(vented + 1, Math.max(insulation, 0)), 1),
     main = layers[insulation],
-    outer = layers[0],
+    outer = layers[HX.soilCount(layers)],
     cooled = COOLED_ROOMS.includes(room),
     solidWall = outer?.m.min && outer.d >= 90;
   const signs = [

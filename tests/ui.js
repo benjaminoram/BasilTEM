@@ -732,6 +732,44 @@ const CHECKS = {
       await press(page, 'showDrawing', 'months');
     }
   },
+  async 'the ground below a floor can be set, removed and added again'(open) {
+    const page = await openWithoutWelcome(open, 'desktop'),
+      check = title => page.locator('.chk > div', { hasText: title }).innerText();
+    await show(page, 'library');
+    await press(page, 'useConstruction', 'b_none');
+    await settled(page);
+    await show(page, 'results');
+    await openPalette(page, 'checks');
+    const moist = await check('Humidity where the wall meets the soil');
+    assert.match(await check('Temperature where the wall meets the soil'), /U-value with the ground is 0\.\d\d/);
+    await press(page, 'showChart', 'ground');
+    for (const id of ['temperature', 'humidity']) await page.waitForSelector(`#chart-ground-${id} svg`);
+    await screenshot(page, 'ground', { fullPage: true });
+    await show(page, 'conditions');
+    assert.equal(await page.locator('#ground-area').count(), 0);
+    await page.selectOption('#ground-moisture', 'wet');
+    await settled(page);
+    await screenshot(page, 'ground_conditions', { fullPage: true });
+    await show(page, 'results');
+    assert.notEqual(await check('Humidity where the wall meets the soil'), moist);
+    await show(page, 'build');
+    await press(page, 'removeLayer', 0);
+    await settled(page);
+    assert.equal(await page.locator('.L').count(), 2);
+    await press(page, 'addSoil');
+    await settled(page);
+    assert.ok((await page.innerText('.L .nm')).includes('soil'));
+    assert.equal(await page.locator('[data-action=addSoil]').count(), 0);
+    await show(page, 'library');
+    await press(page, 'useConstruction', 'g_lime');
+    await settled(page);
+    await show(page, 'conditions');
+    await page.waitForSelector('#ground-area');
+    await show(page, 'results');
+    await screenshot(page, 'ground_floor', { fullPage: true });
+    await show(page, 'report');
+    assert.ok((await page.innerText('main')).includes('virtual temperature of BS EN ISO 13370'));
+  },
   async 'studs are checked in every condition'(open) {
     const page = await openWithoutWelcome(open, 'desktop', { allConditions: true });
     await show(page, 'library');

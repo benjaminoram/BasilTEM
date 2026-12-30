@@ -24,7 +24,7 @@ function cleanOption(option, design) {
 const usualLayer = design => {
   const insulation = mainInsulation(design);
   if (insulation >= 0) return insulation;
-  const thickness = design.layers.map(l => l.d);
+  const thickness = design.layers.map(l => (material(l.id, design).soil ? 0 : l.d));
   return Math.max(0, thickness.indexOf(Math.max(...thickness)));
 };
 const newComparison = (design, layer = usualLayer(design)) => ({

@@ -12,6 +12,7 @@ const WOODISO = [
   [0.98, 1.75],
   [0.99, 1.95],
 ];
+const MOIST_GROUND = 0.99; // humidity of the air in ordinary ground
 // Functions of relative humidity f or water content x for one material:
 // w stored water, dw its slope, Dl liquid diffusivity, del vapour permeability, lam conductivity. C is the heat capacity.
 function moistureFunctions(m) {
@@ -64,7 +65,9 @@ function moistureFunctions(m) {
       : m.ins
         ? x => m.k + (0.9 * Math.max(0, Math.min(x, wf) - m.w80)) / 1000
         : x => m.k * (1 + ((m.mk || 0) * Math.max(0, Math.min(x, wf) - m.w80)) / m.rho));
-  return { w, dw, Dl, del, lam, C: m.rho * m.c, wf, m };
+  // the heat capacity of soil (BS EN ISO 13370) is that of moist ground, and the balance adds the water itself
+  const C = m.rho * m.c - (m.soil ? CW * w(MOIST_GROUND) : 0);
+  return { w, dw, Dl, del, lam, C, wf, m };
 }
 // sd value of a membrane at humidity f. sd is a number or a list of [humidity, sd] pairs
 const membraneSd = (sd, f) => {

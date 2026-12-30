@@ -41,8 +41,9 @@ const isMass = L => L.d >= LEAST_MASS && !L.m.ins && !L.m.air && !!(L.m.min || L
 // its studs, and what carries it.
 //   lining   depth of the layers on the room side of what carries it. carrier: [from, to]. kind: mass, frame or none
 //   gap      [from, to] between the carrier and an outer masonry leaf, or null
-function elementOf(design) {
-  const { layers, vented } = resolveAirLayers(design),
+function elementOf(drawn) {
+  const design = { ...drawn, layers: drawn.layers.slice(Math.min(groundLayers(drawn), drawn.layers.length - 1)) }, // the section has soil of its own
+    { layers, vented } = resolveAirLayers(design),
     wall = steady(design),
     U = wall.unbridgedU,
     counted = layers.slice(vented + 1).filter(L => !L.m.mem),

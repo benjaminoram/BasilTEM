@@ -10,7 +10,8 @@ const CLOSE_RINGS = 6; // px between places that share one ring
 function casesTable() {
   const { cases } = state;
   if (cases.length < 2) return '';
-  const directions = [...new Set(cases.map(c => c.direction))],
+  const siteOf = c => (c.direction ? ORIENTATIONS[c.direction].name : c.place && groundPlaceName(c.place, c.design)),
+    sites = [...new Set(cases.map(siteOf))],
     loads = [...new Set(cases.map(c => c.load))],
     worst = worstCase(cases);
   const cell = c => {
@@ -20,8 +21,8 @@ function casesTable() {
       isWorst = c === worst && !isChecking();
     return `<td><button data-action="chooseCase" data-value="${c.id}" aria-pressed="${c === shownCase()}" aria-label="${escapeHtml(capitalise(caseName(c)))}: ${STATUS_WORDS[status]}, condensation likely in ${likelyMonths} months${isWorst ? ', worst' : ''}">${icon(status)}<span>${months}${isPending(c) ? '…' : ''}</span>${isWorst ? '<em>Worst</em>' : ''}</button></td>`;
   };
-  const head = directions[0]
-    ? `<thead><tr><td></td>${directions.map(d => `<th scope="col">${ORIENTATIONS[d].name}</th>`).join('')}</tr></thead>`
+  const head = sites[0]
+    ? `<thead><tr><td></td>${sites.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>`
     : '';
   const rows = loads.map(
     load =>

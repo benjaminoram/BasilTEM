@@ -34,7 +34,7 @@ const HX = {
   // for the tests only
   makeWeather,
   groundTransfer,
-  groundBeyond,
+  soilSection,
   planeSun,
   monthlyMeans,
   gridLines,

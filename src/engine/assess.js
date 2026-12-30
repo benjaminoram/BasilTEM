@@ -185,7 +185,7 @@ function beyondSoil(design, weather, airT, airP) {
 // Soil starts as moist and as cold as the ground below it
 const soilStart = (design, { beyond }, hour) => {
   const count = groundLayers(design);
-  return layer => (layer < count ? { T: beyond.temperature(hour), f: design.ground.humidity } : null);
+  return layer => (layer < count ? { T: beyond.face(hour), f: design.ground.humidity } : null);
 };
 // Conditions at both surfaces for hour i of the year, see transient()
 function boundaryConditions(design, weather) {
@@ -269,10 +269,7 @@ function monthlyClimate(design, weather, { ground, beyond } = {}) {
   if (design.outside === 'ground') {
     const Tg = DIM.map((_, m) => {
       const hour = (MON0[m] + 15) * 24;
-      if (!beyond) return ground(hour);
-      // where the soil meets the building
-      const Tv = beyond.temperature(hour);
-      return Tv + ((Ti[m] - Tv) * (beyond.beyond + beyond.soilR)) / beyond.total;
+      return beyond ? beyond.face(hour) : ground(hour);
     });
     return { T: Tg, p: Tg.map(t => 0.99 * psat(t)), Ti, pi };
   }

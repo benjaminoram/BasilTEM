@@ -741,12 +741,15 @@ const CHECKS = {
     await show(page, 'results');
     await openPalette(page, 'checks');
     const moist = await check('Humidity where the wall meets the soil');
-    assert.match(await check('Temperature where the wall meets the soil'), /U-value with the ground is 0\.\d\d/);
+    assert.match(
+      await check('Temperature where the wall meets the soil'),
+      /U-value of the whole wall with the ground is 0\.\d\d/,
+    );
     await press(page, 'showChart', 'ground');
     for (const id of ['temperature', 'humidity']) await page.waitForSelector(`#chart-ground-${id} svg`);
     await screenshot(page, 'ground', { fullPage: true });
     await show(page, 'conditions');
-    assert.equal(await page.locator('#ground-area').count(), 0);
+    assert.equal(await page.inputValue('#ground-place'), 'cold');
     await page.selectOption('#ground-moisture', 'wet');
     await settled(page);
     await screenshot(page, 'ground_conditions', { fullPage: true });
@@ -766,9 +769,17 @@ const CHECKS = {
     await show(page, 'conditions');
     await page.waitForSelector('#ground-area');
     await show(page, 'results');
+    const edge = await check('Temperature where the floor meets the soil');
+    await show(page, 'conditions');
+    await page.selectOption('#ground-place', 'two');
+    await settled(page);
+    await show(page, 'results');
+    assert.match(await page.innerText('.cases thead'), /Edge\s+Middle/);
+    await press(page, 'chooseCase', 'deep-normal');
+    assert.notEqual(await check('Temperature where the floor meets the soil'), edge);
     await screenshot(page, 'ground_floor', { fullPage: true });
     await show(page, 'report');
-    assert.ok((await page.innerText('main')).includes('virtual temperature of BS EN ISO 13370'));
+    assert.ok((await page.innerText('main')).includes('two-dimensional calculation of the ground'));
   },
   async 'studs are checked in every condition'(open) {
     const page = await openWithoutWelcome(open, 'desktop', { allConditions: true });

@@ -303,6 +303,12 @@ const SETTINGS = {
     ownLabel: value => `${value}% of driving rain`,
   },
 
+  'conditions.ground.place': {
+    label: 'Places to test',
+    help: 'The edge of a floor and the top of a basement wall lose more heat to the open air. Each is half a metre wide.',
+    default: 'two',
+    choices: GROUND_PLACES,
+  },
   'conditions.ground.moisture': {
     label: 'Moisture of the ground',
     help: design => GROUND_MOISTURE[design.conditions.ground.moisture].hint,
@@ -314,7 +320,7 @@ const SETTINGS = {
     unit: 'm',
     help: design =>
       isBasementWall(design)
-        ? 'Height of the wall that has soil against it. The result is for its mean depth: the top is colder in winter.'
+        ? 'Height of the wall that has soil against it.'
         : 'Of the floor. Leave empty for a floor level with the ground.',
     placeholder: design => usualGroundDepth(design),
     default: null,

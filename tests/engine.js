@@ -131,21 +131,43 @@ const CHECKS = {
     assert.ok(effect({ flues: 4 }).loss > 2 * plain.loss);
     return `one brick flue: ${plain.loss.toFixed(2)} W/K, factor ${plain.factor.toFixed(2)}`;
   },
-  // Steady and yearly heat flow into clay, from a separate two-dimensional calculation of a long floor 8 m wide (16 m in the last
-  // case) with walls of 300 mm round it
-  'heat flow into the ground against a two-dimensional calculation'() {
-    for (const [R, width, U, outer] of [
-      [0.1, 8, 0.414, 0.154],
-      [4, 8, 0.153, 0.03],
-      [0.1, 16, 0.24, 0.073],
+  // A strip on a half-space, held at one degree with the soil beyond a gap at none, has an exact solution by conformal mapping:
+  // the soil becomes a rectangle whose sides are complete elliptic integrals
+  'heat flow into the ground against exact solutions'() {
+    const YEARLY = (2 * Math.PI) / (365 * 86400),
+      long = { half: 4, depth: 0, wall: 0.3, floorR: 1e-6, wallR: 1e-6, openR: 1e-6, k: 1.5, storage: 3e6, omega: 0 },
+      elliptic = m => {
+        let [a, b] = [1, Math.sqrt(1 - m * m)];
+        while (Math.abs(a - b) > 1e-12) [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
+        return Math.PI / 2 / a;
+      },
+      ratio = long.half / (long.half + long.wall),
+      exact = (long.k * elliptic(ratio)) / elliptic(Math.sqrt(1 - ratio ** 2)) / long.half,
+      strip = HX.soilSection({ ...long, finest: 0.01 }).floor;
+    assert.ok(Math.abs(strip.room[0] / exact - 1) < 0.02, `${strip.room[0]} W/m²K, not ${exact}`);
+    // what leaves the room arrives in the open air
+    assert.ok(Math.abs(strip.room[0] + strip.open[0]) < 1e-6);
+    // the middle of a very wide floor is a half-space in one dimension: 1 / (R + 1 / √(iωkρc))
+    const R = 0.4,
+      wide = HX.soilSection({ ...long, half: 500, floorR: R, omega: YEARLY }).floorDeep.room,
+      own = 1 / Math.sqrt(2 * YEARLY * long.k * long.storage), // real part of the resistance of the soil, and minus the other
+      size = (R + own) ** 2 + own ** 2;
+    assert.ok(
+      Math.abs(wide[0] / ((R + own) / size) - 1) < 0.02 && Math.abs(wide[1] / (own / size) - 1) < 0.02,
+      `${wide}`,
+    );
+    // floors of BS EN ISO 13370, whose formulas hold within some per cent: U for R = 0.1 and 4 m²K/W, and 16 m wide
+    for (const [R, half, U] of [
+      [0.1, 4, 0.408],
+      [4, 4, 0.148],
+      [0.1, 8, 0.247],
     ]) {
-      const ground = { area: width * 100, perimeter: 200, depth: 0 },
-        found = HX.groundTransfer({ flow: 'down', layers: [layer('soil', 500)], ground }, R);
-      assert.ok(Math.abs(found.U / U - 1) < 0.04, `R ${R}, ${width} m: ${found.U}, not ${U}`);
-      assert.ok(Math.abs(found.outer - outer) < 0.04, `R ${R}, ${width} m: yearly wave ${found.outer}, not ${outer}`);
+      const { floor } = HX.soilSection({ ...long, half, floorR: R + 0.17, openR: 0.04 });
+      assert.ok(Math.abs(floor.room[0] / U - 1) < 0.05, `R ${R}: ${floor.room[0]}, ISO 13370 has ${U}`);
     }
+    return `${strip.room[0].toFixed(3)} W/m²K for a strip, exactly ${exact.toFixed(3)}`;
   },
-  'soil below a floor carries the heat flow of BS EN ISO 13370 and holds the floor damp'() {
+  'soil below a floor carries the heat flow of the two-dimensional ground and holds the floor damp'() {
     const { newDesign, engineInput } = require('./load.js');
     const simulated = (change = () => {}) => {
       const design = newDesign('g_lime');
@@ -161,8 +183,9 @@ const CHECKS = {
       assert.ok(result.balanceError < 0.1);
       return {
         lost: result.ground.heatLost,
-        expected: result.ground.U * (mean(result.room.T) - outdoors) * 8.76,
+        expected: HX.groundTransfer(input, 1 / result.U - HX.RSI.down).local * (mean(result.room.T) - outdoors) * 8.76,
         humidity: Math.min(...face.RH.slice(-365)),
+        coldest: Math.min(...face.T.slice(-365)),
         water: result.ground.waterGained,
         U: result.U,
       };
@@ -172,6 +195,11 @@ const CHECKS = {
     const deep = simulated(design => (design.layers[0].d = 1500));
     assert.ok(Math.abs(deep.lost / usual.lost - 1) < 0.03, `${deep.lost} kWh/m² with 1.5 m of soil`);
     assert.equal(deep.U, usual.U);
+    const [edge, middle] = ['cold', 'deep'].map(place => simulated(design => (design.conditions.ground.place = place)));
+    for (const { lost, expected } of [edge, middle])
+      assert.ok(Math.abs(lost / expected - 1) < 0.03, `${lost} kWh/m², not ${expected}`);
+    assert.ok(edge.lost > usual.lost && middle.lost < usual.lost, `${edge.lost} and ${middle.lost} kWh/m²`);
+    assert.ok(edge.coldest < middle.coldest - 1, `${edge.coldest} °C at the edge, ${middle.coldest} in the middle`);
     const wet = simulated(design => {
       design.conditions.ground.moisture = 'wet';
       design.layers = [design.layers[0], ...newDesign('b_none').layers.slice(1)];

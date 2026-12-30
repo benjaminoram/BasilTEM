@@ -37,14 +37,15 @@ function climateFacts({ design, input }) {
 }
 function outsideFacts({ design, input, result }) {
   if (input.ground) {
-    const { humidity, depth, area, perimeter } = input.ground,
+    const { humidity, depth, area, perimeter, place } = input.ground,
       isWall = isBasementWall(design);
     return [
       [
         'Ground',
-        `Soil simulated as a layer. Beyond it the resistance and the monthly virtual temperature of BS EN ISO 13370, at ${formatNumber(humidity * 100)}% humidity. U-value with the ground ${formatNumber(result.ground.U, 3)} W/m²K`,
+        `Soil simulated as a layer. The heat flow round the edge of the building, for the yearly mean and the yearly wave, comes from a steady-periodic two-dimensional calculation of the ground (geometry of BS EN ISO 13370). ${formatNumber(humidity * 100)}% humidity below the soil. U-value of the whole with the ground ${formatNumber(result.ground.U, 3)} W/m²K`,
       ],
-      ['Size', isWall ? `${depth} m of wall below ground` : `Floor of ${area} m² with ${perimeter} m of edge, ${depth} m below ground level`], // prettier-ignore
+      ...(place ? [['Place', capitalise(GROUND_PLACES[place].strip[+isWall])]] : []),
+      ['Size', isWall ? `${depth} m of wall below ground, round a floor of ${area} m² with ${perimeter} m of edge` : `Floor of ${area} m² with ${perimeter} m of edge, ${depth} m below ground level`], // prettier-ignore
     ];
   }
   if (input.outside === 'ground') return [['Outer boundary', 'Ground at 99% humidity, damped yearly temperature wave']];

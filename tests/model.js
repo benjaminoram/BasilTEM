@@ -95,7 +95,7 @@ const CHECKS = {
       roomHumidity: 50,
       household: { people: 6, floorArea: 120, laundryLoads: 7, gasCooking: 1, airChanges: 0.8 },
       finish: 'vinyl',
-      ground: { moisture: 'moist', depth: null, area: 50, perimeter: 28 },
+      ground: { place: 'two', moisture: 'moist', depth: null, area: 50, perimeter: 28 },
       weakSpot: 0.62,
       airtightness: 10,
       stackHeight: 9,
@@ -232,7 +232,15 @@ const CHECKS = {
     assert.deepEqual(ids(wall), ['SW-normal', 'SW-high']);
     changeSetting(wall, 'conditions.moistureLoads', 'normal');
     assert.deepEqual(ids(wall), ['SW-normal']);
-    for (const id of ['f_warm', 'g_slab', 's_timber']) assert.deepEqual(ids(newDesign(id)), ['any-normal', 'any-high']);
+    for (const id of ['f_warm', 's_timber']) assert.deepEqual(ids(newDesign(id)), ['any-normal', 'any-high']);
+    const basement = newDesign('b_int');
+    assert.deepEqual(ids(basement), ['cold-normal', 'deep-normal', 'cold-high', 'deep-high']);
+    assert.equal(app.caseName(app.casesOf(basement)[0]), 'top of the wall, normal indoor moisture');
+    for (const { place, design } of app.casesOf(basement)) assert.equal(app.engineInput(design, null).ground.place, place); // prettier-ignore
+    changeSetting(basement, 'conditions.ground.place', 'deep');
+    assert.deepEqual(ids(basement), ['deep-normal', 'deep-high']);
+    basement.layers.shift();
+    assert.deepEqual(ids(basement), ['any-normal', 'any-high']);
     const flat = newDesign('f_warm');
     changeSetting(flat, 'conditions.room', 'high');
     assert.deepEqual(ids(flat), ['any-normal']);
@@ -256,7 +264,7 @@ const CHECKS = {
     assert.ok(app.lacksSoil(old));
     assert.equal(ground(old), null);
     app.addSoil(old);
-    assert.deepEqual(ground(old), { humidity: 0.99, depth: 2.4, area: 50, perimeter: 28 });
+    assert.deepEqual(ground(old), { humidity: 0.99, depth: 2.4, area: 50, perimeter: 28, place: null });
     assert.equal(app.HX.steady(app.engineInput(old, null)).U, U);
     changeSetting(old, 'conditions.ground.depth', '1.2');
     changeSetting(old, 'conditions.ground.moisture', 'wet');

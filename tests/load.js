@@ -41,6 +41,7 @@ const names = [
     'warningSigns',
     'addSoil',
     'lacksSoil',
+    'caseName',
   ],
   ...['startSetup', 'chooseGoal', 'chooseElement', 'chooseConstruction', 'chooseAddedInsulation'],
   ...['ADDED_INSULATION', 'commit', 'undo', 'redo', 'swapLayers', 'store'],

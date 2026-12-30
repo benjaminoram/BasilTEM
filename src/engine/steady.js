@@ -27,7 +27,7 @@ function outsideResistance(design, vented, Rsi) {
   return { ground: 0, void: Rsi }[design.outside] ?? 0.04;
 }
 // U-value and temperature factor, ISO 6946. Layers outside a ventilated cavity do not count, nor does the soil: groundU is the
-// U-value with the ground (BS EN ISO 13370), or null if no soil is drawn.
+// U-value of the whole with the ground, or null if no soil is drawn.
 function steady(design) {
   const { layers, vented } = resolveAirLayers(design),
     Rsi = RSI[design.flow],

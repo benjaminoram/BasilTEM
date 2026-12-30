@@ -8,8 +8,12 @@ const APP = 'file://' + path.resolve(__dirname, '../index.html');
 const DESKTOP = { viewport: { width: 1280, height: 900 }, colorScheme: 'light' };
 const PHONE = { viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: true, hasTouch: true };
 // Eight conditions for every edit would take most of the time of the tests, so the page starts with one: the same file with
-// other defaults for two settings. open({ allConditions: true }) opens the file as it is.
-const ONE_CONDITION = { "default: 'four'": "default: 'one'", "default: 'both'": "default: 'normal'" };
+// other defaults for three settings. open({ allConditions: true }) opens the file as it is.
+const ONE_CONDITION = {
+  "default: 'four'": "default: 'one'",
+  "default: 'both'": "default: 'normal'",
+  "default: 'two'": "default: 'cold'",
+};
 function pageWithOneCondition() {
   let html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
   for (const [usual, single] of Object.entries(ONE_CONDITION)) {

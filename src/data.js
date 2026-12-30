@@ -853,6 +853,12 @@ const FINISHES = {
   tiles: { name: 'Ceramic tiles', sd: 2, mouldClass: 3 },
   bare: { name: 'No coating', sd: 0, mouldClass: 3 },
 };
+// Places where a floor or basement wall meets the ground. of: their names in a floor and in a wall
+const GROUND_PLACES = {
+  two: { name: 'Both, the coldest and the most sheltered' },
+  cold: { name: 'Edge of the floor, or top of the wall', of: ['Edge', 'Top'], strip: ['outer half metre of the floor', 'top half metre of the wall below ground'] },
+  deep: { name: 'Middle of the floor, or foot of the wall', of: ['Middle', 'Foot'], strip: ['middle of the floor', 'lowest half metre of the wall'] },
+};
 // humidity: far down in the soil, 0 to 1
 const GROUND_MOISTURE = {
   moist: { name: 'Moist, the usual ground', humidity: 0.99, hint: 'Damp ground that drains, with the water table well below the building.' },

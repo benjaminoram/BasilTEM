@@ -72,7 +72,7 @@ function heatLossText(design, wall) {
     ...bridges,
     `Surface temperature factor of the plain area: ${formatNumber(wall.factor, 2)}.`,
     wall.groundU != null &&
-      `The soil does not count here. With the ground the U-value is ${formatNumber(wall.groundU, 2)} (BS EN ISO 13370).`,
+      `The soil does not count here. With the ground the U-value of the whole is ${formatNumber(wall.groundU, 2)}, from a two-dimensional calculation.`,
     wall.vented >= 0 && 'Layers outside the ventilated gap do not count towards the U-value.',
   ]
     .filter(Boolean)

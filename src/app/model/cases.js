@@ -1,8 +1,9 @@
 // ---------- the conditions that a design is tested in ----------
 // By default a design is simulated facing north, east, south and west, each with a normal and a high indoor moisture load.
 // The pages show one case at a time. It starts with the worst.
-//   case   { id, direction, load, design, analysis, studs }
-//          design    copy of the design in use that has this direction and load only
+// A floor or wall against soil has places instead of directions: the edge and the middle, or the top and the foot.
+//   case   { id, direction, place, load, design, analysis, studs }
+//          design    copy of the design in use that has this direction or place and load only
 //          studs     null, 'waiting', 'running' or 'failed'. The result is in analysis.result.studs
 const TESTED_DIRECTIONS = ['N', 'E', 'S', 'W'];
 const LOAD_NAMES = { normal: 'Normal', high: 'High' };
@@ -18,19 +19,39 @@ function loadsOf(design) {
   if (!highLoad(design)) return ['normal'];
   return moistureLoads === 'both' ? ['normal', 'high'] : [moistureLoads];
 }
+function placesOf(design) {
+  if (!isOnGround(design) || lacksSoil(design)) return [null];
+  const { place } = design.conditions.ground;
+  return place === 'two' ? ['cold', 'deep'] : [place];
+}
+const groundPlaceName = (place, design) => GROUND_PLACES[place].of[+isBasementWall(design)];
 function casesOf(design) {
+  const sites = directionsOf(design).flatMap(direction => placesOf(design).map(place => ({ direction, place })));
   return loadsOf(design).flatMap(load =>
-    directionsOf(design).map(direction => {
+    sites.map(({ direction, place }) => {
       const copy = clone(design);
       Object.assign(copy.conditions, { directions: 'one', moistureLoads: load });
       if (direction) copy.conditions.orientation = direction;
-      return { id: `${direction || 'any'}-${load}`, direction, load, design: copy, analysis: null, studs: null };
+      if (place) copy.conditions.ground.place = place;
+      return {
+        id: `${direction || place || 'any'}-${load}`,
+        direction,
+        place,
+        load,
+        design: copy,
+        analysis: null,
+        studs: null,
+      };
     }),
   );
 }
 // "facing north, high indoor moisture"
-const caseName = ({ direction, load }) =>
-  [direction && `facing ${ORIENTATIONS[direction].name.toLowerCase()}`, `${load} indoor moisture`]
+const caseName = ({ direction, place, load, design }) =>
+  [
+    place && `${groundPlaceName(place, design).toLowerCase()} of the ${isBasementWall(design) ? 'wall' : 'floor'}`,
+    direction && `facing ${ORIENTATIONS[direction].name.toLowerCase()}`,
+    `${load} indoor moisture`,
+  ]
     .filter(Boolean)
     .join(', ');
 

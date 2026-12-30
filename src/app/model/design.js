@@ -290,13 +290,14 @@ const lacksSoil = design => isOnGround(design) && !soilLayers(design);
 const addSoil = design => design.layers.unshift({ ...USUAL_SOIL });
 function groundInput(design) {
   if (!isOnGround(design) || !soilLayers(design)) return null;
-  const { moisture, depth, area, perimeter } = design.conditions.ground,
+  const { place, moisture, depth, area, perimeter } = design.conditions.ground,
     metres = depth ?? usualGroundDepth(design);
   return {
     humidity: GROUND_MOISTURE[moisture].humidity,
     depth: isBasementWall(design) ? Math.max(metres, LEAST_WALL_IN_GROUND) : metres,
     area,
     perimeter,
+    place: place === 'two' ? null : place,
   };
 }
 // Temperature factor of the coldest place to check: the weak spot that the user chose, or colder if a bracket or post is

@@ -34,8 +34,8 @@ function groundPanel(fields) {
     return `<section>${heading('Ground', 'This build-up has no soil in it. The ground is taken as one yearly temperature wave at 99% humidity, right against the outermost layer.')}${addSoilButton()}</section>`;
   const c = path => setting('conditions.ground.' + path);
   return `<section>
-    ${heading('Ground', 'The soil is a layer of the build-up, where its type and thickness can be changed. The ground beyond it follows BS EN ISO 13370.')}
-    ${form(c('moisture'), c('depth'), ...(isBasementWall(design) ? [] : [c('area'), c('perimeter')]))}
+    ${heading('Ground', 'The soil is a layer of the build-up, where its type and thickness can be changed. The heat that flows round the edge of the building is calculated in two dimensions.')}
+    ${form(c('place'), c('moisture'), c('depth'), c('area'), c('perimeter'))}
   </section>`;
 }
 const addSoilButton = () => button('Add the soil', 'addSoil');

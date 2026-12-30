@@ -184,12 +184,13 @@ function groundFaces({ positions, ground }, design) {
   return face < 0 ? [] : faces.slice(face, face + 2);
 }
 // Heat and water at the face where the building meets the soil
-function groundChecks(result, design, { ground: { humidity } }) {
+function groundChecks(result, design, { ground: { humidity, place } }) {
   const [position] = groundFaces(result, design),
     figure = (value, digits, unit) => `${formatNumber(Math.abs(value), digits)} ${unit}`,
     range = (daily, digits) => [Math.min, Math.max].map(f => formatNumber(f(...finalYear(daily)), digits)).join(' to '),
     { U, heatLost, waterGained } = result.ground,
-    name = ELEMENT(design).tilt > 60 ? 'wall' : 'floor';
+    name = isBasementWall(design) ? 'wall' : 'floor',
+    where = place ? `, in the ${GROUND_PLACES[place].strip[+isBasementWall(design)]}` : '';
   if (!position) return [];
   return [
     {
@@ -197,14 +198,14 @@ function groundChecks(result, design, { ground: { humidity } }) {
       status: 'info',
       title: `Temperature where the ${name} meets the soil`,
       value: `${range(position.T, 1)} °C`,
-      text: `Daily means of the final year. ${figure(heatLost, 1, 'kWh/m²')} of heat goes ${heatLost < 0 ? 'from the soil into the building' : 'into the soil'} in that year. The U-value with the ground is ${formatNumber(U, 2)} W/m²K (BS EN ISO 13370).`,
+      text: `Daily means of the final year${where}. ${figure(heatLost, 1, 'kWh/m²')} of heat goes ${heatLost < 0 ? 'from the soil into the building' : 'into the soil'} in that year. The U-value of the whole ${name} with the ground is ${formatNumber(U, 2)} W/m²K, from a two-dimensional calculation.`,
     },
     {
       kind: 'groundWater',
       status: 'info',
       title: `Humidity where the ${name} meets the soil`,
       value: `${range(position.RH, 1)}%`,
-      text: `Daily means of the final year. ${figure(waterGained * 1000, 0, 'g/m²')} of water goes ${waterGained < 0 ? 'from the building into the soil' : 'from the soil into the building'} in that year, as vapour and by suction${humidity < 1 ? '' : ', from saturated ground without pressure'}.`,
+      text: `Daily means of the final year${where}. ${figure(waterGained * 1000, 0, 'g/m²')} of water goes ${waterGained < 0 ? 'from the building into the soil' : 'from the soil into the building'} in that year, as vapour and by suction${humidity < 1 ? '' : ', from saturated ground without pressure'}.`,
     },
   ];
 }

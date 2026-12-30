@@ -133,7 +133,7 @@ function junctionDrawingPart(context) {
   </div>
   <ol class="note" style="margin:0;padding-left:20px">
     <li>This detail opens in <a href="https://basilcad.com/" target="_blank" rel="noopener">basilcad</a> as a new drawing.</li>
-    <li>Move, copy or change the shapes inside the red frame. The type of a shape is its material.</li>
+    <li>Move, copy or change the shapes inside the red frame. The material of a shape is under TEM material in its Properties.</li>
     <li>Choose Send to BasilTEM there, and the detail changes here.</li>
   </ol>
   <h3 class="grp">With basilcad on your home screen, or with files</h3>

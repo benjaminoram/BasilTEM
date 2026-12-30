@@ -3,8 +3,10 @@
 // in mm. line: along the middle of the wall, from one side of the opening to the other. points: its convex outline, as deep as the
 // wall and cut off at the edge of the detail.
 // Each is closed right across with a band that is left out of the calculation like a frame, so that it always keeps the air on its two
-// sides apart and goes on past a side where the detail cuts through it. Openings that nobody told of are found by engine/openings.js.
+// sides apart and goes on past a side where the detail cuts through it. A cavity between the leaves of the wall is closed at each side of
+// the opening too, or it would count as open air. Openings that nobody told of are found by engine/openings.js.
 const OPENING_BAND = 60, // mm, as thick as a frame
+  INTO_LEAF = 10, // mm that what closes a cavity goes on into the wall
   MAX_OPENINGS = 100,
   MAX_OPENING_CORNERS = 20,
   SPANS_OPENING = 0.9; // share of its length that drawn frames and glass have to cover to be the whole window
@@ -21,19 +23,26 @@ function bandsOfOpenings(drawing, shapes) {
   const openings = Array.isArray(drawing.openings) ? drawing.openings.filter(isOpening).slice(0, MAX_OPENINGS) : [],
     frames = shapes.filter(({ cat }) => DRAWN_GROUPS.includes(cat)).map(({ points }) => pairs(points));
   return openings.flatMap(opening => {
-    const points = bandAcross(opening, frames);
-    return points.length < 3 ? [] : [{ ...LEFT_OUT.frame, name: 'Door or window in the wall, left out of the calculation', points: points.flat() }]; // prettier-ignore
+    const place = placeAlong(opening.line);
+    return [bandAcross(opening, place, frames), ...cavityEnds(opening, place, shapes)]
+      .filter(points => points.length >= 3)
+      .map(points => ({ ...LEFT_OUT.frame, name: 'Door or window in the wall, left out of the calculation', points: points.flat() })); // prettier-ignore
   });
 }
-// The band runs along the middle of the wall, or where the frames that are drawn in the opening sit
-function bandAcross({ line: [start, end], points }, frames) {
+// Places in an opening: [along the wall from the start, across it from the middle], and back to points of the drawing
+function placeAlong([start, end]) {
   const length = Math.hypot(end[0] - start[0], end[1] - start[1]),
-    [u, v] = [(end[0] - start[0]) / length, (end[1] - start[1]) / length],
-    // place of a point: [along the wall from the start, across it from the middle]
-    placeOf = ([x, y]) => [(x - start[0]) * u + (y - start[1]) * v, (y - start[1]) * u - (x - start[0]) * v],
-    pointAt = ([s, t]) => [start[0] + s * u - t * v, start[1] + s * v + t * u],
-    spanOf = (places, axis) => [Math.min(...places.map(p => p[axis])), Math.max(...places.map(p => p[axis]))],
-    outline = points.map(placeOf),
+    [u, v] = [(end[0] - start[0]) / length, (end[1] - start[1]) / length];
+  return {
+    length,
+    placeOf: ([x, y]) => [(x - start[0]) * u + (y - start[1]) * v, (y - start[1]) * u - (x - start[0]) * v],
+    pointAt: ([s, t]) => [start[0] + s * u - t * v, start[1] + s * v + t * u],
+  };
+}
+const spanOf = (places, axis) => [Math.min(...places.map(p => p[axis])), Math.max(...places.map(p => p[axis]))];
+// The band runs along the middle of the wall, or where the frames that are drawn in the opening sit
+function bandAcross({ points }, { placeOf, pointAt }, frames) {
+  const outline = points.map(placeOf),
     [from, to] = spanOf(outline, 0),
     [inner, outer] = spanOf(outline, 1),
     drawn = frames
@@ -60,4 +69,40 @@ function cutToDepth(outline, low, high) {
       return p >= 0 === q >= 0 ? kept : [...kept, [a[0] + ((b[0] - a[0]) * p) / (p - q), limit]];
     });
   return cutAt(cutAt(outline, high, 1), low, -1);
+}
+// What closes the cavities of the wall at the sides of an opening that lie in the detail, as outlines
+function cavityEnds({ points }, { length, placeOf, pointAt }, shapes) {
+  const outline = points.map(placeOf),
+    [from, to] = spanOf(outline, 0),
+    [inner, outer] = spanOf(outline, 1),
+    walls = shapes.map(shape => pairs(shape.points).map(placeOf)),
+    deep = Math.min(OPENING_BAND, length / 2),
+    // side: where it is along the wall, into: the way into the opening
+    sides = [{ side: 0, into: 1 }, { side: length, into: -1 }].filter(({ side }) => side > from - 1 && side < to + 1); // prettier-ignore
+  return sides.flatMap(({ side, into }) => {
+    const [a, b] = [side - into * INTO_LEAF, side + into * deep],
+      leaves = depthsAt(walls, side - into).filter(([low, high]) => high > inner && low < outer);
+    let reached = leaves[0]?.[1];
+    return leaves.slice(1).flatMap(([low, high]) => {
+      const cavity = [reached, low];
+      reached = Math.max(reached, high);
+      if (cavity[1] - cavity[0] < 1) return [];
+      const [near, far] = [cavity[0] - INTO_LEAF, cavity[1] + INTO_LEAF];
+      return [[[a, near], [b, near], [b, far], [a, far]].map(pointAt)]; // prettier-ignore
+    });
+  });
+}
+// The depths at which a line across the wall lies in shapes: [[low, high], ...] in order
+function depthsAt(outlines, side) {
+  return outlines
+    .flatMap(corners => {
+      const crossings = corners
+        .flatMap((p, n) => {
+          const q = corners[(n + 1) % corners.length];
+          return p[0] > side === q[0] > side ? [] : [p[1] + ((q[1] - p[1]) * (side - p[0])) / (q[0] - p[0])];
+        })
+        .sort((p, q) => p - q);
+      return Array.from({ length: crossings.length / 2 }, (_, n) => [crossings[2 * n], crossings[2 * n + 1]]);
+    })
+    .sort((p, q) => p[0] - q[0]);
 }

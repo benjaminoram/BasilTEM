@@ -819,6 +819,38 @@ const CHECKS = {
         if (!angle) assert.deepEqual([box[0], box[1]].map(Math.round), [-633, 1682]);
         assert.ok(HX.detail(panel.input).factor > 0);
       }
+    // a wall with a cavity deeper than the band: it is closed at the door as well, so the wall keeps its U-value, whether the door
+    // is cut by the edge of the detail or not, with the cavity in the middle of the wall or near a face, and at an angle
+    const leaf = (x, X, y, Y) => poly('Brick', [[x, y], [X, y], [X, Y], [x, Y]]); // prettier-ignore
+    for (const [angle, y, Y] of [
+      [0, 100, 175],
+      [0, 40, 190],
+      [0.3, 100, 175],
+    ])
+      // prettier-ignore
+      for (const isCut of [false, true])
+          for (const roomAt of [[2500, -100], [2500, 400]]) {
+            const leaves = [[0, y], [Y, 300]].flatMap(([p, q]) => [leaf(1700, 3300, p, q), ...(isCut ? [] : [leaf(-800, 800, p, q)])]), // prettier-ignore
+              from = isCut ? 1200 : 800,
+              hole = hosted([[800, 150], [1700, 150]], [[from, 0], [1700, 0], [1700, 300], [from, 300]]), // prettier-ignore
+              turnedHole = { line: turned(hole.line, angle), points: turned(hole.points, angle) },
+              // the far ends are cut upright, as by the edge of a detail
+              cutUpright = ([x, y]) => (x === 3300 || x === -800 ? [x + y * Math.tan(angle), y] : [x, y]),
+              objects = leaves.map(shape => ({ ...shape, points: turned(shape.points.map(cutUpright), angle) })),
+              drawingWith = more => ({ format: 'basil-drawing', version: 10, layers: [], types: [{ name: 'Brick' }], objects, ...more }), // prettier-ignore
+              detail = { plan: true, airs: [{ at: turned(down([roomAt]), angle)[0], kind: 'room' }], cuts: { left: true, right: true } }, // prettier-ignore
+              resultOf = drawing => {
+                app.openInPanel({ id: 'cavity', drawing, detail: structuredClone(detail) });
+                app.readForPanel(drawing);
+                assert.equal(panel.message, null, panel.message?.title);
+                return HX.detail(panel.input);
+              },
+              told = resultOf(drawingWith({ openings: [turnedHole] })),
+              // the same wall without a door
+              unbroken = resultOf(drawingWith({ objects: [[0, y], [Y, 300]].map(([p, q]) => { const shape = leaf(-800, 3300, p, q); return { ...shape, points: turned(shape.points.map(cutUpright), angle) }; }) })); // prettier-ignore
+            assert.ok(told.flanks.length > 0);
+            for (const { U } of told.flanks) near(U, unbroken.flanks[0].U, 0.01, `U beside a door, cavity ${y} to ${Y}, cut ${isCut}, at ${angle}`); // prettier-ignore
+          }
     // a window that is drawn in its opening stays as it is: the band is hidden behind it
     const sash = frame(100, 0, 900, 40),
       drawnIn = { format: 'basil-drawing', version: 10, layers: [], types: [], objects: [poly('Brick', [[0, 0], [100, 0], [100, 300], [0, 300]]), sash], openings: [hosted([[100, 150], [900, 150]], [[100, 0], [900, 0], [900, 300], [100, 300]])] }; // prettier-ignore

@@ -166,14 +166,14 @@ function panelPickList() {
       ? library.filter(m => Math.abs(m.k / Number(lambda.replace(',', '.')) - 1) < 0.15).sort((a, b) => a.k - b.k)
       : library.filter(m => hasWords(`${m.name} ${m.cat}`, query));
     html = group(lambda ? 'With a λ close to this' : 'Found', fromLibrary(found)) + group('Not a material', left.filter(([, name]) => !lambda && hasWords(name, query))); // prettier-ignore
-    html ||= `<p class="note">Nothing found. For a material of your own, name a type in basilcad like “Cork board, λ 0.04”.</p>`; // prettier-ignore
+    html ||= `<p class="note">Nothing found. For a material of your own, choose Own material… under TEM material in the Properties of the shape.</p>`; // prettier-ignore
   } else {
     const cat = piece?.material?.cat ?? MATERIALS[usual]?.cat,
       groups = groupBy(library, m => m.cat).sort(([a], [b]) => (b === cat) - (a === cat)),
       suggested = usual && [usual, choiceName(usual), materialForShape(usual)?.k];
     html = (suggested ? group('Suggested by the name', [suggested]) : '') + groups.map(([name, list], n) => group(name, fromLibrary(list)) + (n ? '' : group('Not a material', left))).join(''); // prettier-ignore
   }
-  return `<div id="panel-list">${all || !typeName ? '' : `<p class="note">${ids.length === 1 ? 'This shape gets' : 'These shapes get'} a type of the material. The others stay as they are.</p>`}${html}</div>`; // prettier-ignore
+  return `<div id="panel-list">${all || !typeName ? '' : `<p class="note">${ids.length === 1 ? 'This shape gets' : 'These shapes get'} the material. The others stay as they are.</p>`}${html}</div>`; // prettier-ignore
 }
 const choiceName = id => NO_MATERIAL[id] ?? LEFT_OUT[id]?.name ?? MATERIALS[id].name;
 function linePicker() {

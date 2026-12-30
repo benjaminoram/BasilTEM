@@ -45,10 +45,10 @@ function followSelection() {
     all: isOneType && pieces.length === piecesOfType(typeName).length,
   });
 }
-// Whether the choice can be kept for the type itself. Otherwise the shapes get a type of that material
+// Whether the choice can be kept for the type itself. Otherwise the shapes get that material
 const isForType = ({ typeName, all }) =>
   !!panel.detail && all && !!typeName && !piecesOfType(typeName).some(p => p.isOwn);
-// The type that shapes get for a choice, as basilcad takes it
+// What shapes get for a choice, as basilcad takes it
 function typeForChoice(id) {
   if (Object.hasOwn(NO_MATERIAL, id)) return { name: NO_MATERIAL[id] };
   const material = materialForShape(id);

@@ -355,6 +355,17 @@ const CHECKS = {
     assert.equal(shapes[2].material.k, 0.034);
     assert.deepEqual(unknown, ['Mystery']);
     assert.equal(shapes[3].points.length, 20, 'a hole joined by a line that runs there and back');
+    // the material tag of basilcad counts before the type
+    const tagged = file(d => {
+      Object.assign(d.objects[0], {
+        type: 'Mystery',
+        tags: { material: { name: 'Hemp mix', k: 0.09, cat: 'Boards' } },
+      });
+      d.objects[1].tags = { material: { name: 'Glass, left out of the calculation', k: null, cat: 'Pane' } };
+      d.objects[2].tags = { material: 'x' };
+    });
+    assert.deepEqual(tagged.shapes.slice(0, 2).map(s => [s.material.name, s.material.k]), [['Hemp mix', 0.09], ['Glass, left out of the calculation', null]]); // prettier-ignore
+    assert.deepEqual([tagged.shapes[0].typeName, tagged.unknown], ['Hemp mix, λ 0.09', []]);
   },
   'a drawing belongs to its junction, survives saving and can be undone'() {
     state.set = app.newSet(app.newDesign('w_iwi_wf'), 'House');

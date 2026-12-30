@@ -4,8 +4,8 @@
 //          rest changed. drawing.openings: doors and windows of its walls, see panel-openings.js. selected: ids of the closed shapes that are selected, lines: of the open lines
 //   back   { kind: 'basiltem-panel', ready: true }          this page listens now
 //          { kind: 'basiltem-panel', id, detail }           to keep in the drawing
-//          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids
-//          { kind: 'basiltem-panel', id, membrane, lines }  { name, colour }: a type for the open lines with these ids
+//          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a material for the shapes with these ids
+//          { kind: 'basiltem-panel', id, membrane, lines }  { name, colour }: a membrane for the open lines with these ids
 //          { kind: 'basiltem-panel', id, select }           ids of the shapes to select
 //          { kind: 'basiltem-panel', id, report }           the picture and the tables, if wants came with the drawing: panel-report.js
 //          { kind: 'basiltem-panel', id, step }             'undo' or 'redo', from the keyboard

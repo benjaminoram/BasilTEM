@@ -1,6 +1,6 @@
 // ---------- junctions drawn in basilcad ----------
 // A junction can be taken to basilcad as a drawing (.json) and back. In it every piece of material is a closed shape whose
-// type names the material, and only the part inside the frame counts. What comes back replaces the detail, while the
+// type names the material (basilcad makes a tag of it), and only the part inside the frame counts. What comes back replaces the detail, while the
 // build-ups beyond the frame stay as they are (engine/drawn.js).
 //   junction.drawing   null, or { shapes: [{ name, k, cat, points }] } as the engine takes them
 const DRAWING_FORMAT = 'basil-drawing',
@@ -43,7 +43,7 @@ function drawingOf(context, { title, colourOf, app, address }) {
     advice = [
       title,
       'Move, copy or change the shapes inside the red frame. Later shapes cover earlier ones.',
-      'The Type of a shape is its material. For a new material, name a type like “Cork board, λ 0.04”.',
+      'The material of a shape is the TEM material in Properties, which also has Own material…',
       'Use level and upright edges only. Outside the frame the build-ups go on as they are.',
       'Then choose Send to BasilTEM, or File ▸ Save and open that file on its Junctions page.',
     ];
@@ -183,6 +183,15 @@ const cleanDrawnMaterial = ({ name, k, cat }) => ({
 });
 const MATERIAL_GROUPS = Object.fromEntries([...Object.values(MATERIALS).map(m => m.cat), 'Air', 'Ground'].map(cat => [cat, true])); // prettier-ignore
 
+// The material tag of an element in basilcad as the type that stands for it, or null. The live panel gets such types from basilcad itself, a saved file has the tags
+function typeOfTag({ tags }) {
+  const own = tags?.material;
+  if (!own || typeof own !== 'object' || typeof own.name !== 'string' || !own.name.trim()) return null;
+  const { name, cat } = own,
+    k = own.k > 0 ? Number(own.k) : null,
+    label = typeNameOf({ name, k }).slice(0, 120);
+  return { name: label, ...(cat && { [NOTES_KEY]: { label, name, k, cat } }) };
+}
 // Everything in a file of basilcad that could be a material: { shapes: [{ id, typeName, material, points }], sloping: [{ id, typeName,
 // material, points, isCurved }] those with an edge that is neither level nor upright, lines: [{ id, typeName, points: [[x, y]] }] open ones with a type, walls }. Throws a message for the user if it is no drawing
 function readShapes(data) {
@@ -199,7 +208,10 @@ function readShapes(data) {
   for (const object of listOf('objects')) {
     if (hidden.has(object.layerId ?? object.layer) || object.callout || object.markerHost) continue;
     if (object.wall && object.kind === 'line') walls++;
-    const type = types.get(object.typeId ?? object.type) ?? [...types.values()].find(t => t.name === object.type),
+    const type =
+        typeOfTag(object) ??
+        types.get(object.typeId ?? object.type) ??
+        [...types.values()].find(t => t.name === object.type),
       typeName = String(type?.name ?? object.type ?? '').slice(0, 120);
     const corners = cornersOf(object);
     if (!corners) {

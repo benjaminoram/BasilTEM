@@ -771,6 +771,22 @@ const CHECKS = {
     assert.equal(read([piece(0, 1499), piece(1500, 3000)], [[400, 500]]).regions.length, 2);
     near(HX.detail(panel.input).factor, factor, 0.002, 'a gap of 1 mm in a wall');
 
+    // a porch beside a hall: a stepped wall, a doorway of 750 mm in it and the wall beyond, which goes on past the side below. Whichever
+    // side is said to end there, the door keeps the porch apart from the outdoor air
+    const porch = [
+        poly('Brick', [[0, 350], [1400, 350], [1400, 450], [617, 450], [617, 650], [0, 650]]), // prettier-ignore
+        poly('Brick', [[1298, 0], [1398, 0], [1398, 350], [1298, 350]]), // prettier-ignore
+        poly('Brick', [[317, 1400], [617, 1400], [617, 2063], [317, 2063]]), // prettier-ignore
+      ],
+      atDoor = points => points.some((v, n) => n % 2 && v < -1390 && v > -1420) && points.some((v, n) => n % 2 && v > -660 && v < -630); // prettier-ignore
+    for (const ending of [null, 'bottom', 'left', 'right', 'top']) {
+      layout = read(porch, [[950, 1000], [650, 175]], { cuts: ending ? { [ending]: false } : {} }); // prettier-ignore
+      assert.equal(panel.message, null, `${ending} ends: ${panel.message?.title}`);
+      assert.ok(layout.openings.some(atDoor), `${ending} ends: the door is not closed`);
+      const kindAt = (x, y) => layout.regions.find(r => HX.isInRegion(r, [x, -y]))?.kind;
+      assert.deepEqual([kindAt(950, 1000), kindAt(650, 175), kindAt(150, 1000)], ['room', 'room', 'outdoors'], `${ending} ends`); // prettier-ignore
+    }
+
     // names that were given before openings were closed keep their meaning
     const drawnWindows = [frame(0, 486, 627, 507), poly('Door frame', [[837, 438], [1302, 900], [1092, 1110], [627, 648]])], // prettier-ignore
       airs = [{ at: [2300, -2600], kind: 'room' }],

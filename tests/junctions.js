@@ -787,6 +787,69 @@ const CHECKS = {
       assert.deepEqual([kindAt(950, 1000), kindAt(650, 175), kindAt(150, 1000)], ['room', 'room', 'outdoors'], `${ending} ends`); // prettier-ignore
     }
 
+    // doors that basilcad tells of: one between porch and outdoors, and two that the edge of the detail cuts through. Each closes its
+    // opening, whichever rooms are marked, and the drawing goes on as far as a door that is cut does. Also in a wall at an angle
+    const brick = [
+        poly('Brick', [[617, 350], [1400, 350], [1400, 450], [617, 450]]),
+        poly('Brick', [[1298, 0], [1398, 0], [1398, 350], [1298, 350]]), // prettier-ignore
+        poly('Brick', [[317, 1400], [617, 1400], [617, 2063], [317, 2063]]), // prettier-ignore
+        poly('Brick', [[0, 350], [617, 350], [617, 650], [0, 650]]), // prettier-ignore
+      ],
+      hosted = (line, corners) => ({ line: down(line), points: down(corners) }),
+      doors = [
+        hosted([[467, 650], [467, 1400]], [[317, 650], [617, 650], [617, 1400], [317, 1400]]), // prettier-ignore
+        hosted([[-1000, 500], [0, 500]], [[-633, 350], [0, 350], [0, 650], [-633, 650]]), // prettier-ignore
+        hosted([[1400, 400], [2226, 400]], [[1400, 350], [1682, 350], [1682, 450], [1400, 450]]), // prettier-ignore
+      ],
+      places = [[200, 100], [1600, 100], [0, 1500], [1200, 1500]], // prettier-ignore
+      turned = (list, angle) => list.map(([x, y]) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)]); // prettier-ignore
+    for (const angle of [0, 0.3])
+      for (const rooms of [[0], [0, 1, 3], [3]]) {
+        const turnedShapes = brick.map(shape => ({ ...shape, points: turned(shape.points, angle) })),
+          openings = doors.map(({ line, points }) => ({ line: turned(line, angle), points: turned(points, angle) })),
+          drawing = { format: 'basil-drawing', version: 10, layers: [], types: [{ name: 'Brick' }], objects: turnedShapes, openings }, // prettier-ignore
+          spots = turned(down(places), angle);
+        app.openInPanel({ id: 'doors', drawing, detail: { plan: true, airs: rooms.map(n => ({ at: spots[n], kind: 'room' })), cuts: { left: true, right: true, top: true, bottom: true } } }); // prettier-ignore
+        app.readForPanel(drawing);
+        const { regions, box } = panel.layout,
+          found = spots.map(at => regions.findIndex(r => HX.isInRegion(r, at)));
+        assert.equal(panel.message, null, panel.message?.title);
+        assert.equal(new Set(found).size, 4, `the doors leave ${new Set(found).size} spaces at ${angle}`);
+        assert.deepEqual(found.map(n => regions[n].kind), spots.map((_, n) => (rooms.includes(n) ? 'room' : 'outdoors'))); // prettier-ignore
+        if (!angle) assert.deepEqual([box[0], box[1]].map(Math.round), [-633, 1682]);
+        assert.ok(HX.detail(panel.input).factor > 0);
+      }
+    // a window that is drawn in its opening stays as it is: the band is hidden behind it
+    const sash = frame(100, 0, 900, 40),
+      drawnIn = { format: 'basil-drawing', version: 10, layers: [], types: [], objects: [poly('Brick', [[0, 0], [100, 0], [100, 300], [0, 300]]), sash], openings: [hosted([[100, 150], [900, 150]], [[100, 0], [900, 0], [900, 300], [100, 300]])] }; // prettier-ignore
+    app.openInPanel({ id: 'window', drawing: drawnIn, detail: {} });
+    app.readForPanel(drawnIn);
+    assert.deepEqual([...new Set(panel.shapes.at(-1).points.filter((_, n) => n % 2).map(Math.round))].sort((p, q) => p - q), [-40, 0]); // prettier-ignore
+    // what is damaged is left out
+    for (const openings of [
+      'x',
+      [
+        null,
+        {},
+        { line: [[0, 0]], points: [] },
+        {
+          line: [
+            [0, 0],
+            [0, 0],
+          ],
+          points: [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+        },
+      ],
+    ]) {
+      // prettier-ignore
+      app.readForPanel({ ...drawnIn, openings });
+      assert.equal(panel.shapes.length, 2);
+    }
+
     // names that were given before openings were closed keep their meaning
     const drawnWindows = [frame(0, 486, 627, 507), poly('Door frame', [[837, 438], [1302, 900], [1092, 1110], [627, 648]])], // prettier-ignore
       airs = [{ at: [2300, -2600], kind: 'room' }],

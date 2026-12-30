@@ -1,7 +1,7 @@
 // ---------- the live panel in basilcad ----------
 // Messages, all with the window that holds this one:
 //   here   { kind: 'basiltem-live', id, drawing, detail, selected, lines, theme, wants }   after each edit. Without drawing only the
-//          rest changed. selected: ids of the closed shapes that are selected, lines: of the open lines
+//          rest changed. drawing.openings: doors and windows of its walls, see panel-openings.js. selected: ids of the closed shapes that are selected, lines: of the open lines
 //   back   { kind: 'basiltem-panel', ready: true }          this page listens now
 //          { kind: 'basiltem-panel', id, detail }           to keep in the drawing
 //          { kind: 'basiltem-panel', id, material, shapes } { name, fill, note }: a type for the shapes with these ids

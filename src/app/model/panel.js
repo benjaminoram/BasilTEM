@@ -164,6 +164,7 @@ function readDetailForPanel(drawing) {
     return;
   }
   panel.shapes = known.map(shape => ({ ...materialOf(shape), points: shape.points }));
+  panel.shapes.push(...bandsOfOpenings(drawing, panel.shapes)); // last, so that the numbers of the others are those of shapeIds
   panel.shapeIds = known.map(({ id }) => id);
   const marked = panel.pieces.filter(piece => isSpacePiece(piece) && canBeSpace(piece)),
     input = detailInput(detail, panel.shapes, marked.map(({ points }) => ({ points }))); // prettier-ignore

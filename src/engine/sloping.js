@@ -252,7 +252,8 @@ function closeJoints({ net, toNet, toMm, shapes, units }, { normal, at }) {
 // The empty spaces, and what the air in each is. Puts its part in every triangle of them
 function findRegions(reading, airs, stillAir, spaces) {
   const { net, faces, pointOf, units } = reading,
-    onCut = new Set(faces.flatMap(face => edgesOnFace(reading, face).map(({ e }) => e))),
+    onFaces = faces.map(face => new Set(edgesOnFace(reading, face).map(({ e }) => e))),
+    onCut = new Set(onFaces.flatMap(list => [...list])),
     regions = [],
     seen = new Set();
   for (let t = 0; t < net.part.length; t++) {
@@ -274,7 +275,11 @@ function findRegions(reading, airs, stillAir, spaces) {
         area,
         round,
       ),
-      thickness = Math.min(...spans);
+      thickness = Math.min(...spans),
+      contact = Math.max(
+        ...onFaces.map(list => sum(edges.filter(e => list.has(e)).map(e => net.lengthOf(e))) / units),
+        0,
+      );
     if (!isOpen && !isCut && (2 * area) / round < SLIVER) {
       const beside = edges.map(e => ({ part: net.part[triangleOf(net.twin[e])], length: net.lengthOf(e) })),
         { part } = beside.reduce((a, b) => (b.length > a.length ? b : a));
@@ -285,7 +290,7 @@ function findRegions(reading, airs, stillAir, spaces) {
       region = { triangles },
       isInside = ({ at }) => isInRegion(region, at),
       chosen = airs.find(isInside),
-      usual = isOpen || (thickness > WIDEST_GAP * MM && isCut && !isSpaceRegion(region, area, spaces)) ? 'outdoors' : 'gap',
+      usual = isOpen || (isTooWide({ thickness: thickness / MM, area: area / MM ** 2, contact: contact / MM }) && isCut && !isSpaceRegion(region, area, spaces)) ? 'outdoors' : 'gap',
       kind = AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual,
       index = regions.length,
       closed = () => ({ ...solid('Closed gap', stillAir.find(isInside)?.k ?? thickness / MM / stillAirR(thickness / MM), 'Air'), region: index }), // prettier-ignore
@@ -309,7 +314,9 @@ function spansOf(edges, area, round) {
       return Math.max(...places) - Math.min(...places);
     });
   if (area > 0.98 * spans[0] * spans[1]) return spans;
-  const thickness = (2 * area) / round;
+  // two sides with this product and this sum, or those of a square if it is more compact than that
+  const half = round / 2,
+    thickness = half ** 2 > 4 * area ? (half - Math.sqrt(half ** 2 - 4 * area)) / 2 : Math.sqrt(area);
   return [thickness, area / thickness];
 }
 // The point of a space that is farthest from its edges, and that distance: { at, reach }

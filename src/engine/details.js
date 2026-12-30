@@ -18,7 +18,10 @@ const AIR_BEYOND = 0.1, // m of air shown beyond a side where nothing goes on
   LEAST_SPACE = 0.3, // m, a closed space at least so wide can be a room
   THIN_WALL = 0.045, // m, such a shape goes on at a side all the same if it is as long as
   LONG_WALL = 0.6, // m, longer than sills and copings are deep
-  WIDEST_GAP = 0.15, // m, a wider space that reaches a cut is not taken as a cavity
+  WIDEST_GAP = 0.301, // m, a wider space that reaches a cut is not taken as a cavity: airspaces up to 0.3 m are layers (BS EN ISO 6946)
+  WIDEST_STRIP = 0.151, // m, nor is a wider one that lies along a cut, like the air beside a wall at the edge of the drawing
+  LEAST_CAVITY = 2, // times its thickness, a wide cavity is at least so long. Else it is a corner of a larger space
+  ALONG_CUT = 1.5, // times its thickness, a space that meets a cut over a greater length lies along it. The end of one at 45° is 1.41 times as long
   VENTILATED = { air: 0, R: 0.13 };
 const DETAIL_SIDES = { right: ['p', 0], left: ['p', 1], bottom: ['q', 0], top: ['q', 1] };
 const AIR_KINDS = ['outdoors', 'room', 'gap'];
@@ -26,6 +29,9 @@ const AIR_KINDS = ['outdoors', 'room', 'gap'];
 const partOfShape = ({ name, k, cat }, shape) =>
   k > 0 ? { ...solid(name, k, cat), shape } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }; // prettier-ignore
 const isAir = part => part.air != null;
+// Whether an empty space that reaches a cut is too wide for a cavity. All in m and m², contact: its greatest length along one cut
+const isTooWide = ({ thickness, area, contact }) =>
+  thickness > (contact <= ALONG_CUT * thickness && area >= LEAST_CAVITY * thickness ** 2 ? WIDEST_GAP : WIDEST_STRIP);
 
 // A partition or a sheet that runs into a side, by the depth and the width of a strip of it. unit: how many of their units are a metre
 const isLongAndThin = unit => ({ depth, width }) => width >= THIN_WALL * unit && depth >= Math.max(8 * width, LONG_WALL * unit); // prettier-ignore
@@ -161,7 +167,8 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [],
         chosen = airs.find(isInside),
         ownK = stillAir.find(isInside)?.k,
         isOwnSpace = isSpaceRegion({ rectangles }, area * MM ** 2, spaces),
-        usual = group.some(cell => open.has(cell)) || (thickness > WIDEST_GAP && !isOwnSpace && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
+        contact = Math.max(...Object.keys(cuts).filter(side => cuts[side]).map(side => sum(lanes[side].filter(([cell]) => inside.has(cell)).map(([cell]) => sizeOf(cell)[DETAIL_SIDES[side][0] === 'p' ? 1 : 0]))), 0), // prettier-ignore
+        usual = group.some(cell => open.has(cell)) || (isTooWide({ thickness, area, contact }) && !isOwnSpace && group.some(cell => cut.has(cell))) ? 'outdoors' : 'gap', // prettier-ignore
         middle = rectangles.reduce((a, b) => (Math.min(b[2] - b[0], b[3] - b[1]) > Math.min(a[2] - a[0], a[3] - a[1]) ? b : a)); // prettier-ignore
       return { group, inside, isOpen: group.some(cell => open.has(cell)), isWide: Math.min(...spans) > LEAST_SPACE, spans, ownK, thickness, rectangles, usual, kind: AIR_KINDS.includes(chosen?.kind) ? chosen.kind : usual, at: [(middle[0] + middle[2]) / 2, (middle[1] + middle[3]) / 2] }; // prettier-ignore
     });

@@ -15,6 +15,7 @@ const BAND = 60, // mm, as thick as a frame
   FITTING_GAP = 25, // mm round a frame
   THICKEST_WALL = 600, // mm
   CUT_OFF = 0.5, // of the length of the end beside it
+  WIDEST_SLOT = 150, // mm, a wider gap between two pieces no longer than a wall is thick is an opening, one between two leaves a cavity
   LEAST_SLIM = 0.3, // times its width that a wall goes back behind an end, less is the side of a pane
   LEAST_TURN = (120 * Math.PI) / 180,
   OPENING = { name: 'Opening, closed here', k: null, cat: 'Frame' };
@@ -116,7 +117,8 @@ function closeGap(one, other, { far, ways }) {
     between = share => [0, 1].map(i => along(ends[0][i], minus(ends[1][i], ends[0][i]), share)),
     isLeftOut = [one, other].some(({ k }) => !(k > 0));
   if (far <= SLIVER && !isLeftOut) return [bandBetween(...between(0.5), length / 2, { k: one.k, like: one.number })];
-  if (far > WIDEST_GAP * MM) return [bandBetween(...between(0.5), length ? Math.min(BAND, length) / 2 : BAND / 2)];
+  if (far > (length > THICKEST_WALL ? WIDEST_GAP * MM : WIDEST_SLOT))
+    return [bandBetween(...between(0.5), length ? Math.min(BAND, length) / 2 : BAND / 2)];
   if (length <= 2 * BAND || far <= FITTING_GAP) return [bandBetween(...between(0.5), Math.max(length, LINE_UP) / 2)];
   // the space between two leaves stays, as still air
   return [BAND / 2 / length, 1 - BAND / 2 / length].map(share => bandBetween(...between(share), BAND / 2));

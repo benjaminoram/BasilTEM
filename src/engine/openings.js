@@ -144,6 +144,8 @@ function openingsOf(input) {
         inner = [along(a, way, 0.01), along(a, way, 0.99)];
       return shapes.every(({ points, number }) => except.includes(number) || (!isWithin(points, middleOf(a, b)) && !edgesOf(points).some(edge => edgesCross(inner, edge)))); // prettier-ignore
     },
+    reachesCut = points =>
+      faces.some(({ normal, at }) => points.some(p => at - dotOf(p, normal) <= JOINT * MM + LINE_UP)),
     links = []; // spots: where the way starts and ends, the middle of a face
   // from each body to those that it needs to hang together with all others, by the shortest ways
   const pairs = [];
@@ -164,7 +166,9 @@ function openingsOf(input) {
   for (const pair of pairs.sort((a, b) => a.far - b.far)) {
     const [from, to] = pair.bodies.map(n => group[n]);
     if (from === to) continue;
-    const bands = closeGap(pair.one, pair.other, pair),
+    const closed = closeGap(pair.one, pair.other, pair),
+      // a cavity goes on with its wall where that is cut
+      bands = closed.length > 1 ? closed.filter(({ points }) => !reachesCut(pairsOf(points))) : closed,
       [a, b] = pair.ways[0];
     if (pair.far > LINE_UP && !isFree(a, b, [pair.one.number, pair.other.number])) continue;
     group.forEach((own, n) => own === from && (group[n] = to));
@@ -224,7 +228,6 @@ function openingsOf(input) {
     };
     if (held.length) {
       const isTaken = ([a, b], point) => farApart(point, nearestOn([a, b], point)) < LINE_UP,
-        reaches = points => faces.some(({ normal, at }) => points.some(p => at - dotOf(p, normal) <= JOINT * MM + LINE_UP)), // prettier-ignore
         walls = own.filter(({ isFrame }) => !isFrame),
         // how far the wall goes back behind an end, against its width there
         slimness = end => {
@@ -235,7 +238,7 @@ function openingsOf(input) {
         endsOfWalls = walls.map(({ points }) => endFacesOf(points).filter(end => slimness(end) > LEAST_SLIM)),
         taken = [
           ...own.flatMap(({ points }) => edgesOf(points)).filter(edge => !(isThorough && farApart(...edge) > THICKEST_WALL) && links.some(({ spots }) => spots.some(spot => isTaken(edge, spot)))), // prettier-ignore
-          ...endsOfWalls.flat().filter(edge => hasWindow(edge, shapes, reaches)),
+          ...endsOfWalls.flat().filter(edge => hasWindow(edge, shapes, reachesCut)),
         ],
         // where a layer ends against another shape of its body, such as a board on the face of a wall
         isCovered = end => own.some(({ points }) => isWithin(points, along(middleOf(...end), normalOf(end), LINE_UP))),

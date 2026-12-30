@@ -184,11 +184,11 @@ function readDetail({ shapes: drawn, cuts: given = {}, airs = [], stillAir = [],
 const pairsOf = numbers => Array.from({ length: numbers.length / 2 }, (_, n) => [numbers[2 * n], numbers[2 * n + 1]]);
 
 // How far the room surface of an element runs inwards from a cut. lanes: the air beside it and then the element, outwards. It
-// ends where the element ends, or has a room on its other side too. A floor that ends at a wall is passed, and counts as part
+// ends where the element ends, a frame or glass is flush with it, or there is a room on its other side too. A floor that ends at a wall is passed, and counts as part
 // of the wall (BR 497). Where the wall goes on to the opposite cut, each side has the part up to the middle of the widest floor
 function surfaceLength([airLane, ...element], { cells, sizeOf }, axis, reachesCut) {
   const partAt = (lane, n) => cells[lane[n]],
-    hasEnded = n => isAir(partAt(element[0], n)) || element.map(lane => partAt(lane, n)).find(isAir)?.air === 1;
+    hasEnded = n => !(partAt(element[0], n).k > 0) || element.map(lane => partAt(lane, n)).find(isAir)?.air === 1;
   let length = 0,
     widest = 0,
     middle = null;

@@ -370,9 +370,10 @@ const isRoom = part => part?.air === 1;
 // Follows the room surface of an element from a cut inwards, as surfaceLength() does. from: number of a point of the net, inwards: the direction of
 // the element, toRoom: at right angles to it. Returns { length, path }
 function followSurface({ pointOf, faces }, edges, from, inwards, toRoom) {
-  const surface = new Map(); // point: [other end of each edge between the room and something else]
+  const surface = new Map(), // point: [other end of each edge between the room and something that conducts heat]
+    conducts = (left, right) => [left, right].some(part => part?.k > 0);
   for (const { ends: [a, b], left, right } of edges) // prettier-ignore
-    if (isRoom(left) !== isRoom(right) && left && right)
+    if (isRoom(left) !== isRoom(right) && conducts(left, right))
       for (const [p, q] of [[a, b], [b, a]]) surface.set(p, [...(surface.get(p) ?? []), q]); // prettier-ignore
   const turn = Math.sign(crossOf(inwards, toRoom)), // on which side of the way the room is
     path = [pointOf(from)],

@@ -853,6 +853,16 @@ const CHECKS = {
               unbroken = resultOf(drawingWith({ objects: [[0, y], [Y, 300]].map(([p, q]) => { const shape = leaf(-800, 3300, p, q); return { ...shape, points: turned(shape.points.map(cutUpright), angle) }; }) })); // prettier-ignore
           assert.ok(told.flanks.length > 0);
           levelU[Y - y] ??= unbroken.flanks[0].U;
+          // a doorway that nobody told of or drew: the cavity is closed at the door only, and the doorway is no part of the wall
+          if (!isCut) {
+            const untold = resultOf(drawingWith({}));
+            assert.equal(untold.flanks.length, 2);
+            for (const { U } of untold.flanks) near(U, unbroken.flanks[0].U, 0.03, `U beside an undrawn doorway, cavity ${y} to ${Y}, at ${angle}`); // prettier-ignore
+            assert.ok(
+              Math.abs(untold.psi) < 0.3,
+              `ψ of an undrawn doorway ${untold.psi}, cavity ${y} to ${Y}, at ${angle}`,
+            );
+          }
           near(unbroken.flanks[0].U / levelU[Y - y], 1, 0.015, `U of a wall with a cavity of ${Y - y} mm at ${angle}`);
           assert.ok(unbroken.flanks[0].layers.every(({ ventilated }) => !ventilated));
           near(told.factor, toldOlder.factor, 0.002, `factor beside a door, cavity ${y} to ${Y}, cut ${isCut}, at ${angle}`); // prettier-ignore

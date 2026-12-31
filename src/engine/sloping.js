@@ -479,7 +479,8 @@ function slopingFlanks(reading, plan) {
       let to = from;
       while (to + 1 < row.length && !isAir(partAt(to + 1))) to++;
       const run = Array.from({ length: to - from + 1 }, (_, n) => from + n),
-        [before, after] = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        drawn = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        [before, after] = airsBeside(...drawn, partAt(from), partAt(to)),
         ends = [...run.map(n => net.ends(row[n].e)[0]), net.ends(row[to].e)[1]],
         // the way of the layers: that of the room surface if there is one
         leaving = n => {
@@ -494,11 +495,15 @@ function slopingFlanks(reading, plan) {
         isCorner = atRoom && atOther && dotOf(atRoom, atOther) < Math.cos(CURVE),
         square = Math.abs(dotOf(inwards, face.normal)),
         isLeftOut = run.some(n => !(partAt(n).k > 0)),
-        whole = { side: face.side, inwards, points: ends.map(pointOf), parts: run.map(partAt), beside: [before, after], roomAt: null, flank: null }; // prettier-ignore
+        whole = { side: face.side, inwards, points: ends.map(pointOf), parts: run.map(partAt), beside: drawn, roomAt: null, flank: null }; // prettier-ignore
       runs.push(whole);
-      if (!isLeftOut && (!before || !after || (isCorner && before.air !== after.air))) {
-        if (before || after) loose ??= face.side;
-      } else if (!isLeftOut && before.air !== after.air) {
+      if (isLeftOut) {
+        from = to;
+        continue;
+      }
+      const isParting = before && after && before.air !== after.air;
+      if ((drawn.includes(null) && drawn.some(Boolean)) || (isCorner && isParting)) loose ??= face.side;
+      if (isParting && !isCorner) {
         // the cut runs against the clock round the drawing
         const line = [-face.normal[1], face.normal[0]],
           across = [-inwards[1], inwards[0]],

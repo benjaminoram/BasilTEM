@@ -72,9 +72,10 @@ function panelFacts(result) {
     ...(usesOwnWeather(panel.junction) ? [['Weather', 'The usual weather of the place. Your weather file stays in BasilTEM']] : []), // prettier-ignore
     ...junctionFacts(panel.junction, result),
   ]; // prettier-ignore
-  const { flanks, loose, climate, gaps, change, settled, factorUsual } = result;
+  const { flanks, loose, climate, gaps, change, settled, factorUsual } = result,
+    isGroundCut = flanks.some(({ side, layers, below }) => side === loose && [...(below ?? []), ...layers].some(({ cat }) => cat === 'Ground')); // prettier-ignore
   return [
-    ...(loose ? [['ψ', `Not known: at the ${loose} an element reaches the corner of the drawing, so it has no U-value. Draw air on both of its sides, or switch that side off`]] : []), // prettier-ignore
+    ...(loose ? [['ψ', isGroundCut ? 'Not known: the ground goes on past two sides of the drawing. For ψ, switch the side below or behind the ground off with its triangle' : `Not known: at the ${loose} an element reaches the corner of the drawing, so it has no U-value. Draw air on both of its sides, or switch that side off`]] : []), // prettier-ignore
     ['Taken off as plain area', flanks.map(f => `${SIDE_NAMES[f.side]}: ${formatNumber(f.length, 2)} m on the room side, U = ${formatNumber(f.U, 2)}`).join('<br>') || 'Nothing'], // prettier-ignore
     ...spreadFacts(),
     ...(gaps.length ? [['Closed gaps', `${gaps.map(([w, h]) => `${w} × ${h} mm`).join(', ')}, taken as still air`]] : []), // prettier-ignore

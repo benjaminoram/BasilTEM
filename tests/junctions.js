@@ -628,6 +628,32 @@ const CHECKS = {
         assert.deepEqual([layersOf(closed), closed.design.element], [['soil', 'air', 'mw44', 'sw'], 'floor']);
         assert.equal(closed.void.isAssumed, false);
       }
+      // where the ground goes on past the side below as well, it is the same floor. Calling the void a floor puts no joists in it
+      const below = { cuts: { left: true, right: false, top: true, bottom: true } },
+        deep = floorOf([gap], below, extra);
+      assert.deepEqual([layersOf(deep), deep.void.air], [['soil', 'air', 'mw44', 'sw'], 'none']);
+      assert.deepEqual(layersOf(floorOf([], { ...below, voidAir: 'poor' }, extra)), ['soil', 'air~0.3', 'mw44', 'sw']);
+      const { psi, loose, flanks } = HX.detail(panel.input);
+      assert.deepEqual([psi, loose, flanks.map(({ kind }) => kind).sort()], [null, 'left', ['floor', 'wall']]);
+      const named = [...objects, ...extra, rect(8, 'Air or cavity', -2300, -590, 0, -100)],
+        drawing = { format: 'basil-drawing', version: 10, layers: [], types: [...types, { name: 'Air or cavity' }], objects: named }; // prettier-ignore
+      for (const [id, studs] of [
+        [8, 0],
+        [5, 1],
+      ]) {
+        app.openInPanel({
+          id: 'void',
+          drawing,
+          detail: { ...below, airs: [{ at: [-1000, 1000], kind: 'room' }, gap] },
+        });
+        panel.drawing = drawing;
+        app.readForPanel(drawing);
+        app.addSpaces(panel.detail, [id]);
+        app.readForPanel(drawing);
+        assert.equal(panel.spaces[0].problem, null);
+        assert.equal(panel.layout.elements[panel.spaces[0].elements[0]].kind, 'floor');
+        assert.equal(panel.detail.studs.length, studs);
+      }
     }
     // the underside of the floor counts in the verdict, and what would help can be used here
     const closed = floorOf([gap]),

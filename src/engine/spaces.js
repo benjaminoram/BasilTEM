@@ -89,7 +89,7 @@ function acrossStrip({ from, to, start, parts, sizes, home }) {
   let [first, last] = [home, home];
   while (first > 0 && !isAir(parts[first - 1])) first--;
   while (last + 1 < parts.length && !isAir(parts[last + 1])) last++;
-  const [before, after] = [parts[first - 1], parts[last + 1]],
+  const [before, after] = airsBeside(parts[first - 1], parts[last + 1], parts[first], parts[last]),
     run = parts.slice(first, last + 1);
   if (!before || !after || !run.every(part => part.k > 0)) return null;
   return { from, to, start, parts, sizes, first, last, before, after, run };

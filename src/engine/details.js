@@ -29,6 +29,13 @@ const AIR_KINDS = ['outdoors', 'room', 'gap'];
 const partOfShape = ({ name, k, cat }, shape) =>
   k > 0 ? { ...solid(name, k, cat), shape } : ['Frame', 'Pane'].includes(cat) ? { name, cat, frame: cat === 'Frame' } : { ...VENTILATED, name, cat }; // prettier-ignore
 const isAir = part => part.air != null;
+// The air on the two sides of an element, null where it reaches the edge of the drawing. Ground that does so on the far side from a
+// room goes on there: the element ends with what is drawn of it, as if the outdoor air came next. first, last: its outermost parts
+const isGround = part => part.cat === 'Ground';
+const airsBeside = (before, after, first, last) => [
+  before ?? (after?.air === 1 && isGround(first) ? OUTDOORS : null),
+  after ?? (before?.air === 1 && isGround(last) ? OUTDOORS : null),
+];
 // Whether an empty space that reaches a cut is too wide for a cavity. All in m and m², contact: its greatest length along one cut
 const isTooWide = ({ thickness, area, contact }) =>
   thickness > (contact <= ALONG_CUT * thickness && area >= LEAST_CAVITY * thickness ** 2 ? WIDEST_GAP : WIDEST_STRIP);
@@ -256,7 +263,7 @@ function layersBelow(outwards, count, cells, thicknessOf) {
 // below: of a floor, see layersBelow(), or null
 // place: where it is in the drawing, in mm: { across: 0 if its depth runs along x, else 1, surface: of the room, outwards: 1 or -1
 // for the direction of its outer side, along: [from, to] of its length }
-// loose: a side where an element reaches the corner of the drawing, so that it has no U-value of its own
+// loose: a side where an element reaches the corner of the drawing, so that ψ is not known. Only one that ends in the ground is in the list
 function flanksOf(reading, plan) {
   const { cells, sizeOf, lanes, cuts, ps, qs, window } = reading,
     nQ = qs.length - 1,
@@ -288,11 +295,11 @@ function flanksOf(reading, plan) {
       let to = from;
       while (to + 1 < row.length && !isAir(partAt(to + 1))) to++;
       const run = Array.from({ length: to - from + 1 }, (_, n) => from + n),
-        [before, after] = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        drawn = [from ? partAt(from - 1) : null, to + 1 < row.length ? partAt(to + 1) : null],
+        [before, after] = airsBeside(...drawn, partAt(from), partAt(to)),
         isLeftOut = run.some(n => !(partAt(n).k > 0));
-      if (!isLeftOut && (!before || !after)) {
-        if (before || after) loose ??= side;
-      } else if (!isLeftOut && before.air !== after.air) {
+      if (!isLeftOut && drawn.includes(null) && drawn.some(Boolean)) loose ??= side;
+      if (!isLeftOut && before && after && before.air !== after.air) {
         // rows run upwards on the left and right, so the room is below the element if it comes first
         const roomFirst = before.air === 1,
           Rsi = plan || across === 0 ? RSI.side : roomFirst ? RSI.up : RSI.down,

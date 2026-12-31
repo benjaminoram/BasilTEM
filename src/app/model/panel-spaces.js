@@ -41,7 +41,9 @@ function addSpaces(detail, ids) {
   for (const n of foundForSpaces(ids).elements) {
     const element = panel.layout.elements[n],
       key = studsKeyFor(element, ids);
-    if (key && !studsOf(element, detail)) chooseStuds(detail, n, key);
+    // joists stand in the floor, not in the void below it
+    if (key && key !== studKeys(element.layers)[element.void?.at] && !studsOf(element, detail))
+      chooseStuds(detail, n, key);
   }
 }
 // The shapes are no longer said to be part of anything, and the joists in them go
